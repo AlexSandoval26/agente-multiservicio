@@ -1,15 +1,6 @@
 # Producto y alcance
 
-- Estado del EDA inicial revisable en el informe local. Modelo y agente pendientes.
-- Fuente: enunciado y acuerdos con el usuario.
-
-## Primer incremento — EDA
-
-- Explorar estructura, calidad, relaciones, distribuciones, respuesta y cobertura temporal.
-- Identificar información disponible y faltante para contextualizar al agente.
-- Generar código, tablas, gráficos y hallazgos reproducibles antes de desarrollar modelos y agente.
-- Consultar descripciones, resúmenes, exclusiones y gráficos por fuente en secciones plegables.
-- [Feature 001](../specs/001-datos-etiqueta/spec.md) ejecutada con limitaciones documentadas.
+[EDA cerrado](../specs/001-datos-etiqueta/spec.md). Modelo y agente pendientes.
 
 ## Objetivo
 

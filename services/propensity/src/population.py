@@ -28,6 +28,13 @@ def scenarios(frame):
         yield name, len(rows), rows[CLIENT].nunique(), int(rows[TARGET].eq("1").sum())
 
 
+def check_submission(frame, ids):
+    keys = frame[CLIENT] + "#" + frame[ORIGINAL] + "#" + frame[OBLIGATION]
+    if not keys.is_unique or not ids.is_unique or set(keys) != set(ids):
+        raise ValueError("La correspondencia entre OOT y la plantilla debe ser uno a uno.")
+    return int((keys.to_numpy() != ids.to_numpy()).sum())
+
+
 def main():
     output = Path("data/eda")
     report = json.loads((output / "findings.json").read_text())
@@ -45,6 +52,10 @@ def main():
         repeated = frame[frame.duplicated(KEY, keep=False)]
         print(role, "grupos repetidos", repeated.groupby(KEY).ngroups,
               "filas extra al añadir obligación original", frame.duplicated(KEY + [ORIGINAL]).sum())
+        if role == "oot":
+            template, = Path(report["input"]).rglob("sample_submission.csv")
+            ids = pd.read_csv(template, usecols=["ID"], dtype="string", keep_default_na=False)["ID"]
+            print("ID únicos conciliados", len(ids), "posiciones diferentes", check_submission(frame, ids))
         if role == "training":
             print("Grupos con etiquetas distintas", repeated.groupby(KEY)[TARGET].nunique().gt(1).sum())
             clients = frame[CLIENT].nunique()

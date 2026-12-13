@@ -1,37 +1,6 @@
-# Plan — Feature 001: EDA
+# Plan de ejecución · EDA
 
-- T01–T10 ejecutadas. Ver [evidencia y pendientes](tasks.md).
-- Alcance: [spec.md](spec.md).
-
-## Diseño propuesto
-
-- Enfoque: script local con funciones pequeñas y un informe generado desde resultados calculados.
-- Código: `services/propensity/src/eda.py` como entrada; módulos en `src/` y pruebas por componente en `tests/` del servicio.
-- Entradas: `data/raw/`, solo lectura; evitar contar el ZIP y su contenido como fuentes distintas.
-- Salidas: `data/eda/`, con informe, evidencia agregada, tablas y gráficos HTML interactivos; excluidas de Git.
-- Orden: estructura → calidad y relaciones → distribuciones y respuesta → tiempo → cobertura para el agente.
-- Documentar hipótesis y pendientes; no trasladar automáticamente el EDA a decisiones de modelado.
-
-## Tecnologías y dependencias
-
-- Selección aprobada: tres dependencias de ejecución y pytest para desarrollo; funciones pequeñas.
-
-| Herramienta | Versión validada | Uso |
-| --- | --- | --- |
-| [Python](https://www.python.org/downloads/release/python-31216/) | 3.12.16 | Ejecución |
-| uv | 0.11.2, ya instalado | Entorno y bloqueo |
-| [Pandas](https://pypi.org/project/pandas/) | 3.1.2 | Lectura, resúmenes, agrupaciones y cruces |
-| [openpyxl](https://pypi.org/project/openpyxl/) | 3.1.5 | Lectura del diccionario Excel |
-| [Plotly Express](https://pypi.org/project/plotly/) | 7.2.0, extra `express` | Gráficos interactivos desde resultados agregados |
-| [pytest](https://pypi.org/project/pytest/) | 9.2.0, desarrollo | Pruebas sintéticas con fixtures y `assert` |
-
-- Justificación: Pandas concentra el análisis tabular; openpyxl permite leer Excel y Plotly Express simplifica los gráficos.
-- Leer columnas necesarias y usar bloques cuando haga falta; verificar conteos y duplicados entre bloques.
-- Medir memoria durante el EDA; no asumir que cargar todas las tablas juntas es viable.
-- Exportar gráficos a HTML autocontenido para consulta local, sin servidor.
-- Python y dependencias instalados con uv; versiones fijadas en `.python-version`, `pyproject.toml` y `uv.lock` del servicio.
-- Validación T02: CSV, agrupación, Excel y HTML con datos sintéticos; no acredita el EDA completo.
-- Mantener código corto; separar archivos solo cuando ayude a entenderlo.
+Ejecutar desde la raíz en Linux con uv 0.11.2. Las versiones están fijadas en `services/propensity/`. El análisis recorre los archivos completos por bloques y conserva los originales.
 
 ## Ejecución local
 
@@ -40,15 +9,17 @@
 ```bash
 uv python install 3.12.16 --python-downloads-json-url https://raw.githubusercontent.com/astral-sh/uv/main/crates/uv-python-managed/download-metadata.json
 uv sync --locked --project services/propensity
+uv run --locked --project services/propensity python services/propensity/src/eda.py --check-env
 ```
 
-- Ejecutar en orden desde la raíz. El modo `--check-env` verifica el entorno.
+Colocar los CSV y el diccionario en `data/raw/`. Ejecutar en orden. Los informes se generan en `data/eda/` y los escenarios de población se imprimen en consola.
 
 ```bash
-uv run --locked --project services/propensity python services/propensity/src/eda.py --inventory --input data/raw --output data/eda
-uv run --locked --project services/propensity python services/propensity/src/eda.py --quality --input data/raw --output data/eda
-uv run --locked --project services/propensity python services/propensity/src/eda.py --distributions --input data/raw --output data/eda
+uv run --locked --project services/propensity python services/propensity/src/eda.py --inventory
+uv run --locked --project services/propensity python services/propensity/src/eda.py --quality
+uv run --locked --project services/propensity python services/propensity/src/eda.py --distributions
 uv run --locked --project services/propensity python services/propensity/src/eda.py --findings
+uv run --locked --project services/propensity python services/propensity/src/population.py
 uv run --locked --project services/propensity pytest services/propensity/tests -q
 ```
 
@@ -64,11 +35,6 @@ uv run --locked --project services/propensity pytest services/propensity/tests -
 - Los hashes de filas solo seleccionan posibles duplicados; se confirma igualdad de todas sus columnas en una segunda lectura.
 - Claves mensuales candidatas con identificadores como texto; cruces del mismo mes y mes previo son diagnósticos, no decisiones de modelado.
 - Tipos observados: inferencia de Pandas por bloques; las diferencias de familia quedan por revisar.
-- La ejecución sin un modo explícito termina con código 2.
-- Parada: finalización del proceso o interrupción desde la terminal.
-- Puertos, ejecución conjunta y dependencias de arranque: no aplican al EDA por lotes.
-- Registrar comando, versiones y huellas de fuentes; declarar muestreo y semilla si se utilizan.
-
 ## Validación
 
 - R01: comparar encabezados y tipos observados con el diccionario.
@@ -82,14 +48,10 @@ uv run --locked --project services/propensity pytest services/propensity/tests -
 - Casos sintéticos: faltantes, duplicados, uniones que multiplican filas y límites entre meses.
 - Toda conclusión debe referenciar el código y su salida; no presentar inspecciones manuales como resultados.
 
-## Operación
+La validación opcional en Chromium requiere Playwright externo y su navegador instalado.
 
-- Despliegue: no aplica; revisión local sin otros servicios.
-- Registro: fuentes procesadas, verificaciones y errores; sin registros individuales en documentación versionada.
-- Fallos: informar comprobaciones incompletas y conservar originales; no presentar un informe parcial como completo.
+```bash
+node services/propensity/tests/distributions/check_report.cjs data/eda/distributions.html
+```
 
-## Decisiones pendientes
-
-- Acordar la etiqueta, la fecha de disponibilidad, los marcadores y el tratamiento de claves repetidas.
-- R01 registra memoria del DataFrame por bloque; R02 también mide el pico RSS del proceso en Linux.
-- Cerrar preguntas de negocio con evidencia del EDA; no anticipar modelos, umbrales ni reglas.
+Consultar [evidencia y límites](tasks.md) antes de utilizar los resultados.

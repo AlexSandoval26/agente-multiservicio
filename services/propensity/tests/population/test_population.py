@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from population import CLIENT, EVENT, TARGET, scenarios
+from population import CLIENT, EVENT, OBLIGATION, ORIGINAL, TARGET, check_submission, scenarios
 
 
 def test_count_clients_once_even_when_some_rows_are_excluded():
@@ -14,3 +14,11 @@ def test_count_clients_once_even_when_some_rows_are_excluded():
     frame.loc[0, TARGET] = "0"
     with pytest.raises(ValueError, match="correspondencia"):
         list(scenarios(frame))
+
+
+def test_submission_uses_keys_instead_of_row_order():
+    frame = pd.DataFrame({CLIENT: ["01", "02"], ORIGINAL: ["x", "y"], OBLIGATION: ["a", "b"]})
+    assert check_submission(frame, pd.Series(["02#y#b", "01#x#a"])) == 2
+    for ids in [["01#x#a", "01#x#a"], ["01#x#a", "03#y#b"]]:
+        with pytest.raises(ValueError, match="uno a uno"):
+            check_submission(frame, pd.Series(ids))

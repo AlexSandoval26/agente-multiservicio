@@ -1,39 +1,10 @@
 # Diseño técnico
 
-- Estado: arquitectura inicial propuesta.
-- Entorno del EDA preparado; modelo y servicios agénticos pendientes de implementación.
+## Implementado
 
-## EDA inicial
-
-- Entrada `src/eda.py`; módulos del EDA en `services/propensity/src/`; fuentes originales en `data/raw/`.
-- R01: CSV por bloques, contraste con Excel y huellas SHA-256; tipos inferidos sujetos a revisión.
-- R02: conteos globales con Pandas y `Counter`; verificación literal de duplicados y cardinalidad sin materializar cruces completos.
-- R03: `distributions.py` calcula estadísticas; `plots.py` y `src/report.html` generan el HTML desde agregados.
-- Una tabla por fuente. Se usan comentarios de la hoja correspondiente solo si coincide la huella del Excel original. En caso contrario se muestra «Sin descripción».
-- `--render-html` regenera solo la vista; sus metadatos incluyen huellas del contenido del informe y del código de presentación.
-- Extremos IQR conservados; fechas, identificadores y respuesta excluidos de R03 de forma explícita.
-- Cruces mensuales diagnósticos; disponibilidad temporal y reglas de limpieza pendientes.
-- `--findings` verifica las huellas de las fuentes y los conteos de R01–R03. Genera `findings.md` y `findings.json` en `data/eda/`.
-- R04–R06 usan `response.py` para cruces, `temporal.py` para fechas y `context.py` para contrastar campos del agente.
-- Entorno validado: Python 3.12.16, uv 0.11.2, Pandas 3.1.2, openpyxl 3.1.5 y Plotly 7.2.0.
-- Pruebas sintéticas con pytest 9.2.0 en `tests/<componente>/`.
-- HTML comprobado en Chromium con `tests/distributions/check_report.cjs`; Playwright se usa como herramienta externa de validación.
-- Detalle y validación: [plan del EDA](../specs/001-datos-etiqueta/plan.md).
-
-## Desarrollo
-
-- Método: SDD incremental; especificación, plan, tareas, implementación y evidencia.
-- Revisión del usuario antes de aplicar cambios.
-- Herramientas: Codex desde VS Code.
-- Modelo de desarrollo: GPT-6.1 Sol, razonamiento High, según lo indicado por el usuario.
-- Entorno: Linux.
-- Gestor para componentes Python: [uv](https://docs.astral.sh/uv/concepts/projects/layout/).
-- Declarar dependencias en `pyproject.toml` al implementar cada servicio Python.
-- Conservar versiones resueltas en `uv.lock`; versionar ambos archivos con Git.
-- Pendientes: lenguajes, frameworks, proveedor de IA del producto y nube.
-- Sin framework SDD instalado.
-
-- Estructura por servicio: código en `src/`, pruebas por componente en `tests/` y configuración en la raíz del servicio.
+- EDA local por lotes en Linux con Python, Pandas, openpyxl y Plotly. [Método, pruebas y ejecución](../specs/001-datos-etiqueta/plan.md).
+- Código en `services/propensity/src/`, pruebas en `tests/` y dependencias gestionadas por uv en el servicio.
+- [Flujo propuesto para enero](recomendaciones.md). La construcción de variables y la inferencia siguen pendientes.
 
 ## Servicios propuestos
 
