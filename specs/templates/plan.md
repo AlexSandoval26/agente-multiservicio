@@ -6,6 +6,7 @@
 
 - Enfoque: <solución mínima>.
 - Servicios: <carpetas en services/<nombre>/>.
+- Estructura por servicio: código en `src/`, pruebas por componente en `tests/` y configuración en su raíz.
 - Contratos: <entradas, salidas e integración>.
 
 ## Tecnologías y dependencias

@@ -5,11 +5,18 @@
 
 ## EDA inicial
 
-- Entrada `eda.py` e inventario `inventory.py` en `services/propensity/`; fuentes originales en `data/raw/`.
+- Entrada `src/eda.py`; módulos del EDA en `services/propensity/src/`; fuentes originales en `data/raw/`.
 - R01: CSV por bloques, contraste con Excel y huellas SHA-256; tipos inferidos sujetos a revisión.
+- R02: conteos globales con Pandas y `Counter`; verificación literal de duplicados y cardinalidad sin materializar cruces completos.
+- R03: `distributions.py` calcula estadísticas; `plots.py` y `src/report.html` generan el HTML desde agregados.
+- Una tabla por fuente. Se usan comentarios de la hoja correspondiente solo si coincide la huella del Excel original. En caso contrario se muestra «Sin descripción».
+- `--render-html` regenera solo la vista; sus metadatos incluyen huellas del contenido del informe y del código de presentación.
+- Extremos IQR conservados; fechas, identificadores y respuesta excluidos de R03 de forma explícita.
+- Cruces mensuales diagnósticos; disponibilidad temporal y reglas de limpieza pendientes.
 - Resultados locales en `data/eda/`; conclusiones sustentadas por código y evidencia agregada.
 - Entorno validado: Python 3.12.16, uv 0.11.2, Pandas 3.1.2, openpyxl 3.1.5 y Plotly 7.2.0.
-- Pruebas sintéticas con pytest 9.2.0 como dependencia de desarrollo.
+- Pruebas sintéticas con pytest 9.2.0; subcarpetas de inventario, calidad y distribuciones en `tests/` del servicio.
+- HTML comprobado en Chromium con `tests/distributions/check_report.cjs`; Playwright se usa como herramienta externa de validación.
 - Detalle y validación: [plan del EDA](../specs/001-datos-etiqueta/plan.md).
 
 ## Desarrollo
@@ -24,6 +31,8 @@
 - Conservar versiones resueltas en `uv.lock`; versionar ambos archivos con Git.
 - Pendientes: lenguajes, frameworks, proveedor de IA del producto y nube.
 - Sin framework SDD instalado.
+
+- Estructura por servicio: código en `src/`, pruebas por componente en `tests/` y configuración en la raíz del servicio.
 
 ## Servicios propuestos
 

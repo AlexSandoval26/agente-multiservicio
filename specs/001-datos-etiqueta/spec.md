@@ -1,6 +1,6 @@
 # Feature 001 — Análisis exploratorio de datos (EDA)
 
-- Estado: en curso; entorno e inventario R01 validados, R02–R06 pendientes.
+- Estado: en curso; R01–R03 validados, R04–R06 pendientes.
 - Componente: compartido entre modelo y agente.
 
 ## Objetivo
@@ -44,6 +44,8 @@
 - Dado: las variables numéricas y categóricas.
 - Cuando: el código explore sus distribuciones.
 - Entonces: generar resúmenes, frecuencias y gráficos, señalando extremos sin eliminarlos automáticamente.
+- Entonces: mostrar una tabla plegable por fuente con descripciones y motivos de exclusión, incluso sin gráficos.
+- Entonces: permitir expandir/contraer todas las fuentes y redimensionar gráficos al reabrirlas.
 
 ### R04 — Respuesta
 

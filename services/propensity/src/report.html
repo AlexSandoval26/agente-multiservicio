@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="report-content-sha256" content="$data_sha256">
+  <meta name="report-renderer-sha256" content="$renderer_sha256">
+  <title>Distribuciones — R03</title>
+  <style>
+    body { max-width:1200px; margin:24px auto; padding:0 16px; font:16px/1.5 system-ui,sans-serif; color:#202830; }
+    button, summary { cursor:pointer; font:inherit; }
+    button { padding:8px 16px; margin:0 8px 12px 0; }
+    details.source { border:1px solid #bcc9d1; border-radius:8px; margin:16px 0; padding:16px; }
+    summary { font-weight:650; overflow-wrap:anywhere; }
+    .table-wrap { overflow:auto; }
+    table { border-collapse:collapse; width:100%; min-width:680px; font-size:14px; margin:12px 0; }
+    th, td { border:1px solid #d5dde2; padding:8px; text-align:left; vertical-align:top; }
+    th { background:#edf3f6; }
+    td { overflow-wrap:anywhere; }
+    td:nth-child(2) { width:40%; white-space:pre-line; }
+    .plotly-graph-div { width:100%; min-height:440px; overflow:hidden; }
+    .chart-error { color:#9d2020; }
+  </style>
+  <script>$plotly</script>
+</head>
+<body data-expected-sources="$sources" data-expected-charts="$charts">
+  <h1>Distribuciones — R03</h1>
+  <p>$sources fuentes · $charts gráficos. Seleccione una fuente para ver sus resúmenes y gráficos.</p>
+  <noscript><p>Puede consultar las tablas; los gráficos requieren JavaScript.</p></noscript>
+  <nav aria-label="Controles de fuentes">
+    <button type="button" id="expand-all">Expandir todo</button>
+    <button type="button" id="collapse-all">Contraer todo</button>
+  </nav>
+  $body
+  <details><summary>Criterios del análisis</summary><ul>$definitions</ul></details>
+  <script>
+    const sources = [...document.querySelectorAll('details.source')];
+    async function render(section) {
+      for (const chart of section.querySelectorAll('[data-figure]')) {
+        if (!section.open) return;
+        try {
+          if (chart.dataset.state === 'loading') continue;
+          if (chart.dataset.state !== 'ready') {
+            chart.dataset.state = 'loading';
+            const figure = JSON.parse(document.getElementById(chart.dataset.figure).textContent);
+            await Plotly.newPlot(chart, figure.data, figure.layout, {responsive:true});
+          }
+          if (section.open && chart.clientWidth) await Plotly.Plots.resize(chart);
+          chart.dataset.state = 'ready';
+        } catch (error) {
+          if (!section.open) {chart.dataset.state='pending'; continue;}
+          chart.dataset.state = 'error';
+          chart.classList.add('chart-error');
+          chart.textContent = 'No se pudo dibujar este gráfico. Revise los errores del navegador.';
+          console.error(error);
+        }
+      }
+    }
+    sources.forEach(section => section.addEventListener('toggle', () => {
+      if (section.open) render(section);
+    }));
+    document.getElementById('expand-all').addEventListener('click', () => sources.forEach(section => {section.open=true;}));
+    document.getElementById('collapse-all').addEventListener('click', () => sources.forEach(section => {section.open=false;}));
+  </script>
+</body>
+</html>

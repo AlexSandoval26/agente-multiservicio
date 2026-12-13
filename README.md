@@ -13,7 +13,7 @@
 - Linux como entorno de desarrollo.
 - uv para gestionar dependencias y fijar versiones de los componentes Python.
 - EDA: Python, Pandas, openpyxl y Plotly; herramientas de los demás componentes pendientes.
-- Feature activa: [001 — EDA](specs/001-datos-etiqueta/spec.md), entorno e inventario validados; resto del análisis pendiente.
+- Feature activa: [001 — EDA](specs/001-datos-etiqueta/spec.md), inventario, calidad y distribuciones validados; resto pendiente.
 - Sin framework SDD instalado.
 - Instrucciones para Codex: [AGENTS.md](AGENTS.md).
 
@@ -36,13 +36,19 @@
 - Desde la raíz, después de preparar el entorno según el plan:
 
 ```bash
-uv run --locked --project services/propensity python services/propensity/eda.py --check-env
-uv run --locked --project services/propensity python services/propensity/eda.py --inventory
-uv run --locked --project services/propensity pytest services/propensity -q
+uv run --locked --project services/propensity python services/propensity/src/eda.py --check-env
+uv run --locked --project services/propensity python services/propensity/src/eda.py --inventory
+uv run --locked --project services/propensity python services/propensity/src/eda.py --quality
+uv run --locked --project services/propensity python services/propensity/src/eda.py --distributions
+uv run --locked --project services/propensity python services/propensity/src/eda.py --render-html
+uv run --locked --project services/propensity pytest services/propensity/tests -q
 ```
 
-- Entorno y pruebas usan datos sintéticos; el inventario revisa fuentes sin modificarlas.
-- Resultados del inventario en `data/eda/`; calidad, distribuciones y demás análisis pendientes.
+- Entorno y pruebas usan datos sintéticos; el EDA revisa fuentes sin modificarlas.
+- Pruebas por componente en subcarpetas de `services/propensity/tests/`.
+- Informes y evidencia en `data/eda/`; gráficos interactivos en `distributions.html`.
+- Cada fuente se puede desplegar para consultar campos, descripciones, resultados y exclusiones.
+- `--render-html` usa `distributions.json` y las descripciones de `Metadata.xlsx` sin recalcular estadísticas.
 
 ## Templates
 
@@ -57,7 +63,19 @@ uv run --locked --project services/propensity pytest services/propensity -q
 ## Microservicios
 
 - Una carpeta por servicio: `services/<nombre>/`.
-- Código, dependencias, configuración y pruebas propios.
+- Código en `src/`, pruebas en `tests/` y configuración en la raíz de cada servicio.
+- Dependencias propias por servicio.
 - Instrucciones para ejecución local individual y conjunta.
 - Comandos de inicio/parada, puertos y orden de arranque por definir.
 - Crear las carpetas durante la implementación de cada feature revisada.
+
+Estructura del servicio Python actual:
+
+```text
+services/propensity/
+├── src/              # Código del EDA
+├── tests/            # Subcarpetas por componente
+├── pyproject.toml
+├── uv.lock
+└── .python-version
+```

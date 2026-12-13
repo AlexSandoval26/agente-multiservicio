@@ -1,4 +1,4 @@
-"""EDA incremental: verificación del entorno e inventario R01."""
+"""EDA incremental: entorno, inventario, calidad y distribuciones."""
 
 import argparse
 import json
@@ -42,35 +42,65 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check-env", action="store_true", help="Verificar el entorno sin leer las fuentes.")
     mode.add_argument("--inventory", action="store_true", help="Inventariar CSV y contrastarlos con Metadata.xlsx.")
+    mode.add_argument("--quality", action="store_true", help="Medir calidad, claves y cruces candidatos.")
+    mode.add_argument("--distributions", action="store_true", help="Resumir distribuciones y generar gráficos Plotly.")
+    mode.add_argument("--render-html", action="store_true", help="Regenerar el HTML desde distributions.json en --output.")
     parser.add_argument("--chunk-size", type=int, default=100_000, help="Filas por bloque de lectura (predeterminado: 100000).")
     args = parser.parse_args()
     if args.check_env:
         print(json.dumps(check_environment(), ensure_ascii=False, indent=2))
-    elif args.inventory:
-        from inventory import fingerprint, inventory, markdown
+    elif args.render_html:
+        from plots import html
+
+        if args.output.resolve().is_relative_to(args.input.resolve()):
+            parser.error("La salida debe estar fuera del directorio de fuentes.")
+        try:
+            report = json.loads((args.output / "distributions.json").read_text(encoding="utf-8"))
+            content = html(report, args.input)
+            (args.output / "distributions.html").write_text(content, encoding="utf-8")
+        except (ValueError, OSError, KeyError) as error:
+            parser.error(str(error))
+        print(json.dumps({"sources": len(report["tables"]), "charts": report["summary"]["charts"], "statistics_recomputed": False}))
+    elif args.inventory or args.quality or args.distributions:
+        from inventory import fingerprint
+
+        if args.inventory:
+            from inventory import inventory as run, markdown
+            name, modules = "inventory", ("inventory.py",)
+        elif args.quality:
+            from quality import quality as run, markdown
+            name, modules = "quality", ("inventory.py", "quality.py", "relationships.py")
+        else:
+            from distributions import distributions as run
+            from plots import html
+            name, modules = "distributions", ("inventory.py", "quality.py", "relationships.py", "distributions.py", "plots.py", "report.html")
 
         if args.chunk_size <= 0:
             parser.error("--chunk-size debe ser positivo.")
         if args.output.resolve().is_relative_to(args.input.resolve()):
             parser.error("La salida debe estar fuera del directorio de fuentes.")
         try:
-            report = inventory(args.input, args.chunk_size)
+            report = run(args.input, args.chunk_size)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         report["reproduce_command"] = shlex.join(["uv", "run", "--locked", "--project", "services/propensity", "python", *sys.argv])
-        service = Path(__file__).resolve().parent
+        service = Path(__file__).resolve().parent.parent
+        sources = [service / "src" / name for name in ("eda.py", *modules)] + [service / "uv.lock"]
         report["code_sha256"] = {
-            name: fingerprint(service / name, service)["sha256"]
-            for name in ("eda.py", "inventory.py", "uv.lock")
+            path.relative_to(service).as_posix(): fingerprint(path, service)["sha256"]
+            for path in sources
         }
         report["input"] = str(args.input)
         report["output"] = str(args.output)
         args.output.mkdir(parents=True, exist_ok=True)
-        (args.output / "inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        (args.output / "inventory.md").write_text(markdown(report), encoding="utf-8")
+        (args.output / f"{name}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        if args.distributions:
+            (args.output / "distributions.html").write_text(html(report, args.input), encoding="utf-8")
+        else:
+            (args.output / f"{name}.md").write_text(markdown(report), encoding="utf-8")
         print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
     else:
-        parser.error("Use --inventory o --check-env. El EDA restante está pendiente de T04–T10.")
+        parser.error("Use --inventory, --quality, --distributions, --render-html o --check-env. T06–T10 pendientes.")
 
 
 if __name__ == "__main__":

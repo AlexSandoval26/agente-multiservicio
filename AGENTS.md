@@ -37,6 +37,8 @@
 - Usar uv para gestionar dependencias y fijar versiones de los componentes Python.
 - Mantener manifiestos y archivos de bloqueo bajo control de versiones cuando se implementen.
 - Separar microservicios en services/<nombre>/, con configuración y dependencias propias.
+- Ubicar el código en services/<nombre>/src/ y las pruebas en services/<nombre>/tests/, con subcarpetas por componente.
+- Mantener configuración, manifiestos y archivos de bloqueo en la raíz de cada servicio.
 - Contemplar ejecución local individual y conjunta.
 - Crear carpetas al implementar la feature autorizada.
 - Ejecutar verificaciones pertinentes y comunicar resultados y limitaciones.

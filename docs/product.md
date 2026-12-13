@@ -8,7 +8,8 @@
 - Explorar estructura, calidad, relaciones, distribuciones, respuesta y cobertura temporal.
 - Identificar información disponible y faltante para contextualizar al agente.
 - Generar código, tablas, gráficos y hallazgos reproducibles antes de desarrollar modelos y agente.
-- Alcance: [Feature 001](../specs/001-datos-etiqueta/spec.md); inventario ejecutado, resto pendiente.
+- Consultar descripciones, resúmenes, exclusiones y gráficos por fuente en secciones plegables.
+- Alcance: [Feature 001](../specs/001-datos-etiqueta/spec.md); inventario, calidad y distribuciones ejecutados, resto pendiente.
 
 ## Objetivo
 

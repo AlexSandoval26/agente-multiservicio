@@ -1,6 +1,6 @@
 # Proceso de construcción y resultados
 
-- Estado: entorno e inventario del EDA validados; análisis restante pendiente.
+- Estado: inventario, calidad y distribuciones validados; análisis de respuesta y etapas restantes pendientes.
 - Documento vivo: completar al ejecutar cada incremento, con referencias a evidencia.
 - Máximo: **15 páginas de texto**, excluyendo anexos, imágenes y tablas.
 - Verificar la paginación al exportar.
@@ -22,7 +22,7 @@
 - Paquetes Python: uv para gestionar dependencias y fijar versiones.
 - Configurar cada servicio durante su implementación.
 - Revisión del usuario antes de aplicar cambios.
-- Documentos cortos y una carpeta por microservicio, con ejecución local.
+- Documentos cortos; cada servicio con `src/` para código, `tests/` por componente y ejecución local.
 - Codex apoya la construcción; proveedor de IA del producto pendiente.
 
 ## 3. Recorrido hasta ahora
@@ -35,8 +35,11 @@
 6. Acordamos comenzar con un EDA y documentamos su alcance, plan y tareas preliminares.
 7. Aprobamos las herramientas y validamos el entorno con datos sintéticos; evidencia en [T02](../specs/001-datos-etiqueta/tasks.md).
 8. Ejecutamos el inventario R01 y sus pruebas con pytest; evidencia en [T03](../specs/001-datos-etiqueta/tasks.md).
+9. Ejecutamos calidad y cruces candidatos R02; evidencia y pendientes de interpretación en [T04](../specs/001-datos-etiqueta/tasks.md).
+10. Generamos estadísticas y gráficos R03 sobre todas las filas, sin deduplicación; evidencia en [T05](../specs/001-datos-etiqueta/tasks.md).
+11. Consolidamos el HTML en una tabla por fuente con descripciones del diccionario. Validación en Chromium y evidencia en T05.
 
-- EDA: T01–T03 completadas; pendientes T04–T10.
+- EDA: T01–T05 completadas; pendientes T06–T10.
 - Limpieza: eliminados el borrador temporal anterior y el marcador de transferencia de Windows; conservadas las fuentes originales.
 - Referencia: [Feature 001](../specs/001-datos-etiqueta/spec.md).
 
@@ -45,7 +48,7 @@
 
 ## 4. Solución analítica
 
-- Estado: inventario ejecutado; calidad, relaciones y etapas posteriores pendientes.
+- Estado: inventario, calidad, cruces diagnósticos y distribuciones ejecutados; etapas posteriores pendientes.
 - Datos: fuentes, calidad, granularidad, etiqueta, corte temporal y prevención de fuga.
 - Entrenamiento: baseline, transformaciones, candidatos, parámetros y reproducibilidad.
 - Evaluación: particiones, umbral, F1, precisión/recall, comparación y limitaciones.
@@ -64,7 +67,7 @@
 
 ## 6. Pruebas y resultados
 
-- Estado: pruebas del inventario correctas; pruebas del modelo, agente y E2E pendientes.
+- Estado: pruebas de inventario, calidad y distribuciones correctas; pruebas del modelo, agente y E2E pendientes.
 - Describir perfiles sintéticos, casos, protocolo, métricas y umbrales.
 - Incluir resultados del agente y del sistema E2E.
 - Cubrir funcionamiento, integración, seguridad, robustez y calidad.
