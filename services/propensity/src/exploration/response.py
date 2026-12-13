@@ -4,11 +4,9 @@ from collections import Counter, defaultdict
 
 import pandas as pd
 
-from relationships import month
+from exploration.relationships import month
+from shared.schema import EVENT, PERIOD, TARGET
 
-TARGET = "var_rpta_alt"
-EVENT = "tipo_var_rpta_alt"
-PERIOD = "fecha_var_rpta_alt"
 GROUPS = (EVENT, PERIOD, "producto", "rango_mora", "cant_alter_posibles", "marca_alt_apli")
 
 

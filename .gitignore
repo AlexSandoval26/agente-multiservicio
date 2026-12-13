@@ -4,6 +4,9 @@
 /data/raw/*
 !/data/raw/.gitkeep
 
+# Informes y evidencia generados localmente.
+/reports/
+
 # Entornos y archivos generados por Python.
 **/.venv/
 **/__pycache__/

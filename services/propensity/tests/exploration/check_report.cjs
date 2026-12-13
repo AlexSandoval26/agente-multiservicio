@@ -6,7 +6,7 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const moduleName = process.env.REPORT_PLAYWRIGHT_MODULE || 'playwright';
 const {chromium} = require(moduleName);
-const input = path.resolve(process.argv[2] || 'data/eda/distributions.html');
+const input = path.resolve(process.argv[2] || 'reports/001-eda/03-distribuciones/distributions.html');
 const reportPath = path.join(path.dirname(input), 'distributions.json');
 const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
 const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');

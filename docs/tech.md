@@ -3,15 +3,20 @@
 ## Implementado
 
 - EDA local por lotes en Linux con Python, Pandas, openpyxl y Plotly. [Método, pruebas y ejecución](../specs/001-datos-etiqueta/plan.md).
-- Código en `services/propensity/src/`, pruebas en `tests/` y dependencias gestionadas por uv en el servicio.
+- `shared/report_paths.py` agrupa informes y evidencia en `reports/001-eda/` por etapa y en `reports/002-validacion/` por versión. Los JSON históricos conservan las rutas y huellas de la ejecución original.
+- [Las plantillas HTML](../services/propensity/src/templates/) se versionan en `src/templates/`. Cada generador registra la huella de su plantilla junto a las del código.
+- [Código y pruebas por función](../README.md#código-y-pruebas) en `services/propensity/`. Los comandos están en la raíz de `src/`. Las pruebas comparten datos sintéticos mediante `tests/conftest.py`.
+- `shared/schema.py` centraliza columnas y claves. `shared/provenance.py` calcula las huellas con rutas relativas al servicio. Mover el código cambia el identificador de una nueva ejecución aunque los CSV coincidan.
 - [Preparación por lotes](../specs/002-preparacion-datos/plan.md) a partir de los originales. Entrenamiento e inferencia pendientes.
 
 ## Datos para modelado
 
-- `prepare.py` valida claves y etiquetas, separa periodos y alinea enero con la plantilla por ID. Los identificadores se leen como texto.
-- `features.py` calcula las mismas 14 variables sobre los seis meses anteriores. Omite claves históricas ambiguas y conserva vacíos los valores desconocidos.
+- `prepare.py` usa `preparation/datasets.py` para validar claves y etiquetas, separar periodos y alinear enero con la plantilla por ID. Los identificadores se leen como texto.
+- `preparation/features.py` calcula las mismas 14 variables sobre los seis meses anteriores. Omite claves históricas ambiguas y conserva vacíos los valores desconocidos.
 - Las cuatro particiones comparten un identificador y un manifiesto en `data/prepared/<version>/`. La publicación local conserva las versiones anteriores.
 - En cada experimento, verificar la versión por SHA-256 y seleccionar solo las columnas de `predictors`. Reservar ID y periodo para trazabilidad.
+- `validate_features.py` ejecuta `validation/analysis.py` y `validation/feature_stats.py` para verificar la versión y calcular estadísticas mensuales e intervalos de entrenamiento. Publica [métricas e informe interactivo](../specs/002-preparacion-datos/plan.md#validación-estadística-de-variables) en `reports/002-validacion/<version>/`.
+- El análisis contrasta noviembre, omite las filas de diciembre y separa el diagnóstico de enero de las recomendaciones.
 - Ajustar las transformaciones aprendidas únicamente en entrenamiento. Reservar diciembre para la evaluación final y enero para inferencia.
 
 ## Servicios propuestos

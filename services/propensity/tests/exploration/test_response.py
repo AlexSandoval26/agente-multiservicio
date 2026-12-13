@@ -1,6 +1,7 @@
 import pytest
 
-from response import EVENT, PERIOD, response
+from exploration.response import response
+from shared.schema import EVENT, PERIOD
 
 
 def test_literal_labels_and_monthly_totals(tmp_path):

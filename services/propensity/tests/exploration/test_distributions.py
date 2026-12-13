@@ -7,8 +7,8 @@ import sys
 import pandas as pd
 import pytest
 
-import distributions
-from plots import categorical_figure, html
+from exploration import distributions
+from exploration.plots import categorical_figure, html
 from eda import main
 
 
@@ -121,12 +121,13 @@ def test_html_can_be_regenerated_without_rereading_sources(source, tmp_path, mon
     path, _ = source
     report = distributions.distributions(path.parent, chunk_size=2)
     output = tmp_path / "output"
-    output.mkdir()
-    saved = output / "distributions.json"
+    stage = output / "03-distribuciones"
+    stage.mkdir(parents=True)
+    saved = stage / "distributions.json"
     saved.write_text(json.dumps(report), encoding="utf-8")
     before = saved.read_bytes()
     monkeypatch.setattr(distributions, "distributions", lambda *args: pytest.fail("No debe recalcular estadísticas"))
     monkeypatch.setattr(sys, "argv", ["eda.py", "--render-html", "--input", str(tmp_path / "unavailable"), "--output", str(output)])
     main()
     assert saved.read_bytes() == before
-    assert (output / "distributions.html").read_text().count("<td>Sin descripción</td>") == 5
+    assert (stage / "distributions.html").read_text().count("<td>Sin descripción</td>") == 5

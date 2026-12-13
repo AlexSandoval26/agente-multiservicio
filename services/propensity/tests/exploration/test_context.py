@@ -1,4 +1,4 @@
-from context import context
+from exploration.context import context
 
 
 def test_coverage_requires_column_and_comment():

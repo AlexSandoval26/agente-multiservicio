@@ -9,8 +9,10 @@ import sys
 
 import pandas as pd
 
-from inventory import fingerprint, read_dictionary
-from quality import NULL_TEXTS, read_chunks
+from exploration.inventory import read_dictionary
+from exploration.quality import read_chunks
+from shared.provenance import fingerprint
+from shared.schema import NULL_TEXTS
 
 NUMERIC = {"bigint", "int", "tinyint", "double", "decimal"}
 EXCLUDED = {

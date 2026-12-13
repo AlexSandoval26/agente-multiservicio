@@ -14,7 +14,7 @@ uv run --locked --project services/propensity python services/propensity/src/eda
 
 ## Ejecutar el EDA completo
 
-Colocar los CSV y el diccionario en `data/raw/`. Ejecutar en orden. Los informes se generan en `data/eda/` y los escenarios de población se imprimen en consola.
+Colocar los CSV y el diccionario en `data/raw/`. Ejecutar en orden. Los informes se generan en `reports/001-eda/` y los escenarios de población se imprimen en consola.
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/src/eda.py --inventory
@@ -33,17 +33,17 @@ Desde la raíz, elegir el modo de la tabla. Por ejemplo, para regenerar solo el 
 uv run --locked --project services/propensity python services/propensity/src/eda.py --render-html
 ```
 
-| Modo | Entrada | Salida en `data/eda/` |
-| --- | --- | --- |
-| `--inventory` | CSV y diccionario | `inventory.json` e `inventory.md` |
-| `--quality` | CSV y diccionario | `quality.json` y `quality.md` |
-| `--distributions` | CSV y diccionario | `distributions.json` y `distributions.html` |
-| `--render-html` | `distributions.json` y diccionario original para las descripciones | `distributions.html` |
-| `--findings` | Originales y los tres JSON anteriores | `findings.json` y `findings.md` |
+| Modo | Entrada | Subcarpeta | Archivos |
+| --- | --- | --- | --- |
+| `--inventory` | CSV y diccionario | `01-inventario` | `inventory.json` e `inventory.md` |
+| `--quality` | CSV y diccionario | `02-calidad` | `quality.json` y `quality.md` |
+| `--distributions` | CSV y diccionario | `03-distribuciones` | `distributions.json` y `distributions.html` |
+| `--render-html` | `distributions.json` y diccionario original para las descripciones | `03-distribuciones` | `distributions.html` |
+| `--findings` | Originales y los tres JSON anteriores | `04-hallazgos` | `findings.json` y `findings.md` |
 
 - Para repetir un análisis anterior, consultar `reproduce_command` en su JSON. Comparar las huellas de fuentes y código y usar el mismo `uv.lock`.
-- La ejecución reemplaza las salidas de la etapa. Para conservarlas, añadir `--output data/eda-replica` a los comandos de `eda.py` y generar allí los informes previos necesarios.
-- Si cambian los datos, repetir el EDA completo. Para repetir solo los escenarios y la conciliación OOT, ejecutar el comando de `population.py` con los informes de `data/eda/` actualizados.
+- La ejecución reemplaza las salidas de la etapa. Para conservarlas, añadir `--output reports/001-eda-replica` a los comandos de `eda.py`. Usar la misma raíz para todas las etapas. Las subcarpetas se crean automáticamente.
+- Si cambian los datos, repetir el EDA completo. Para repetir solo los escenarios y la conciliación OOT, ejecutar el comando de `population.py` con los informes de `reports/001-eda/` actualizados.
 
 ## Criterios de análisis
 
@@ -60,8 +60,8 @@ uv run --locked --project services/propensity python services/propensity/src/eda
 Las pruebas de Python usan datos sintéticos. Para ejecutar un archivo o un caso individual desde la raíz, usar
 
 ```bash
-uv run --locked --project services/propensity pytest services/propensity/tests/test_population.py -q
-uv run --locked --project services/propensity pytest services/propensity/tests/test_population.py::test_submission_uses_keys_instead_of_row_order -q
+uv run --locked --project services/propensity pytest services/propensity/tests/exploration/test_population.py -q
+uv run --locked --project services/propensity pytest services/propensity/tests/shared/test_schema.py::test_submission_uses_keys_instead_of_row_order -q
 ```
 
 - R01: comparar encabezados y tipos observados con el diccionario.
@@ -78,7 +78,7 @@ uv run --locked --project services/propensity pytest services/propensity/tests/t
 Para comprobar el HTML y generar `html-validation.json`, usar Node.js con Playwright externo y Chromium instalados. El HTML y el JSON de distribuciones deben estar juntos.
 
 ```bash
-node services/propensity/tests/check_report.cjs data/eda/distributions.html
+node services/propensity/tests/exploration/check_report.cjs reports/001-eda/03-distribuciones/distributions.html
 ```
 
 Consultar [evidencia y límites](tasks.md) antes de utilizar los resultados.

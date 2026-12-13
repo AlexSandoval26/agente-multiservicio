@@ -74,5 +74,5 @@ Los históricos permiten diseñar casos sintéticos. Enero carece de las columna
 
 ## Evidencia reproducible
 
-- [Hallazgos](../data/eda/findings.md), [cruces](../data/eda/quality.md) y [distribuciones](../data/eda/distributions.html) generados con el [plan del EDA](../specs/001-datos-etiqueta/plan.md).
+- [Hallazgos](../reports/001-eda/04-hallazgos/findings.md), [cruces](../reports/001-eda/02-calidad/quality.md) y [distribuciones](../reports/001-eda/03-distribuciones/distributions.html) generados con el [plan del EDA](../specs/001-datos-etiqueta/plan.md).
 - Reproducir escenarios y claves desde la raíz con `uv run --locked --project services/propensity python services/propensity/src/population.py`.

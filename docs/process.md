@@ -21,7 +21,7 @@ El objetivo es estimar la aceptación de opciones de pago durante el mes siguien
 
 [Pruebas y evidencia](../specs/001-datos-etiqueta/tasks.md) · [Propuestas para el modelo y el agente](recomendaciones.md)
 
-## 002 · Preparación de datos cerrada
+## 002 · Preparación y validación de variables completadas
 
 1. Tras una ejecución preliminar, pausamos el trabajo para revisar el plan. Se aprobó conservar las particiones por versión para comparar algoritmos sobre las mismas filas.
 2. Conservamos la respuesta original y separamos entrenamiento, validación, evaluación y enero. Aplicamos el mismo cálculo histórico a los cuatro conjuntos.
@@ -29,6 +29,12 @@ El objetivo es estimar la aceptación de opciones de pago durante el mes siguien
 4. Repetimos la preparación con dos tamaños de bloque. Coincidieron el identificador y las huellas. Conciliamos los archivos con las fuentes originales.
 
 La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la versión para experimentos. El corte mensual sigue siendo una aproximación a la disponibilidad real.
+
+### Validación estadística antes del modelado
+
+- Fijamos los intervalos sobre entrenamiento y contrastamos los resultados en noviembre. Reservamos diciembre para la evaluación final y estudiamos enero por separado.
+- La frecuencia de pagos positivos en seis meses alcanzó el mayor IV en cada mes analizado. Las cuotas medias de tres y seis meses comparten información. Conviene comparar su aporte individual.
+- Conservamos todos los predictores. La [matriz de recomendaciones y las pruebas](../specs/002-preparacion-datos/tasks.md#validación-estadística) orientan los experimentos sin anticipar su rendimiento.
 
 ## Próximos incrementos
 

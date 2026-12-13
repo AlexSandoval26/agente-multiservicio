@@ -4,9 +4,8 @@ from collections import Counter
 
 import pandas as pd
 
-from quality import NULL_TEXTS
-from relationships import month
-from response import PERIOD
+from exploration.relationships import month
+from shared.schema import NULL_TEXTS, PERIOD
 
 AUXILIARY = ("fecha_pago_minima", "fecha_pago_maxima", "f_vinc", "f_ult_mantenimiento")
 COLUMNS = (PERIOD, "fecha_corte", "year", "month", "ingestion_day", *AUXILIARY)

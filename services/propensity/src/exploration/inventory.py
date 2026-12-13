@@ -1,16 +1,11 @@
 """Inventario R01: estructura completa y tipos inferidos por bloques, sin valores."""
 
-import hashlib
 import platform
 from importlib.metadata import version
 
 import pandas as pd
 
-
-def fingerprint(path, root):
-    with path.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    return {"file": path.relative_to(root).as_posix(), "bytes": path.stat().st_size, "sha256": digest}
+from shared.provenance import fingerprint
 
 
 def read_dictionary(path):

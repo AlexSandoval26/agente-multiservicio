@@ -6,7 +6,7 @@ import sys
 import pandas as pd
 import pytest
 
-from inventory import inventory
+from exploration.inventory import inventory
 from eda import main
 
 

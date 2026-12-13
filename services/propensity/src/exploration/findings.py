@@ -5,15 +5,17 @@ import platform
 import resource
 from importlib.metadata import version
 
-from context import context
-from inventory import fingerprint
-from quality import label
-from response import EVENT, PERIOD, TARGET, response
-from temporal import temporal
+from exploration.context import context
+from exploration.quality import label
+from exploration.response import response
+from exploration.temporal import temporal
+from shared.provenance import fingerprint
+from shared.report_paths import STAGES, eda_file
+from shared.schema import EVENT, PERIOD, TARGET
 
 
 def prior_reports(source, output):
-    paths = [output / f"{name}.json" for name in ("inventory", "quality", "distributions")]
+    paths = [eda_file(output, name) for name in ("inventory", "quality", "distributions")]
     reports = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
     csvs = {p.relative_to(source).as_posix(): fingerprint(p, source)["sha256"] for p in source.rglob("*.csv")}
     books = list(source.rglob("Metadata.xlsx"))
@@ -85,10 +87,10 @@ def markdown(report):
     lines = [
         "# Hallazgos del EDA", "",
         "## Estructura y calidad · R01–R03", "",
-        f"- [Inventario](inventory.md) de {inv['csv_files']} CSV. Revisar los tipos de {inv['columns_to_review']} columnas.",
-        f"- [Calidad](quality.md). En {quality['tables_with_duplicate_keys']} fuentes se repiten claves mensuales. "
+        f"- [Inventario](../{STAGES['inventory']}/inventory.md) de {inv['csv_files']} CSV. Revisar los tipos de {inv['columns_to_review']} columnas.",
+        f"- [Calidad](../{STAGES['quality']}/quality.md). En {quality['tables_with_duplicate_keys']} fuentes se repiten claves mensuales. "
         f"{quality['joins_with_expansion']} de {quality['join_checks']} cruces agregan filas.",
-        f"- [Distribuciones](distributions.html) de {dist['charts']} variables. "
+        f"- [Distribuciones](../{STAGES['distributions']}/distributions.html) de {dist['charts']} variables. "
         f"{dist['numeric_variables_with_iqr_outliers']} numéricas tienen extremos según el rango intercuartílico. Se conservaron.",
         "", "## Respuesta · R04", "",
         f"En `{label(report['training'])}` hay {total['rows']} filas. "

@@ -1,4 +1,4 @@
-from temporal import temporal
+from exploration.temporal import temporal
 
 
 def test_year_boundary_and_invalid_dates(tmp_path):

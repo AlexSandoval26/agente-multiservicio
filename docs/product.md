@@ -1,6 +1,6 @@
 # Producto y alcance
 
-[EDA](../specs/001-datos-etiqueta/spec.md) y [preparación de datos](../specs/002-preparacion-datos/spec.md) cerrados. Entrenamiento y agente pendientes.
+[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. Entrenamiento y agente pendientes.
 
 ## Objetivo
 
@@ -16,6 +16,7 @@
 - Objetivo de negocio binario de aceptación. Confirmar cómo interpretar el interés sin aceptación y la oferta desconocida en la etiqueta suministrada.
 - Se conserva la etiqueta histórica y se versionan cuatro particiones temporales. Enero de 2024 queda reservado para inferencia sin etiqueta.
 - Se conservan las obligaciones sin historial. Queda pendiente confirmar la disponibilidad efectiva de datos y etiquetas al corte.
+- Antes de entrenar, evaluar variación mensual, estabilidad, asociación con la etiqueta y redundancia de las variables. Reservar diciembre para evaluación final.
 - Salida: score por obligación y mes, versión del modelo y clasificación con umbral documentado.
 - Uso: complementar la priorización por lotes existente y aportar contexto al agente.
 - Métrica principal: F1; mínimo y protocolo pendientes.

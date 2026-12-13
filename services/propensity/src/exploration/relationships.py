@@ -2,8 +2,7 @@
 
 import pandas as pd
 
-CLIENT = "nit_enmascarado"
-OBLIGATION = "num_oblig_enmascarado"
+from shared.schema import CLIENT, OBLIGATION
 
 
 def month(values):

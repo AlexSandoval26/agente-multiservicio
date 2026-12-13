@@ -4,8 +4,7 @@ from collections import Counter
 
 import pandas as pd
 
-from quality import NULL_TEXTS
-from relationships import CLIENT, OBLIGATION
+from shared.schema import CLIENT, NULL_TEXTS, OBLIGATION
 
 CUTOFF = "fecha_corte"
 PAYMENT = "pago_total"

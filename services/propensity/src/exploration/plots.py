@@ -10,9 +10,10 @@ import pandas as pd
 import plotly.express as px
 from plotly.offline import get_plotlyjs
 
-from distributions import fields_for
-from inventory import read_dictionary
-from quality import label
+from exploration.distributions import fields_for
+from exploration.inventory import read_dictionary
+from exploration.quality import label
+from shared.report_paths import DISTRIBUTIONS_TEMPLATE
 
 
 def numeric_figure(variable):
@@ -89,7 +90,7 @@ def html(report, source=None):
         parts.append("</details>")
     if charts != report["summary"]["charts"]:
         raise ValueError("El número de gráficos no coincide con el informe de distribuciones.")
-    template = Path(__file__).with_name("report.html")
+    template = DISTRIBUTIONS_TEMPLATE
     canonical = json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     definitions = "".join(f"<li>{escape(text)}</li>" for text in report["definitions"])
     return Template(template.read_text(encoding="utf-8")).substitute(

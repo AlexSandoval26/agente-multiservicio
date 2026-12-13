@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estabilidad de las variables · Propensión</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122e38;--muted:#506671;--line:#dbe4e6;--green:#006d61;--paper:#f2f6f5}
+body{margin:0;background:var(--paper);font:15px/1.5 system-ui,sans-serif;color:var(--ink)}
+header{background:#102f39;color:white;padding:29px 0 26px}
+main,.wrap{width:min(1290px,94%);margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.1vw,39px);letter-spacing:-.04em}
+h2{font-size:21px;letter-spacing:-.02em}h3{font-size:16px}p,small{color:var(--muted)}
+header p{color:#cfe1e3;margin-top:4px}.eyebrow{font-size:12px;color:#8de3c8;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
+nav{background:white;border-bottom:1px solid var(--line)}
+nav .wrap,.controls{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none;font-weight:600;padding:0}
+nav button{border-bottom:3px solid transparent;padding:15px 3px;color:var(--muted)}
+nav button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+button:hover{text-decoration:underline}
+select{background:#fff;border:1px solid #a4b9bf;border-radius:6px;padding:7px 10px;max-width:100%}
+label{max-width:100%;display:grid;gap:4px;font-size:14px;font-weight:600}
+section{padding:22px 0}.panel,.kpi{border:1px solid var(--line);background:white;border-radius:12px;padding:19px;margin:0 0 15px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{padding:14px 18px}.kpi b{display:block;font-size:26px;letter-spacing:-.03em}.kpi small{font-size:13px}
+.controls{margin:0 0 15px}.plots{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.chart{height:310px;min-width:0}.wide{height:520px}
+.scroll{overflow:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid #e7eeee;padding:10px 11px;text-align:right}
+th{background:#eef4f3;color:#455e65;font-weight:600}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0}td:first-child{background:white}
+td button{color:var(--green);text-align:left}tr:hover td{background:#f5faf9}
+.tag{background:#e0f4ec;color:#066454;border-radius:6px;padding:4px 9px;font-weight:600;font-size:12px}
+.review{background:#fff0d6;color:#884608}.bar{display:inline-block;height:8px;border-radius:2px;background:#168777;margin-left:8px}
+.note{font-size:13px;margin-top:8px}summary{cursor:pointer;font-weight:600}
+details p{margin-top:10px}footer{padding-bottom:26px;font-size:12px;overflow-wrap:anywhere;color:var(--muted)}
+#guide{overflow-wrap:anywhere}#guide details{border-top:1px solid var(--line);padding:12px 0}
+#guide details:first-of-type{margin-top:16px}#guide details summary{color:var(--green)}
+#guide details p{max-width:90ch}#guide .note{background:var(--paper);padding:10px 14px;border-left:3px solid var(--green)}
+@media(max-width:850px){.plots{grid-template-columns:1fr;gap:0}.kpis{grid-template-columns:1fr 1fr}.panel,.kpi{padding:12px}
+nav .wrap{gap:0 14px}nav button{font-size:13px;padding:9px 0}td:first-child,th:first-child{position:static}.kpi b{font-size:21px}}
+</style>
+<script>__PLOTLY__</script>
+</head>
+<body>
+<header><div class="wrap">
+<div class="eyebrow">Propensión &nbsp; / &nbsp; Ingeniería de variables</div>
+<h1>Estabilidad de las variables</h1>
+<p>Entrenamiento de agosto a octubre de 2023 · Validación en noviembre · Respuesta histórica por obligación y mes</p>
+</div></header>
+<nav><div class="wrap">
+<button data-tab="summary">Resumen</button><button data-tab="detail">Por variable</button>
+<button data-tab="drift">Estabilidad</button><button data-tab="redundancy">Redundancia</button>
+<button data-tab="future">Enero 2024</button>
+</div></nav>
+<main>
+<section id="summary">
+<div id="kpis" class="kpis"></div>
+<div class="panel">
+<h2>Capacidad discriminante por variable</h2>
+<p>Orden por valor informativo (IV) de entrenamiento. Selecciona una variable para ver sus intervalos, evolución y recomendación.</p>
+<div class="scroll" id="ranking"></div>
+<p class="note">PSI y correlaciones de noviembre. VIF sobre filas completas de entrenamiento. El guion indica un cálculo no disponible. Los IV infinitos quedan fuera del orden.</p>
+</div>
+<div class="panel"><h2>Población y respuesta</h2><div class="scroll" id="population"></div></div>
+<details class="panel" id="guide"><summary>Cómo interpretar los resultados</summary>
+<p>La etiqueta 1 incluye casos de interés sin aceptación. Las tasas describen la etiqueta suministrada. La muestra contiene observaciones repetidas por cliente y solo cuatro meses etiquetados para este análisis.</p>
+<p>Un guion (—) indica que el cálculo no está disponible. Un cero es un resultado observado. El símbolo ∞ indica un valor infinito.</p>
+<details><summary>01 · Población, grupos y frecuencias</summary>
+<p><strong>Filas y clientes distintos.</strong> Cada fila representa una obligación de un cliente en un mes. Cada cliente cuenta una sola vez dentro del periodo consultado, aunque tenga varias obligaciones.</p>
+<p><strong>Grupos G1, G2…</strong> Cada grupo corresponde a un valor o intervalo de la variable seleccionada. Consulta «Valor o intervalo» en la pestaña «Por variable». El grupo «Otros» reúne valores discretos nuevos.</p>
+<p><strong>Deciles.</strong> Para montos, cambios y razones se buscan diez grupos de tamaño similar en entrenamiento. Los empates pueden reducir su número. El intervalo (a, b] excluye a e incluye b. Se mantienen los mismos límites cada mes.</p>
+<p><strong>Frecuencia, ceros y faltantes.</strong> La frecuencia es la proporción de filas del periodo en cada grupo. «Cero» indica un valor observado igual a 0 y «Sin dato» indica ausencia de información. Ambos grupos se cuentan por separado.</p>
+<p><strong>Tasa de etiqueta 1.</strong> Es la proporción de filas etiquetadas con 1 dentro del grupo o del periodo completo. La diferencia entre dos tasas se expresa en puntos porcentuales.</p>
+<p class="note" id="populationExample"></p>
+</details>
+<details><summary>02 · Variación, percentiles y dispersión</summary>
+<p><strong>Estado y valores distintos.</strong> Una columna vacía carece de observaciones. Una constante tiene un único valor observado. «Distintos» cuenta los valores diferentes, sin incluir faltantes.</p>
+<p><strong>Mínimo y máximo.</strong> Son los extremos observados. Los percentiles P25, mediana (P50) y P75 indican dónde se sitúan el 25 %, el 50 % y el 75 % de los datos ordenados.</p>
+<p><strong>Rango intercuartílico (RIC).</strong> Es P75 menos P25. Describe la amplitud del 50 % central de los valores y es menos sensible a los extremos que el rango total.</p>
+<p><strong>Varianza y desviación estándar.</strong> La varianza es el promedio de las diferencias al cuadrado respecto a la media. La desviación estándar es su raíz cuadrada y conserva las unidades originales. Ambas se calculan sobre los valores observados, incluidos los ceros.</p>
+<p class="note" id="spreadExample"></p>
+</details>
+<details><summary>03 · Correlaciones, pares y cobertura</summary>
+<p><strong>Pearson.</strong> Mide la relación lineal entre dos variables. Cerca de +1 suelen aumentar juntas y cerca de −1 se mueven en sentidos opuestos. Cerca de 0 puede existir una relación no lineal.</p>
+<p><strong>Punto-biserial.</strong> Es la correlación de Pearson entre un predictor numérico y la etiqueta binaria. Un signo positivo indica que el predictor tiene mayor media en la clase 1 que en la clase 0.</p>
+<p><strong>Spearman.</strong> Compara el orden de los valores mediante rangos. Detecta si una variable tiende a aumentar o disminuir con la otra, aunque el cambio no sea lineal. La correlación absoluta mide intensidad sin considerar el signo.</p>
+<p><strong>Pares y excluidos.</strong> Cada correlación usa filas con ambos valores observados. «Excluidos» cuenta las filas que quedaron fuera de ese cálculo. La cobertura del VIF es la proporción de filas de entrenamiento completas para las variables incluidas.</p>
+<p class="note" id="correlationExample"></p>
+</details>
+<details><summary>04 · Relación con la respuesta · WoE, IV e información mutua</summary>
+<p><strong>WoE · Peso de evidencia.</strong> Compara la proporción de la clase 1 que cae en un intervalo con la proporción de la clase 0 que cae en él. Es positivo si la primera es mayor, negativo si es menor y cero si coinciden. Si solo aparece una clase en el intervalo, el WoE es infinito y el IV queda fuera de la clasificación.</p>
+<p><strong>IV · Valor informativo (Information Value).</strong> ¿Cuánto distingue una variable las filas con etiqueta 1 de las filas con etiqueta 0? El IV compara cómo se distribuye cada clase entre los intervalos de la variable. Un IV de 0 indica distribuciones iguales. Un IV mayor indica más separación con los intervalos utilizados. No es un porcentaje de aciertos ni garantiza una mejora del F1.</p>
+<p><strong>IM · Información mutua.</strong> Mide en bits cuánto se reduce, en promedio, la incertidumbre sobre la etiqueta al conocer el grupo de la variable. Puede captar relaciones no lineales. Una IM de 0 indica independencia en la tabla observada. Incluye el grupo sin dato.</p>
+<p class="note" id="ivExample"></p>
+</details>
+<details><summary>05 · Redundancia entre predictores · VIF</summary>
+<p><strong>VIF · Factor de inflación de la varianza (Variance Inflation Factor).</strong> ¿Cuánta información lineal comparte una variable con las demás? En una regresión lineal, el VIF indica por cuánto se multiplica la varianza estimada de su coeficiente debido a esa relación. Un VIF de 1 indica que no hay inflación. Cuanto mayor sea, más difícil resulta estimar por separado el efecto de esa variable.</p>
+<p class="note" id="vifExample"></p>
+<p>Lee el IV y el VIF juntos. Una variable puede distinguir bien las clases y a la vez aportar información parecida a otra. Conviene comparar modelos con y sin ella antes de decidir si se excluye.</p>
+</details>
+<details><summary>06 · Estabilidad temporal · PSI y Jensen-Shannon</summary>
+<p><strong>PSI · Índice de estabilidad poblacional.</strong> Compara qué proporción de filas cae en cada grupo en dos periodos. Vale 0 si las distribuciones coinciden y aumenta con las diferencias. Es infinito si un grupo aparece en un solo periodo.</p>
+<p><strong>JS · Divergencia de Jensen-Shannon.</strong> Mide la diferencia entre las distribuciones en una escala de 0 a 1 bit. El 0 indica distribuciones idénticas y el 1 indica que no comparten ningún grupo con observaciones.</p>
+<p><strong>Aporte PSI y aporte JS.</strong> Indican cuánto contribuye cada grupo al cambio total. Compara las frecuencias de ambos periodos para saber en cuál aumentó su peso. Una distribución estable puede cambiar su relación con la respuesta.</p>
+<p class="note" id="stabilityExample"></p>
+</details>
+<p>Se propone conservar para experimentar si el contraste de tasas se mantiene. Cambios de signo, intervalos sin soporte o datos insuficientes requieren revisión. La matriz orienta el análisis sin eliminar variables ni medir F1.</p>
+<p>Diciembre está reservado para la evaluación final. El diagnóstico de enero se calcula después de fijar las recomendaciones.</p>
+</details></section>
+<section id="detail" hidden>
+<div class="controls"><label>Variable<select id="feature"></select></label><label>Detalle del periodo<select id="period"></select></label></div>
+<div class="panel" id="decision"></div>
+<div class="plots">
+<div class="panel"><h3>Frecuencia por intervalo</h3><div class="chart" id="distribution"></div></div>
+<div class="panel"><h3>Tasa de etiqueta 1 por intervalo</h3><div class="chart" id="rates"></div></div>
+</div>
+<div class="panel"><h3 id="binsTitle"></h3><div class="scroll" id="bins"></div>
+<p class="note">El peso de evidencia (WoE) compara la participación del intervalo en la clase 1 con su participación en la clase 0. El signo positivo favorece la clase 1. Los infinitos indican una sola clase en el intervalo.</p></div>
+<div class="panel"><h3>Asociación mensual</h3><div class="scroll" id="association"></div>
+<p class="note">Las correlaciones excluyen faltantes. El IV y la información mutua (IM) usan intervalos, incluido el grupo sin dato. La IM se expresa en bits.</p></div>
+<div class="panel"><h3>Cuartiles sobre valores observados</h3><div class="chart" id="quartiles"></div><div class="scroll" id="descriptive"></div></div>
+</section>
+<section id="drift" hidden>
+<div class="controls"><label>Medida<select id="measure"><option value="psi">Índice de estabilidad poblacional (PSI)</option><option value="js">Divergencia de Jensen-Shannon (bits)</option></select></label></div>
+<div class="panel"><h2>Cambios de distribución</h2>
+<p>Las primeras tres columnas comparan meses incluidos en la referencia. Noviembre es independiente de ese ajuste.</p>
+<div class="scroll"><div class="chart wide" style="min-width:920px" id="heat"></div></div></div>
+<div class="controls"><label>Variable<select id="driftFeature"></select></label><label>Comparación<select id="comparison"></select></label></div>
+<div class="panel"><h3>Contribución al cambio</h3><div class="scroll" id="contributions"></div>
+<p class="note">El PSI es infinito cuando un intervalo tiene observaciones en un solo grupo. La divergencia de Jensen-Shannon sigue siendo finita. No se añaden observaciones artificiales.</p></div>
+</section>
+<section id="redundancy" hidden>
+<div class="controls"><label>Correlación<select id="method"><option value="pearson">Pearson</option><option value="spearman">Spearman</option></select></label></div>
+<div class="panel"><h2>Relaciones entre predictores</h2><p>Solo entrenamiento. Consulta cada celda para ver la correlación y el número de pares observados.</p>
+<div class="scroll"><div class="chart" style="height:680px;min-width:800px" id="matrix"></div></div>
+<div class="scroll" id="pairs"></div></div>
+<div class="panel"><h3>Factor de inflación de la varianza (VIF)</h3><p id="coverage"></p><div class="scroll" id="vif"></div></div>
+</section>
+<section id="future" hidden>
+<div class="panel"><h2>Enero de 2024 · Diagnóstico sin etiqueta</h2><p id="ootNote"></p><div class="scroll" id="ootSummary"></div></div>
+<div class="controls"><label>Variable<select id="ootFeature"></select></label></div>
+<div class="panel"><h3>Distribución frente al entrenamiento</h3><div class="chart" id="ootPlot"></div><div class="scroll" id="ootBins"></div></div>
+</section>
+<footer id="version"></footer>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const el=id=>document.getElementById(id), data=JSON.parse(el('data').textContent)
+const {features,months,predictors:names,population:pop,redundancy:red,oot}=data
+const periods=['train',...months], nov=months.at(-1)
+const labels={train:'Entrenamiento',202308:'Ago',202309:'Sep',202310:'Oct',202311:'Nov',202401:'Ene 2024'}
+const colors=['#46729a','#8a5eb4','#be7119','#008275']
+const fmt=(v,n=4)=>v==null?'—':v.toLocaleString('es-CO',{maximumFractionDigits:n})
+const pct=v=>v==null?'—':fmt(v*100,2)+' %'
+const metric=v=>v==null?'∞':fmt(v,6)
+const iv=s=>s.iv_reason?'∞':fmt(s.iv,5)
+const tag=r=>'<span class="tag '+(r.action.startsWith('Conservar')?'':'review')+'">'+r.action+'</span>'
+const options=(id,keys,display=x=>x)=>el(id).innerHTML=keys.map(k=>'<option value="'+k+'">'+display(k)+'</option>').join('')
+function table(id,head,rows){
+  const row=(cells,type)=>'<tr>'+cells.map(c=>'<'+type+'>'+c+'</'+type+'>').join('')+'</tr>'
+  el(id).innerHTML='<table><thead>'+row(head,'th')+'</thead><tbody>'+rows.map(c=>row(c,'td')).join('')+'</tbody></table>'
+}
+function plot(id,traces,layout={}){
+  const axis={automargin:true,gridcolor:'#e8efef',zeroline:false}
+  const base={width:el(id).clientWidth,margin:{l:48,r:15,t:16,b:40},font:{family:'system-ui',size:11,color:'#35515c'},
+    legend:{orientation:'h',y:1.17},xaxis:{...axis,type:'category'},yaxis:axis,hovermode:'closest'}
+  Plotly.react(el(id),traces,{...base,...layout,xaxis:{...base.xaxis,...layout.xaxis},yaxis:{...axis,...layout.yaxis}},
+    {responsive:true,displayModeBar:false,scrollZoom:false})
+}
+const resize=new ResizeObserver(items=>{
+  for(const {target,contentRect} of items){
+    if(contentRect.width && target.layout && target.layout.width!==target.clientWidth){
+      Plotly.relayout(target,{width:target.clientWidth})
+    }
+  }
+})
+document.querySelectorAll('.chart').forEach(node=>resize.observe(node))
+function lines(id,series,yformat){
+  plot(id,series.map(([name,x,y],i)=>({name,x,y,type:'scatter',mode:'lines+markers',line:{color:colors[i],width:2.2}})),
+    {yaxis:{tickformat:yformat},hovermode:'x unified'})
+}
+const pos=(labels)=>labels.map((l,i)=>i<2?l:'G'+(i-1))
+const sorted=[...names].sort((a,b)=>(features[b].periods.train.iv??-1)-(features[a].periods.train.iv??-1))
+function summary(){
+  const v=pop[nov]
+  el('populationExample').textContent='Noviembre reúne '+fmt(v.rows)+' filas de '+fmt(v.clients)+' clientes distintos. De esas filas, '+fmt(v.ones)+' tienen etiqueta 1 ('+pct(v.rate)+').'
+  const amount=features.pago_medio_6m.periods[nov]
+  if(amount.iqr!=null) el('spreadExample').textContent='En noviembre, el 50 % central de pago_medio_6m se sitúa entre '+fmt(amount.q1,2)+' y '+fmt(amount.q3,2)+'. El RIC es '+fmt(amount.iqr,2)+'.'
+  const change=features.pago_relativo_1m.drift.find(d=>d.base==='train'&&d.month===nov)
+  el('stabilityExample').textContent='Para pago_relativo_1m, el cambio entre entrenamiento y noviembre da un PSI de '+metric(change.psi)+' y una JS de '+metric(change.js)+' bits.'
+  const top=sorted.find(n=>Number.isFinite(features[n].periods.train.iv))
+  if(top){
+    const p=features[top].periods
+    el('ivExample').textContent='Ejemplo del informe · '+top+' tiene el mayor IV finito de entrenamiento ('+iv(p.train)+'). En noviembre su IV es '+iv(p[nov])+' y su IM es '+fmt(p[nov].mi,5)+' bits.'
+    el('correlationExample').textContent='En noviembre, '+top+' tiene una correlación punto-biserial de '+fmt(p[nov].point)+' y una correlación de Spearman de '+fmt(p[nov].spearman)+' con la etiqueta, sobre '+fmt(p[nov].pairs)+' pares.'
+  }
+  const maxVif=names.filter(n=>Number.isFinite(red.vif.values[n])).sort((a,b)=>red.vif.values[b]-red.vif.values[a])[0]
+  if(maxVif){
+    el('vifExample').textContent='Ejemplo del informe · '+maxVif+' tiene un VIF de '+fmt(red.vif.values[maxVif],2)+' en las filas completas de entrenamiento. La varianza estimada de su coeficiente se multiplica por ese factor frente al caso sin relación lineal con los demás predictores.'
+  }
+  const keep=names.filter(n=>features[n].recommendation.action.startsWith('Conservar')).length
+  el('kpis').innerHTML=[['Filas de entrenamiento',fmt(pop.train.rows)],['Filas de validación',fmt(pop[nov].rows)],
+    ['Etiqueta 1 en noviembre',pct(pop[nov].rate)],['Para experimentar',keep+' de '+names.length]]
+    .map(([k,v])=>'<div class="kpi"><small>'+k+'</small><b>'+v+'</b></div>').join('')
+  const max=features[sorted[0]].periods.train.iv||1
+  table('ranking',['Variable','IV entren.','IV nov.','PSI nov.','Punto-biserial','Spearman','VIF','Recomendación'],sorted.map(n=>{
+    const f=features[n],t=f.periods.train,v=f.periods[nov]
+    return ['<button data-feature="'+n+'">'+n+'</button>',iv(t)+'<span class="bar" style="width:'+65*t.iv/max+'px"></span>',
+      iv(v),metric(f.drift[3].psi),fmt(v.point),fmt(v.spearman),fmt(red.vif.values[n],2),tag(f.recommendation)]
+  }))
+  table('population',['Periodo','Filas','Clientes distintos','Etiqueta 0','Etiqueta 1','Tasa de 1'],periods.map(k=>{
+    const p=pop[k];return [labels[k],fmt(p.rows),fmt(p.clients),fmt(p.zeros),fmt(p.ones),pct(p.rate)]
+  }))
+}
+function detail(){
+  const n=el('feature').value,k=el('period').value,f=features[n],p=f.periods,s=p[k],r=f.recommendation
+  const bins=f.bins.labels,x=pos(bins)
+  el('decision').innerHTML=tag(r)+'<p class="note">'+r.reason+'</p>'+
+    (r.gaps?'<p class="note">La tasa de '+x[r.high]+' supera a la de '+x[r.low]+' en '+fmt(100*r.gaps.train,2)+' puntos en entrenamiento. En noviembre la diferencia es de '+fmt(100*r.gaps[nov],2)+' puntos.</p>':'')
+  lines('distribution',months.map(m=>[labels[m],x,p[m].shares]),'.1%')
+  lines('rates',months.map(m=>[labels[m],x,p[m].rates]),'.1%')
+  el('binsTitle').textContent=labels[k]+' · '+n
+  table('bins',['Grupo','Valor o intervalo','Filas','Frecuencia','Etiqueta 0','Etiqueta 1','Tasa de 1','WoE'],
+    bins.map((b,i)=>[x[i],b,fmt(s.counts[i]),pct(s.shares[i]),fmt(s.counts[i]-s.ones[i]),fmt(s.ones[i]),
+      pct(s.rates[i]),s.woe_status[i]==='ok'?fmt(s.woe[i]):s.woe_status[i]]))
+  table('association',['Periodo','Pares','Excluidos','Tasa global','Punto-biserial','Spearman','IV','IM','Observación'],periods.map(m=>{
+    const a=p[m];return [labels[m],fmt(a.pairs),fmt(a.excluded),pct(pop[m].rate),fmt(a.point),fmt(a.spearman),iv(a),fmt(a.mi,6),a.iv_reason||a.reason||'']
+  }))
+  lines('quartiles',['q1','median','q3'].map((q,i)=>[['P25','Mediana','P75'][i],months.map(m=>labels[m]),months.map(m=>p[m][q])]),',.4~g')
+  table('descriptive',['Periodo','Estado','Distintos','Ceros','Faltantes','Mín.','P25','Mediana','P75','Máx.','RIC','Varianza','Desv. est.'],
+    periods.map(m=>[labels[m],p[m].status,fmt(p[m].distinct),pct(p[m].shares[1]),pct(p[m].shares[0]),
+      ...['min','q1','median','q3','max','iqr','variance','std'].map(q=>fmt(p[m][q]))]))
+}
+const compare=d=>labels[d.base]+' → '+labels[d.month]
+function drift(){
+  const measure=el('measure').value
+  const z=names.map(n=>features[n].drift.map(d=>d[measure]))
+  plot('heat',[{type:'heatmap',x:features[names[0]].drift.map(compare),y:names,z,zmin:0,
+    colorscale:[[0,'#ebf6f2'],[.5,'#54bdac'],[1,'#084956']],xgap:2,ygap:2,
+    text:z.map(row=>row.map(v=>metric(v))),texttemplate:'%{text}',hovertemplate:'%{y}<br>%{x} · %{text}<extra></extra>'}],
+    {yaxis:{autorange:'reversed'},xaxis:{tickangle:-32}})
+  const f=features[el('driftFeature').value],d=f.drift[+el('comparison').value]
+  table('contributions',['Intervalo',labels[d.base],labels[d.month],'Aporte PSI','Aporte JS'],f.bins.labels.map((b,i)=>
+    [b,pct(f.periods[d.base].shares[i]),pct(f.periods[d.month].shares[i]),metric(d.psi_by_bin[i]),metric(d.js_by_bin[i])]))
+}
+function redundancy(){
+  const method=el('method').value
+  const grid=obj=>names.map(a=>names.map(b=>obj[a][b]))
+  plot('matrix',[{type:'heatmap',x:names,y:names,z:grid(red[method]),customdata:grid(red.pairs),
+    zmin:-1,zmax:1,colorscale:[[0,'#b64625'],[.5,'#f4f6f6'],[1,'#00685f']],
+    hovertemplate:'%{x}<br>%{y}<br>r = %{z:.4f} · Pares %{customdata}<extra></extra>'}],
+    {xaxis:{tickangle:-45},yaxis:{autorange:'reversed'}})
+  el('coverage').textContent=fmt(red.vif.rows)+' filas completas ('+pct(red.vif.coverage)+' del entrenamiento). Los huecos en la matriz indican falta de pares o de variación.'
+  const pairs=names.flatMap((a,i)=>names.slice(i+1).map(b=>[a,b,red[method][a][b],red.pairs[a][b]]))
+  pairs.sort((a,b)=>Math.abs(b[2])-Math.abs(a[2]))
+  table('pairs',['Mayor correlación absoluta','Otra variable','Correlación','Pares'],pairs.slice(0,5).map(([a,b,r,n])=>[a,b,fmt(r),fmt(n)]))
+  table('vif',['Variable','VIF','Observación'],names.map(n=>[n,fmt(red.vif.values[n]),red.vif.reasons[n]||'']))
+}
+function future(){
+  el('ootNote').textContent=fmt(oot.population.rows)+' filas · '+fmt(oot.population.clients)+' clientes. Esta sección no interviene en las recomendaciones.'
+  table('ootSummary',['Variable','Sin dato','Ceros','Mediana','PSI','JS (bits)'],names.map(n=>{
+    const s=oot.features[n];return [n,pct(s.shares[0]),pct(s.shares[1]),fmt(s.median),metric(s.drift.psi),metric(s.drift.js)]
+  }))
+  const n=el('ootFeature').value,f=features[n],s=oot.features[n],b=f.bins.labels,x=pos(b)
+  lines('ootPlot',[['Entrenamiento',x,f.periods.train.shares],['Enero',x,s.shares]],'.1%')
+  table('ootBins',['Grupo','Intervalo','Filas','Frecuencia','Aporte PSI','Aporte JS'],b.map((v,i)=>
+    [x[i],v,fmt(s.counts[i]),pct(s.shares[i]),metric(s.drift.psi_by_bin[i]),metric(s.drift.js_by_bin[i])]))
+}
+function show(id){
+  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id)
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===id))
+  ;({summary,detail,drift,redundancy,future})[id]()
+  window.scrollTo(0,0)
+}
+for(const id of ['feature','driftFeature','ootFeature'])options(id,sorted)
+options('period',periods,k=>labels[k])
+el('period').value=nov
+options('comparison',features[names[0]].drift.map((d,i)=>i),i=>compare(features[names[0]].drift[i]))
+el('comparison').value=3
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab))
+el('ranking').onclick=e=>{if(e.target.dataset.feature){el('feature').value=e.target.dataset.feature;show('detail')}}
+for(const id of ['feature','period'])el(id).onchange=detail
+for(const id of ['measure','comparison','driftFeature'])el(id).onchange=drift
+el('method').onchange=redundancy
+el('ootFeature').onchange=future
+el('version').textContent='Versión de los datos · '+data.version
+show('summary')
+</script>
+</body>
+</html>

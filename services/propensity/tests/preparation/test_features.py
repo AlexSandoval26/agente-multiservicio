@@ -3,7 +3,7 @@ from collections import Counter
 import pandas as pd
 import pytest
 
-from features import DUE, HISTORY, PAYMENT, clean_months, monthly_features, read_history
+from preparation.features import DUE, HISTORY, PAYMENT, clean_months, monthly_features, read_history
 
 
 def test_calendar_windows_ignore_current_future_and_seventh_month(tmp_path):

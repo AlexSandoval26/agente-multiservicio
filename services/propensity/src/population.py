@@ -5,44 +5,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from inventory import fingerprint
-from relationships import CLIENT, OBLIGATION
-from response import EVENT, PERIOD, TARGET
-
-KEY = [CLIENT, OBLIGATION, PERIOD]
-ORIGINAL = "num_oblig_orig_enmascarado"
-
-
-def scenarios(frame):
-    accepted = frame[EVENT].isin(["a_uno_tipo_1", "b_uno_tipo_2"])
-    rejected = frame[EVENT].eq("d_cero_tipo_1")
-    known = accepted | rejected
-    if not frame.loc[known, TARGET].eq(accepted[known].astype(int).astype(str)).all():
-        raise ValueError("Revisar correspondencia entre evento y etiqueta.")
-    for name, mask in [
-        ("Etiqueta suministrada", frame[TARGET].isin(["0", "1"])),
-        ("Sin oferta desconocida", known | frame[EVENT].eq("c_uno_tipo_3")),
-        ("Aceptación o rechazo explícitos", known),
-    ]:
-        rows = frame.loc[mask]
-        yield name, len(rows), rows[CLIENT].nunique(), int(rows[TARGET].eq("1").sum())
-
-
-def submission_ids(frame):
-    return frame[CLIENT] + "#" + frame[ORIGINAL] + "#" + frame[OBLIGATION]
-
-
-def check_submission(frame, ids):
-    keys = submission_ids(frame)
-    if not keys.is_unique or not ids.is_unique or set(keys) != set(ids):
-        raise ValueError("La correspondencia entre OOT y la plantilla debe ser uno a uno.")
-    return int((keys.to_numpy() != ids.to_numpy()).sum())
+from exploration.scenarios import scenarios
+from shared.provenance import fingerprint
+from shared.report_paths import EDA, eda_file
+from shared.schema import CLIENT, EVENT, KEY, ORIGINAL, TARGET, check_submission
 
 
 def main():
-    output = Path("data/eda")
-    report = json.loads((output / "findings.json").read_text())
-    quality = json.loads((output / "quality.json").read_text())
+    report = json.loads(eda_file(EDA, "findings").read_text())
+    quality = json.loads(eda_file(EDA, "quality").read_text())
     for role in ("training", "oot"):
         name = report[role]
         path = Path(report["input"]) / name

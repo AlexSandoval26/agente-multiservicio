@@ -7,10 +7,11 @@ import sys
 
 import pandas as pd
 
-from inventory import fingerprint, read_dictionary
-from relationships import assess_join, candidate_keys, target_keys, valid_keys
+from exploration.inventory import read_dictionary
+from exploration.relationships import assess_join, candidate_keys, target_keys, valid_keys
+from shared.provenance import fingerprint
+from shared.schema import NULL_TEXTS
 
-NULL_TEXTS = ("NULL", "null", "NaN", "nan", "None", "none", "N/A", "NA", "\\N")
 INTEGER = r"[+-]?\d+"
 NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 

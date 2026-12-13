@@ -6,8 +6,8 @@ import hashlib
 import pandas as pd
 import pytest
 
-import quality
-from relationships import assess_join, candidate_keys, month
+from exploration import quality
+from exploration.relationships import assess_join, candidate_keys, month
 
 
 @pytest.fixture
