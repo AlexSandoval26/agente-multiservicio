@@ -1,6 +1,6 @@
 # Feature 001 — Análisis exploratorio de datos (EDA)
 
-- Estado: en curso; entorno validado, análisis pendiente.
+- Estado: en curso; entorno e inventario R01 validados, R02–R06 pendientes.
 - Componente: compartido entre modelo y agente.
 
 ## Objetivo

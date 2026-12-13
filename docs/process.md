@@ -1,6 +1,6 @@
 # Proceso de construcción y resultados
 
-- Estado: entorno del EDA validado; análisis y resultados experimentales pendientes.
+- Estado: entorno e inventario del EDA validados; análisis restante pendiente.
 - Documento vivo: completar al ejecutar cada incremento, con referencias a evidencia.
 - Máximo: **15 páginas de texto**, excluyendo anexos, imágenes y tablas.
 - Verificar la paginación al exportar.
@@ -34,8 +34,10 @@
 5. Incluimos versionamiento, trazabilidad y monitoreo en el diseño.
 6. Acordamos comenzar con un EDA y documentamos su alcance, plan y tareas preliminares.
 7. Aprobamos las herramientas y validamos el entorno con datos sintéticos; evidencia en [T02](../specs/001-datos-etiqueta/tasks.md).
+8. Ejecutamos el inventario R01 y sus pruebas con pytest; evidencia en [T03](../specs/001-datos-etiqueta/tasks.md).
 
-- EDA: T01–T02 completadas; análisis pendiente de T03–T10.
+- EDA: T01–T03 completadas; pendientes T04–T10.
+- Limpieza: eliminados el borrador temporal anterior y el marcador de transferencia de Windows; conservadas las fuentes originales.
 - Referencia: [Feature 001](../specs/001-datos-etiqueta/spec.md).
 
 - Propuestas técnicas: [tech.md](tech.md).
@@ -43,7 +45,7 @@
 
 ## 4. Solución analítica
 
-- Estado: todas las etapas pendientes de ejecución.
+- Estado: inventario ejecutado; calidad, relaciones y etapas posteriores pendientes.
 - Datos: fuentes, calidad, granularidad, etiqueta, corte temporal y prevención de fuga.
 - Entrenamiento: baseline, transformaciones, candidatos, parámetros y reproducibilidad.
 - Evaluación: particiones, umbral, F1, precisión/recall, comparación y limitaciones.
@@ -62,7 +64,7 @@
 
 ## 6. Pruebas y resultados
 
-- Estado: pendiente.
+- Estado: pruebas del inventario correctas; pruebas del modelo, agente y E2E pendientes.
 - Describir perfiles sintéticos, casos, protocolo, métricas y umbrales.
 - Incluir resultados del agente y del sistema E2E.
 - Cubrir funcionamiento, integración, seguridad, robustez y calidad.

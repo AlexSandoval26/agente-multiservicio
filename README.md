@@ -13,7 +13,7 @@
 - Linux como entorno de desarrollo.
 - uv para gestionar dependencias y fijar versiones de los componentes Python.
 - EDA: Python, Pandas, openpyxl y Plotly; herramientas de los demás componentes pendientes.
-- Feature activa: [001 — EDA](specs/001-datos-etiqueta/spec.md), entorno validado; análisis pendiente.
+- Feature activa: [001 — EDA](specs/001-datos-etiqueta/spec.md), entorno e inventario validados; resto del análisis pendiente.
 - Sin framework SDD instalado.
 - Instrucciones para Codex: [AGENTS.md](AGENTS.md).
 
@@ -31,15 +31,18 @@
 - No incluir credenciales ni información personal en código, documentación o archivos versionados.
 - Alcance, preparación del entorno y ejecución: [plan del EDA](specs/001-datos-etiqueta/plan.md).
 
-## Verificar el entorno del EDA
+## EDA local
 
 - Desde la raíz, después de preparar el entorno según el plan:
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/eda.py --check-env
+uv run --locked --project services/propensity python services/propensity/eda.py --inventory
+uv run --locked --project services/propensity pytest services/propensity -q
 ```
 
-- Usa datos sintéticos y muestra las versiones; el análisis de fuentes está pendiente.
+- Entorno y pruebas usan datos sintéticos; el inventario revisa fuentes sin modificarlas.
+- Resultados del inventario en `data/eda/`; calidad, distribuciones y demás análisis pendientes.
 
 ## Templates
 

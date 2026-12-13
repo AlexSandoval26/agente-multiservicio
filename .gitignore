@@ -7,4 +7,5 @@
 # Entornos y archivos generados por Python.
 **/.venv/
 **/__pycache__/
+**/.pytest_cache/
 *.py[cod]

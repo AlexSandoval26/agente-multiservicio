@@ -1,8 +1,10 @@
-"""Entrada del EDA; por ahora solo verifica el entorno con datos sintéticos."""
+"""EDA incremental: verificación del entorno e inventario R01."""
 
 import argparse
 import json
 import platform
+import shlex
+import sys
 from importlib.metadata import version
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -37,12 +39,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=Path("data/raw"), help="Directorio de fuentes.")
     parser.add_argument("--output", type=Path, default=Path("data/eda"), help="Directorio de resultados.")
-    parser.add_argument("--check-env", action="store_true", help="Verificar el entorno sin leer las fuentes.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-env", action="store_true", help="Verificar el entorno sin leer las fuentes.")
+    mode.add_argument("--inventory", action="store_true", help="Inventariar CSV y contrastarlos con Metadata.xlsx.")
+    parser.add_argument("--chunk-size", type=int, default=100_000, help="Filas por bloque de lectura (predeterminado: 100000).")
     args = parser.parse_args()
     if args.check_env:
         print(json.dumps(check_environment(), ensure_ascii=False, indent=2))
+    elif args.inventory:
+        from inventory import fingerprint, inventory, markdown
+
+        if args.chunk_size <= 0:
+            parser.error("--chunk-size debe ser positivo.")
+        if args.output.resolve().is_relative_to(args.input.resolve()):
+            parser.error("La salida debe estar fuera del directorio de fuentes.")
+        try:
+            report = inventory(args.input, args.chunk_size)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        report["reproduce_command"] = shlex.join(["uv", "run", "--locked", "--project", "services/propensity", "python", *sys.argv])
+        service = Path(__file__).resolve().parent
+        report["code_sha256"] = {
+            name: fingerprint(service / name, service)["sha256"]
+            for name in ("eda.py", "inventory.py", "uv.lock")
+        }
+        report["input"] = str(args.input)
+        report["output"] = str(args.output)
+        args.output.mkdir(parents=True, exist_ok=True)
+        (args.output / "inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (args.output / "inventory.md").write_text(markdown(report), encoding="utf-8")
+        print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
     else:
-        parser.error("El análisis está pendiente de T03–T10. Use --check-env para verificar el entorno.")
+        parser.error("Use --inventory o --check-env. El EDA restante está pendiente de T04–T10.")
 
 
 if __name__ == "__main__":

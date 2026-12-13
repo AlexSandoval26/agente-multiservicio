@@ -5,9 +5,11 @@
 
 ## EDA inicial
 
-- Script local en `services/propensity/`, con entradas originales en `data/raw/`; solo implementa la verificación del entorno.
+- Entrada `eda.py` e inventario `inventory.py` en `services/propensity/`; fuentes originales en `data/raw/`.
+- R01: CSV por bloques, contraste con Excel y huellas SHA-256; tipos inferidos sujetos a revisión.
 - Resultados locales en `data/eda/`; conclusiones sustentadas por código y evidencia agregada.
 - Entorno validado: Python 3.12.16, uv 0.11.2, Pandas 3.1.2, openpyxl 3.1.5 y Plotly 7.2.0.
+- Pruebas sintéticas con pytest 9.2.0 como dependencia de desarrollo.
 - Detalle y validación: [plan del EDA](../specs/001-datos-etiqueta/plan.md).
 
 ## Desarrollo

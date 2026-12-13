@@ -1,12 +1,12 @@
 # Plan — Feature 001: EDA
 
-- Estado: revisado; entorno y comando de verificación validados en T02.
-- Alcance: [spec.md](spec.md); ejecución todavía pendiente.
+- Estado: revisado; T01–T03 completadas, resto del EDA pendiente.
+- Alcance: [spec.md](spec.md).
 
 ## Diseño propuesto
 
 - Enfoque: script local con funciones pequeñas y un informe generado desde resultados calculados.
-- Código: `services/propensity/eda.py`; entrada y verificación disponibles, análisis pendiente.
+- Código: `services/propensity/eda.py` como entrada; inventario separado en `inventory.py`.
 - Entradas: `data/raw/`, solo lectura; evitar contar el ZIP y su contenido como fuentes distintas.
 - Salidas: `data/eda/`, con informe, evidencia agregada, tablas y gráficos HTML interactivos; excluidas de Git.
 - Orden: estructura → calidad y relaciones → distribuciones y respuesta → tiempo → cobertura para el agente.
@@ -14,7 +14,7 @@
 
 ## Tecnologías y dependencias
 
-- Selección aprobada: tres dependencias directas y un script con funciones pequeñas.
+- Selección aprobada: tres dependencias de ejecución y pytest para desarrollo; funciones pequeñas.
 
 | Herramienta | Versión validada | Uso |
 | --- | --- | --- |
@@ -23,6 +23,7 @@
 | [Pandas](https://pypi.org/project/pandas/) | 3.1.2 | Lectura, resúmenes, agrupaciones y cruces |
 | [openpyxl](https://pypi.org/project/openpyxl/) | 3.1.5 | Lectura del diccionario Excel |
 | [Plotly Express](https://pypi.org/project/plotly/) | 7.2.0, extra `express` | Gráficos interactivos desde resultados agregados |
+| [pytest](https://pypi.org/project/pytest/) | 9.2.0, desarrollo | Pruebas sintéticas con fixtures y `assert` |
 
 - Justificación: Pandas concentra el análisis tabular; openpyxl permite leer Excel y Plotly Express simplifica los gráficos.
 - Leer columnas necesarias y usar bloques cuando haga falta; verificar conteos y duplicados entre bloques.
@@ -41,14 +42,16 @@ uv python install 3.12.16 --python-downloads-json-url https://raw.githubusercont
 uv sync --locked --project services/propensity
 ```
 
-- Verificación disponible: añadir `--check-env` al comando siguiente; ayuda: `--help`.
-- Ejecución completa prevista al implementar T03–T10:
+- Inventario R01 disponible; `--check-env` verifica el entorno y `--help` muestra la ayuda:
 
 ```bash
-uv run --locked --project services/propensity python services/propensity/eda.py --input data/raw --output data/eda
+uv run --locked --project services/propensity python services/propensity/eda.py --inventory --input data/raw --output data/eda
+uv run --locked --project services/propensity pytest services/propensity -q
 ```
 
-- Por ahora, la ejecución sin `--check-env` informa que el análisis está pendiente y termina con código 2.
+- R01 genera `inventory.json` y `inventory.md` sin valores individuales; SHA-256 de fuentes, código y bloqueo en el JSON.
+- Tipos observados: inferencia de Pandas por bloques; las diferencias de familia quedan por revisar.
+- La ejecución sin un modo explícito termina con código 2; T04–T10 siguen pendientes.
 - Parada: finalización del proceso o interrupción desde la terminal.
 - Puertos, ejecución conjunta y dependencias de arranque: no aplican al EDA por lotes.
 - Registrar comando, versiones y huellas de fuentes; declarar muestreo y semilla si se utilizan.
@@ -72,5 +75,5 @@ uv run --locked --project services/propensity python services/propensity/eda.py 
 
 ## Decisiones pendientes
 
-- Implementar T03–T10 y validar consumo de memoria con las fuentes antes de cerrar el EDA.
+- Implementar T04–T10; R01 registra memoria del DataFrame por bloque, no el pico de RAM del proceso.
 - Cerrar preguntas de negocio con evidencia del EDA; no anticipar modelos, umbrales ni reglas.
