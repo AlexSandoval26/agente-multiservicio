@@ -1,5 +1,7 @@
 # Proceso y resultados
 
+El equipo usa **GPT-6.3 Astra Medium** en Codex para el desarrollo. Según la experiencia del equipo, responde más rápido y de forma más concreta.
+
 ## 001 · Análisis exploratorio cerrado
 
 El objetivo es estimar la aceptación de opciones de pago durante el mes siguiente y determinar qué información puede consultar el agente. El equipo trabajó por incrementos con Codex y VS Code en Linux.
