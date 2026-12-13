@@ -13,7 +13,8 @@
 - Linux como entorno de desarrollo.
 - uv para gestionar dependencias y fijar versiones de los componentes Python.
 - Lenguajes, frameworks y herramientas de ejecución pendientes.
-- Sin features activas ni framework SDD instalado.
+- Feature activa: [001 — Datos y etiqueta de aceptación](specs/001-datos-etiqueta/spec.md), en borrador y pendiente de recibir los datos.
+- Sin framework SDD instalado.
 - Instrucciones para Codex: [AGENTS.md](AGENTS.md).
 
 ## Documentos
@@ -21,6 +22,14 @@
 - [Producto](docs/product.md): objetivo, alcance y reglas.
 - [Diseño técnico](docs/tech.md): servicios, integraciones, versiones y monitoreo.
 - [Proceso y resultados](docs/process.md): recorrido e informe final, máximo 15 páginas de texto.
+
+## Recepción de datos
+
+- Copiar los archivos suministrados y su diccionario, si está disponible, en `data/raw/`.
+- Conservar los originales sin modificarlos.
+- `data/` queda fuera del control de versiones, salvo `data/raw/.gitkeep`.
+- No incluir credenciales ni información personal en código, documentación o archivos versionados.
+- Revisar los datos antes de concretar el plan técnico del primer incremento.
 
 ## Templates
 

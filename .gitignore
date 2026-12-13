@@ -1,0 +1,5 @@
+# Datos locales: versionar únicamente el marcador de la carpeta de recepción.
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/.gitkeep

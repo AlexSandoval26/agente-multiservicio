@@ -2,7 +2,7 @@
 
 ## Comunicación y documentación
 
-- Trabajar en español y mantener el repositorio simple.
+- Trabajar en español y mantener el repositorio simple y fácil de leer.
 - Preferir viñetas, frases cortas y una idea por punto, tanto en documentos como en respuestas.
 - Usar secciones breves y evitar párrafos extensos y repeticiones.
 - Usar tablas solo cuando faciliten una comparación.
@@ -30,6 +30,9 @@
 
 ## Desarrollo y validación
 
+- Realizar las revisiones, análisis e implementaciones mediante código reproducible.
+- Obtener hallazgos y conclusiones de los resultados de ejecutar ese código, no de la inspección manual o el criterio del agente por sí solos.
+- Conservar el código y la evidencia de ejecución que sustentan cada conclusión; no presentar resultados sin ejecutar.
 - Trabajar en Linux; los lenguajes y herramientas de ejecución siguen pendientes.
 - Usar uv para gestionar dependencias y fijar versiones de los componentes Python.
 - Mantener manifiestos y archivos de bloqueo bajo control de versiones cuando se implementen.
