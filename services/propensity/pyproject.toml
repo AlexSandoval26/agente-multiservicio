@@ -1,0 +1,13 @@
+[project]
+name = "propensity"
+version = "0.1.0"
+description = "Análisis exploratorio de datos para el modelo y el agente."
+requires-python = "==3.12.*"
+dependencies = [
+    "pandas==3.1.2",
+    "openpyxl==3.1.5",
+    "plotly[express]==7.2.0",
+]
+
+[tool.uv]
+package = false

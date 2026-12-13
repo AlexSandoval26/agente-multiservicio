@@ -1,87 +1,79 @@
-# Feature 001 — Datos y etiqueta de aceptación
+# Feature 001 — Análisis exploratorio de datos (EDA)
 
-- Estado: borrador; incremento autorizado, definición pendiente de revisar con los datos.
-- Componente: modelo.
+- Estado: en curso; entorno validado, análisis pendiente.
+- Componente: compartido entre modelo y agente.
 
 ## Objetivo
 
-- Problema: falta verificar si los datos suministrados permiten construir la etiqueta de aceptación sin fuga temporal.
-- Usuario: equipo que desarrolla y evalúa el modelo de propensión.
-- Resultado: contrato de datos y definición temporal verificables, con limitaciones explícitas.
+- Problema: falta comprender los datos antes de diseñar el modelo y el agente.
+- Usuario: equipo de desarrollo de la solución.
+- Resultado: hallazgos reproducibles, limitaciones y preguntas para los siguientes incrementos.
 - Referencia de alcance: [producto](../../docs/product.md).
 
 ## Alcance
 
-- Incluye: recepción local, inventario y revisión de los datos y su diccionario.
-- Incluye: claves, granularidad, cobertura temporal, calidad y disponibilidad de variables al predecir.
-- Incluye: definición de aceptación y tratamiento de observaciones incompletas.
-- Fuera de alcance: entrenamiento, selección de modelos, inferencia, despliegue y servicios agénticos.
-- El plan técnico y las tareas se elaborarán después de revisar esta especificación.
+- Incluye: estructura, calidad, relaciones, distribuciones, respuesta y cobertura temporal.
+- Incluye: información disponible y faltante para contextualizar al agente.
+- Fuera de alcance: entrenamiento, selección definitiva de variables, inferencia y despliegue.
+- Fuera de alcance: implementación del agente y modificación de reglas de negocio.
 
 ## Entradas y salidas
 
-- Entradas: archivos suministrados por el usuario en `data/raw/`, con diccionario y descripción de eventos si están disponibles.
-- Recepción: conservar los archivos originales sin modificarlos; contenido excluido de Git.
-- Salidas: inventario, hallazgos de calidad, contrato propuesto y definición de etiqueta con evidencia agregada, sin datos personales.
-- Unidad prevista: obligación y mes; claves y granularidad pendientes de verificar.
-- Etiqueta confirmada: `1` si acepta alguna opción preaprobada durante el siguiente mes de gestión; `0` si no acepta.
-- Pendiente: comprobar cómo los datos representan ese mes y cómo acreditar la ausencia de aceptación.
-- Distinguir aceptación, aplicación y cumplimiento.
+- Entradas: archivos y diccionario suministrados en `data/raw/`.
+- Salidas: código reproducible, tablas, gráficos e informe breve generado desde sus resultados.
+- Unidad prevista: obligación y mes; verificar granularidad y claves mediante código.
+- Respuesta: explorar la etiqueta suministrada frente al objetivo de aceptación del mes siguiente.
+- Conservar originales y distinguir aceptación, aplicación y cumplimiento.
 
 ## Requisitos y aceptación
 
-### R01 — Inventario y significado
+### R01 — Estructura
 
-- Dado: los archivos suministrados y la documentación disponible.
-- Cuando: se revisen sus estructuras.
-- Entonces: identificar archivos, formatos, columnas, tipos observados y periodos cubiertos.
-- Entonces: distinguir significados confirmados de interpretaciones pendientes.
+- Dado: las fuentes y su diccionario.
+- Cuando: el código revise sus estructuras.
+- Entonces: reportar archivos, columnas, tipos observados y diferencias con el diccionario.
 
-### R02 — Claves y granularidad
+### R02 — Calidad y relaciones
 
-- Dado: las tablas y sus identificadores disponibles.
-- Cuando: se evalúen las claves y relaciones propuestas.
-- Entonces: documentar la unidad observada, duplicados y correspondencias entre tablas.
-- Entonces: justificar si puede construirse una observación por obligación y mes.
+- Dado: las tablas y claves candidatas.
+- Cuando: el código evalúe calidad y cruces.
+- Entonces: medir faltantes, duplicados, inconsistencias, cobertura y cardinalidad de las relaciones.
 
-### R03 — Etiqueta y observación completa
+### R03 — Distribuciones
 
-- Dado: los eventos y fechas disponibles.
-- Cuando: se defina la aceptación durante el siguiente mes de gestión.
-- Entonces: identificar el evento fuente, el periodo de referencia y la ventana del resultado.
-- Entonces: documentar la distinción entre aceptación, aplicación y cumplimiento.
-- Entonces: definir el tratamiento de registros incompletos; no asumir que una ausencia de información equivale a `0`.
-- Entonces: registrar bloqueos cuando los datos no permitan establecer la etiqueta.
+- Dado: las variables numéricas y categóricas.
+- Cuando: el código explore sus distribuciones.
+- Entonces: generar resúmenes, frecuencias y gráficos, señalando extremos sin eliminarlos automáticamente.
 
-### R04 — Disponibilidad temporal
+### R04 — Respuesta
 
-- Dado: las variables candidatas y sus fechas de disponibilidad conocidas.
-- Cuando: se revise su uso para predecir.
-- Entonces: documentar qué información estaría disponible al corte y qué variables podrían revelar el resultado futuro.
-- Entonces: identificar periodos candidatos para evaluación temporal y mes no visto, sujetos a la cobertura real.
-- Entonces: mantener pendientes las fechas o disponibilidades que no puedan verificarse.
+- Dado: la etiqueta y los eventos documentados.
+- Cuando: el código explore su distribución y asociaciones con otras variables.
+- Entonces: reportar balance, cruces y ambigüedades, sin atribuir causalidad ni recodificar la etiqueta.
 
-### R05 — Calidad y trazabilidad
+### R05 — Tiempo
 
-- Dado: las fuentes recibidas.
-- Cuando: se evalúe su calidad.
-- Entonces: registrar cantidades y tasas observadas de faltantes, duplicados e inconsistencias relevantes, sin inventar umbrales.
-- Entonces: vincular cada hallazgo con su fuente y procedimiento de verificación.
-- Entonces: conservar datos y muestras con información personal fuera del control de versiones.
+- Dado: los periodos y fechas disponibles.
+- Cuando: el código explore cobertura y cambios temporales.
+- Entonces: documentar ventanas observadas, cambios y riesgos de fuga; dejar pendientes las disponibilidades no verificables.
+
+### R06 — Información para el agente
+
+- Dado: los campos documentados y las necesidades del agente en producto.
+- Cuando: el código contraste cobertura de contexto, obligaciones y alternativas.
+- Entonces: reportar información disponible, faltante o ambigua, sin deducir elegibilidad ni inventar reglas.
 
 ## Evaluación
 
-- Métrica del incremento: verificaciones de R01–R05 con evidencia reproducible; no aplica F1 en esta etapa.
-- Baseline: no aplica; no se entrena un modelo.
-- Aceptación: cada requisito debe tener evidencia; los bloqueos deben quedar explícitos y resolverse antes de las tareas que dependan de ellos.
-- Datos o casos: pendientes de transferencia del usuario.
-- F1 del modelo: métrica confirmada para una etapa posterior; mínimo y protocolo pendientes.
+- Aceptación: R01–R06 con evidencia ejecutada o limitaciones explícitas.
+- Cada hallazgo: requisito, fuente, población analizada, código y salida que lo sustentan.
+- Distinguir hechos calculados, hipótesis y decisiones pendientes.
+- Documentar cualquier transformación o muestreo; conservar código, comando, versiones y huellas de fuentes.
+- Baseline y F1: no aplican al EDA; no se entrena un modelo.
+- Datos: fuentes suministradas; casos sintéticos para validar los cálculos.
 
 ## Preguntas pendientes
 
-- ¿Qué archivos, periodos y diccionario se suministrarán?
-- ¿Qué campos identifican una obligación y cómo se relacionan las tablas?
-- ¿Qué evento y fecha acreditan la aceptación de una opción preaprobada?
-- ¿Cómo se identifica el mes de gestión y cuándo se considera observado por completo?
-- ¿Qué fecha de corte y disponibilidad histórica tienen las variables?
-- ¿Qué limitaciones de calidad o cobertura condicionan la etiqueta y la evaluación temporal?
+- Resolver mediante el EDA: claves, calidad, cobertura, respuesta y relaciones.
+- Aclarar con negocio lo que los datos no acrediten: eventos, disponibilidad temporal y reglas para el agente.
+- Plan revisado: [plan.md](plan.md); avance y evidencia: [tasks.md](tasks.md).

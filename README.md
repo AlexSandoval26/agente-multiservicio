@@ -12,8 +12,8 @@
 - GPT-6.1 Sol en nivel High, según la configuración indicada por el usuario.
 - Linux como entorno de desarrollo.
 - uv para gestionar dependencias y fijar versiones de los componentes Python.
-- Lenguajes, frameworks y herramientas de ejecución pendientes.
-- Feature activa: [001 — Datos y etiqueta de aceptación](specs/001-datos-etiqueta/spec.md), en borrador y pendiente de recibir los datos.
+- EDA: Python, Pandas, openpyxl y Plotly; herramientas de los demás componentes pendientes.
+- Feature activa: [001 — EDA](specs/001-datos-etiqueta/spec.md), entorno validado; análisis pendiente.
 - Sin framework SDD instalado.
 - Instrucciones para Codex: [AGENTS.md](AGENTS.md).
 
@@ -29,7 +29,17 @@
 - Conservar los originales sin modificarlos.
 - `data/` queda fuera del control de versiones, salvo `data/raw/.gitkeep`.
 - No incluir credenciales ni información personal en código, documentación o archivos versionados.
-- Revisar los datos antes de concretar el plan técnico del primer incremento.
+- Alcance, preparación del entorno y ejecución: [plan del EDA](specs/001-datos-etiqueta/plan.md).
+
+## Verificar el entorno del EDA
+
+- Desde la raíz, después de preparar el entorno según el plan:
+
+```bash
+uv run --locked --project services/propensity python services/propensity/eda.py --check-env
+```
+
+- Usa datos sintéticos y muestra las versiones; el análisis de fuentes está pendiente.
 
 ## Templates
 

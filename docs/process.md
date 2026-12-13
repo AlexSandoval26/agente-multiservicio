@@ -1,6 +1,6 @@
 # Proceso de construcción y resultados
 
-- Estado: definición inicial; sin implementación ni resultados experimentales.
+- Estado: entorno del EDA validado; análisis y resultados experimentales pendientes.
 - Documento vivo: completar al ejecutar cada incremento, con referencias a evidencia.
 - Máximo: **15 páginas de texto**, excluyendo anexos, imágenes y tablas.
 - Verificar la paginación al exportar.
@@ -32,9 +32,14 @@
 3. Simplificamos el repositorio y conservamos los templates SDD.
 4. Concentramos conversación y análisis en un agente; propusimos herramientas MCP.
 5. Incluimos versionamiento, trazabilidad y monitoreo en el diseño.
+6. Acordamos comenzar con un EDA y documentamos su alcance, plan y tareas preliminares.
+7. Aprobamos las herramientas y validamos el entorno con datos sintéticos; evidencia en [T02](../specs/001-datos-etiqueta/tasks.md).
+
+- EDA: T01–T02 completadas; análisis pendiente de T03–T10.
+- Referencia: [Feature 001](../specs/001-datos-etiqueta/spec.md).
 
 - Propuestas técnicas: [tech.md](tech.md).
-- Lenguajes sin seleccionar y servicios sin instalar.
+- Python seleccionado para EDA; herramientas de los demás componentes pendientes.
 
 ## 4. Solución analítica
 

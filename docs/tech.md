@@ -1,7 +1,14 @@
 # Diseño técnico
 
 - Estado: arquitectura inicial propuesta.
-- Servicios y herramientas todavía sin implementar.
+- Entorno del EDA preparado; modelo y servicios agénticos pendientes de implementación.
+
+## EDA inicial
+
+- Script local en `services/propensity/`, con entradas originales en `data/raw/`; solo implementa la verificación del entorno.
+- Resultados locales en `data/eda/`; conclusiones sustentadas por código y evidencia agregada.
+- Entorno validado: Python 3.12.16, uv 0.11.2, Pandas 3.1.2, openpyxl 3.1.5 y Plotly 7.2.0.
+- Detalle y validación: [plan del EDA](../specs/001-datos-etiqueta/plan.md).
 
 ## Desarrollo
 

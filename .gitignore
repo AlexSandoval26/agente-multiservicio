@@ -3,3 +3,8 @@
 !/data/raw/
 /data/raw/*
 !/data/raw/.gitkeep
+
+# Entornos y archivos generados por Python.
+**/.venv/
+**/__pycache__/
+*.py[cod]
