@@ -1,6 +1,6 @@
 # Plan — Feature 001: EDA
 
-- Estado: revisado; T01–T05 completadas, resto del EDA pendiente.
+- T01–T10 ejecutadas. Ver [evidencia y pendientes](tasks.md).
 - Alcance: [spec.md](spec.md).
 
 ## Diseño propuesto
@@ -42,13 +42,13 @@ uv python install 3.12.16 --python-downloads-json-url https://raw.githubusercont
 uv sync --locked --project services/propensity
 ```
 
-- R01–R03 disponibles; `--check-env` verifica el entorno y `--help` muestra la ayuda:
+- Ejecutar en orden desde la raíz. El modo `--check-env` verifica el entorno.
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/src/eda.py --inventory --input data/raw --output data/eda
 uv run --locked --project services/propensity python services/propensity/src/eda.py --quality --input data/raw --output data/eda
 uv run --locked --project services/propensity python services/propensity/src/eda.py --distributions --input data/raw --output data/eda
-uv run --locked --project services/propensity python services/propensity/src/eda.py --render-html --output data/eda
+uv run --locked --project services/propensity python services/propensity/src/eda.py --findings
 uv run --locked --project services/propensity pytest services/propensity/tests -q
 ```
 
@@ -64,7 +64,7 @@ uv run --locked --project services/propensity pytest services/propensity/tests -
 - Los hashes de filas solo seleccionan posibles duplicados; se confirma igualdad de todas sus columnas en una segunda lectura.
 - Claves mensuales candidatas con identificadores como texto; cruces del mismo mes y mes previo son diagnósticos, no decisiones de modelado.
 - Tipos observados: inferencia de Pandas por bloques; las diferencias de familia quedan por revisar.
-- La ejecución sin un modo explícito termina con código 2; T06–T10 siguen pendientes.
+- La ejecución sin un modo explícito termina con código 2.
 - Parada: finalización del proceso o interrupción desde la terminal.
 - Puertos, ejecución conjunta y dependencias de arranque: no aplican al EDA por lotes.
 - Registrar comando, versiones y huellas de fuentes; declarar muestreo y semilla si se utilizan.
@@ -75,9 +75,10 @@ uv run --locked --project services/propensity pytest services/propensity/tests -
 - R02: calcular faltantes y duplicados; verificar cardinalidad y cobertura antes de unir tablas.
 - R03: comprobar totales de frecuencias y resúmenes; generar gráficos desde esas mismas salidas.
 - HTML: comprobar en navegador fuentes, tablas, gráficos, controles y tamaño; contar elementos estáticos no acredita el renderizado.
-- R04: contrastar dominio, balance y cruces de la respuesta; preservar su valor original.
-- R05: validar formatos de fecha, cobertura y evolución; separar fecha observada de disponibilidad confirmada.
-- R06: contrastar campos y documentación con las necesidades de producto; registrar ausencias y ambigüedades.
+- R04 cruza la respuesta original por tipo, mes, producto, rango de mora, número de opciones y aplicación. El porcentaje de 1 usa solo etiquetas binarias.
+- R05 valida meses y fechas diarias. Admite el sufijo `.0` en fechas de pago y compara el mes del evento con el de corte.
+- R06 contrasta campos documentados y busca términos en nombres y descripciones. Las coincidencias requieren validación de negocio.
+- `--findings` necesita los tres JSON previos. Verifica fuentes y filas antes de generar el informe breve y su evidencia.
 - Casos sintéticos: faltantes, duplicados, uniones que multiplican filas y límites entre meses.
 - Toda conclusión debe referenciar el código y su salida; no presentar inspecciones manuales como resultados.
 
@@ -89,6 +90,6 @@ uv run --locked --project services/propensity pytest services/propensity/tests -
 
 ## Decisiones pendientes
 
-- Implementar T06–T10; decidir significado de marcadores y tratamiento de claves repetidas con evidencia, sin limpiar fuentes automáticamente.
+- Acordar la etiqueta, la fecha de disponibilidad, los marcadores y el tratamiento de claves repetidas.
 - R01 registra memoria del DataFrame por bloque; R02 también mide el pico RSS del proceso en Linux.
 - Cerrar preguntas de negocio con evidencia del EDA; no anticipar modelos, umbrales ni reglas.

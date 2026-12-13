@@ -1,6 +1,6 @@
 # Feature 001 — Análisis exploratorio de datos (EDA)
 
-- Estado: en curso; R01–R03 validados, R04–R06 pendientes.
+- Estado de R01–R06 ejecutado y validado con limitaciones. Pendiente revisión de los hallazgos con el usuario.
 - Componente: compartido entre modelo y agente.
 
 ## Objetivo
@@ -76,6 +76,6 @@
 
 ## Preguntas pendientes
 
-- Resolver mediante el EDA: claves, calidad, cobertura, respuesta y relaciones.
+- Revisar con negocio los casos ambiguos de respuesta y la disponibilidad de las variables al corte.
 - Aclarar con negocio lo que los datos no acrediten: eventos, disponibilidad temporal y reglas para el agente.
 - Plan revisado: [plan.md](plan.md); avance y evidencia: [tasks.md](tasks.md).

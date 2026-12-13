@@ -52,7 +52,7 @@ def test_invalid_dictionary_fails(source):
         inventory(source, chunk_size=2)
 
 
-@pytest.mark.parametrize("mode", ["--inventory", "--quality", "--distributions", "--render-html"])
+@pytest.mark.parametrize("mode", ["--inventory", "--quality", "--distributions", "--render-html", "--findings"])
 def test_output_cannot_overwrite_sources(source, monkeypatch, mode):
     monkeypatch.setattr(sys, "argv", ["eda.py", mode, "--input", str(source), "--output", str(source)])
     with pytest.raises(SystemExit) as result:

@@ -13,9 +13,10 @@
 - `--render-html` regenera solo la vista; sus metadatos incluyen huellas del contenido del informe y del código de presentación.
 - Extremos IQR conservados; fechas, identificadores y respuesta excluidos de R03 de forma explícita.
 - Cruces mensuales diagnósticos; disponibilidad temporal y reglas de limpieza pendientes.
-- Resultados locales en `data/eda/`; conclusiones sustentadas por código y evidencia agregada.
+- `--findings` verifica las huellas de las fuentes y los conteos de R01–R03. Genera `findings.md` y `findings.json` en `data/eda/`.
+- R04–R06 usan `response.py` para cruces, `temporal.py` para fechas y `context.py` para contrastar campos del agente.
 - Entorno validado: Python 3.12.16, uv 0.11.2, Pandas 3.1.2, openpyxl 3.1.5 y Plotly 7.2.0.
-- Pruebas sintéticas con pytest 9.2.0; subcarpetas de inventario, calidad y distribuciones en `tests/` del servicio.
+- Pruebas sintéticas con pytest 9.2.0 en `tests/<componente>/`.
 - HTML comprobado en Chromium con `tests/distributions/check_report.cjs`; Playwright se usa como herramienta externa de validación.
 - Detalle y validación: [plan del EDA](../specs/001-datos-etiqueta/plan.md).
 
@@ -91,5 +92,5 @@
 - Definir acceso, anonimización, retención y persistencia tras reinicios.
 - Definir respuesta ante fallos del sistema de registro.
 - MCP no sustituye autorización ni reglas de negocio.
-- Pendientes: datos/diccionario, reglas ambiguas, stack y contratos.
+- Pendientes de definición de negocio, tecnología y contratos.
 - Pendientes: esquema de almacenamiento, plataforma de observabilidad y condiciones de despliegue.

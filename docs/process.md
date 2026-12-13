@@ -1,6 +1,6 @@
 # Proceso de construcción y resultados
 
-- Estado: inventario, calidad y distribuciones validados; análisis de respuesta y etapas restantes pendientes.
+- EDA inicial ejecutado. Modelo y agente pendientes.
 - Documento vivo: completar al ejecutar cada incremento, con referencias a evidencia.
 - Máximo: **15 páginas de texto**, excluyendo anexos, imágenes y tablas.
 - Verificar la paginación al exportar.
@@ -27,7 +27,7 @@
 
 ## 3. Recorrido hasta ahora
 
-1. Revisamos el enunciado y aclaramos la etiqueta binaria de aceptación.
+1. Revisamos el enunciado y definimos la aceptación como objetivo de negocio.
 2. Acordamos F1 para el modelo; métrica principal del agente pendiente.
 3. Simplificamos el repositorio y conservamos los templates SDD.
 4. Concentramos conversación y análisis en un agente; propusimos herramientas MCP.
@@ -39,7 +39,7 @@
 10. Generamos estadísticas y gráficos R03 sobre todas las filas, sin deduplicación; evidencia en [T05](../specs/001-datos-etiqueta/tasks.md).
 11. Consolidamos el HTML en una tabla por fuente con descripciones del diccionario. Validación en Chromium y evidencia en T05.
 
-- EDA: T01–T05 completadas; pendientes T06–T10.
+12. Completamos T06–T10 con `--findings`. El [informe local](../data/eda/findings.md) enlaza los resultados por etapa.
 - Limpieza: eliminados el borrador temporal anterior y el marcador de transferencia de Windows; conservadas las fuentes originales.
 - Referencia: [Feature 001](../specs/001-datos-etiqueta/spec.md).
 
@@ -48,7 +48,7 @@
 
 ## 4. Solución analítica
 
-- Estado: inventario, calidad, cruces diagnósticos y distribuciones ejecutados; etapas posteriores pendientes.
+- EDA ejecutado sobre las fuentes originales, sin recodificar la respuesta ni deduplicar filas.
 - Datos: fuentes, calidad, granularidad, etiqueta, corte temporal y prevención de fuga.
 - Entrenamiento: baseline, transformaciones, candidatos, parámetros y reproducibilidad.
 - Evaluación: particiones, umbral, F1, precisión/recall, comparación y limitaciones.
@@ -67,7 +67,7 @@
 
 ## 6. Pruebas y resultados
 
-- Estado: pruebas de inventario, calidad y distribuciones correctas; pruebas del modelo, agente y E2E pendientes.
+- Pasaron 28 pruebas sintéticas del EDA. Pruebas del modelo, agente y E2E pendientes.
 - Describir perfiles sintéticos, casos, protocolo, métricas y umbrales.
 - Incluir resultados del agente y del sistema E2E.
 - Cubrir funcionamiento, integración, seguridad, robustez y calidad.
@@ -81,7 +81,10 @@
 - Propuestas: herramientas MCP y registros correlacionados de interacciones y versiones.
 - Supuesto por verificar: datos suficientes para construir etiquetas temporales.
 - Supuesto por verificar: estado disponible para validar elegibilidad.
-- Añadir hallazgos empíricos solo después de ejecutar y evaluar.
+- R04. De 568.251 filas, 19.518 tienen etiqueta 1 e interés sin aceptación y 278.200 tienen 0 con oferta desconocida.
+- R05. Se observaron fechas de pago posteriores al mes de corte. Verificar la disponibilidad antes de usar los históricos.
+- R06. Hay 336 filas con más de tres opciones registradas. Falta aclarar su relación con el límite de ofertas.
+- Evidencia reproducible en `findings.json` y [T06–T10](../specs/001-datos-etiqueta/tasks.md).
 
 ## 8. Riesgos y límites
 

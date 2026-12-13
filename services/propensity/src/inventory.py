@@ -76,7 +76,7 @@ def inventory(source, chunk_size):
     dictionary = read_dictionary(workbooks[0])
     tables = [{**fingerprint(path, source), **inspect_csv(path, dictionary, chunk_size)} for path in csvs]
     return {
-        "requirement": "R01", "scope": "Solo inventario; R02–R06 pendientes.",
+        "requirement": "R01", "scope": "Inventario.",
         "python": platform.python_version(), "pandas": version("pandas"),
         "dictionary": {**fingerprint(workbooks[0], source), "sheets": dictionary},
         "chunk_size": chunk_size, "sampling": "ninguno; se recorren todas las filas",
@@ -100,4 +100,4 @@ def markdown(report):
     lines = ["# Inventario — R01", "", "| CSV | Filas | Columnas | Hoja asignada |", "| --- | ---: | ---: | --- |"]
     for table in report["tables"]:
         lines.append(f"| {table['file']} | {table['rows']} | {table['column_count']} | {table['dictionary_sheet'] or 'Sin asignar'} |")
-    return "\n".join([*lines, "", *["- " + item for item in report["limitations"]], "", "- R02–R06 pendientes; detalle y diferencias en `inventory.json`.", ""])
+    return "\n".join([*lines, "", *["- " + item for item in report["limitations"]], "", "- Detalle y diferencias en `inventory.json`.", ""])

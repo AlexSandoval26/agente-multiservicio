@@ -13,7 +13,7 @@
 - Linux como entorno de desarrollo.
 - uv para gestionar dependencias y fijar versiones de los componentes Python.
 - EDA: Python, Pandas, openpyxl y Plotly; herramientas de los demás componentes pendientes.
-- Feature activa: [001 — EDA](specs/001-datos-etiqueta/spec.md), inventario, calidad y distribuciones validados; resto pendiente.
+- [001 — EDA](specs/001-datos-etiqueta/spec.md) ejecutado. Pendiente acordar la etiqueta y el corte temporal.
 - Sin framework SDD instalado.
 - Instrucciones para Codex: [AGENTS.md](AGENTS.md).
 
@@ -40,15 +40,15 @@ uv run --locked --project services/propensity python services/propensity/src/eda
 uv run --locked --project services/propensity python services/propensity/src/eda.py --inventory
 uv run --locked --project services/propensity python services/propensity/src/eda.py --quality
 uv run --locked --project services/propensity python services/propensity/src/eda.py --distributions
-uv run --locked --project services/propensity python services/propensity/src/eda.py --render-html
+uv run --locked --project services/propensity python services/propensity/src/eda.py --findings
 uv run --locked --project services/propensity pytest services/propensity/tests -q
 ```
 
 - Entorno y pruebas usan datos sintéticos; el EDA revisa fuentes sin modificarlas.
 - Pruebas por componente en subcarpetas de `services/propensity/tests/`.
-- Informes y evidencia en `data/eda/`; gráficos interactivos en `distributions.html`.
+- Revisar primero [hallazgos](data/eda/findings.md) y luego [distribuciones](data/eda/distributions.html). Ambos archivos se generan localmente.
 - Cada fuente se puede desplegar para consultar campos, descripciones, resultados y exclusiones.
-- `--render-html` usa `distributions.json` y las descripciones de `Metadata.xlsx` sin recalcular estadísticas.
+- El modo opcional `--render-html` actualiza la vista sin recalcular estadísticas.
 
 ## Templates
 

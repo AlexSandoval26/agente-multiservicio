@@ -104,7 +104,7 @@ def quality(source, chunk_size):
                     })
         del counts
     return {
-        "requirement": "R02", "scope": "Calidad y cruces candidatos; R03–R06 pendientes.",
+        "requirement": "R02", "scope": "Calidad y cruces candidatos.",
         "python": platform.python_version(), "pandas": pd.__version__, "chunk_size": chunk_size,
         "sampling": "ninguno; se recorren todas las filas", "dictionary": fingerprint(workbooks[0], source),
         "peak_process_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
@@ -153,4 +153,4 @@ def markdown(report):
         coverage = f"{join['coverage']:.2%}" if join["coverage"] is not None else "Sin filas"
         extra = join["left_join_rows"] - join["left_rows"]
         lines.append(f"| {label(join['left'])} | {label(join['right'])} | {join['months_before_target']} | {coverage} | {join['matched_cardinality']} | {extra} |")
-    return "\n".join([*lines, "", *["- " + item for item in report["definitions"]], "", "- Conteos por columna y evidencia detallada: `quality.json`. R03–R06 pendientes.", ""])
+    return "\n".join([*lines, "", *["- " + item for item in report["definitions"]], "", "- Conteos por columna y evidencia detallada: `quality.json`.", ""])

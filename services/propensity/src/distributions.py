@@ -100,7 +100,7 @@ def distributions(source, chunk_size):
         tables.append({**manifest, **profile(path, declared, chunk_size)})
     variables = [variable for table in tables for variable in table["variables"]]
     return {
-        "requirement": "R03", "scope": "Distribuciones univariadas; R04–R06 pendientes.",
+        "requirement": "R03", "scope": "Distribuciones univariadas.",
         "python": platform.python_version(), "packages": {name: version(name) for name in ("pandas", "plotly", "openpyxl")},
         "dictionary": fingerprint(workbooks[0], source), "tables": tables, "chunk_size": chunk_size,
         "sampling": "ninguno; estadísticas y frecuencias sobre todas las filas originales",

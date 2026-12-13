@@ -1,4 +1,4 @@
-"""EDA incremental: entorno, inventario, calidad y distribuciones."""
+"""EDA incremental: análisis por etapas y síntesis de hallazgos."""
 
 import argparse
 import json
@@ -31,7 +31,7 @@ def check_environment():
         "packages": {name: version(name) for name in ("pandas", "openpyxl", "plotly")},
         "checks": ["CSV y agrupación", "Excel", "gráfico HTML"],
         "status": "ok",
-        "scope": "Solo datos sintéticos; EDA pendiente.",
+        "scope": "Solo datos sintéticos.",
     }
 
 
@@ -44,6 +44,7 @@ def main():
     mode.add_argument("--inventory", action="store_true", help="Inventariar CSV y contrastarlos con Metadata.xlsx.")
     mode.add_argument("--quality", action="store_true", help="Medir calidad, claves y cruces candidatos.")
     mode.add_argument("--distributions", action="store_true", help="Resumir distribuciones y generar gráficos Plotly.")
+    mode.add_argument("--findings", action="store_true", help="Analizar respuesta, tiempo y contexto usando también los informes R01–R03.")
     mode.add_argument("--render-html", action="store_true", help="Regenerar el HTML desde distributions.json en --output.")
     parser.add_argument("--chunk-size", type=int, default=100_000, help="Filas por bloque de lectura (predeterminado: 100000).")
     args = parser.parse_args()
@@ -61,10 +62,14 @@ def main():
         except (ValueError, OSError, KeyError) as error:
             parser.error(str(error))
         print(json.dumps({"sources": len(report["tables"]), "charts": report["summary"]["charts"], "statistics_recomputed": False}))
-    elif args.inventory or args.quality or args.distributions:
+    elif args.inventory or args.quality or args.distributions or args.findings:
         from inventory import fingerprint
 
-        if args.inventory:
+        if args.findings:
+            from findings import findings as run, markdown
+            name = "findings"
+            modules = ("inventory.py", "quality.py", "relationships.py", "response.py", "temporal.py", "context.py", "findings.py")
+        elif args.inventory:
             from inventory import inventory as run, markdown
             name, modules = "inventory", ("inventory.py",)
         elif args.quality:
@@ -80,7 +85,7 @@ def main():
         if args.output.resolve().is_relative_to(args.input.resolve()):
             parser.error("La salida debe estar fuera del directorio de fuentes.")
         try:
-            report = run(args.input, args.chunk_size)
+            report = run(args.input, args.chunk_size, args.output) if args.findings else run(args.input, args.chunk_size)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         report["reproduce_command"] = shlex.join(["uv", "run", "--locked", "--project", "services/propensity", "python", *sys.argv])
@@ -100,7 +105,7 @@ def main():
             (args.output / f"{name}.md").write_text(markdown(report), encoding="utf-8")
         print(json.dumps(report["summary"], ensure_ascii=False, indent=2))
     else:
-        parser.error("Use --inventory, --quality, --distributions, --render-html o --check-env. T06–T10 pendientes.")
+        parser.error("Use --inventory, --quality, --distributions, --render-html --findings o --check-env.")
 
 
 if __name__ == "__main__":

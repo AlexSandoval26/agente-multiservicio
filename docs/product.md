@@ -1,6 +1,6 @@
 # Producto y alcance
 
-- Estado: EDA en curso; modelo y agente pendientes de implementación.
+- Estado del EDA inicial revisable en el informe local. Modelo y agente pendientes.
 - Fuente: enunciado y acuerdos con el usuario.
 
 ## Primer incremento — EDA
@@ -9,7 +9,7 @@
 - Identificar información disponible y faltante para contextualizar al agente.
 - Generar código, tablas, gráficos y hallazgos reproducibles antes de desarrollar modelos y agente.
 - Consultar descripciones, resúmenes, exclusiones y gráficos por fuente en secciones plegables.
-- Alcance: [Feature 001](../specs/001-datos-etiqueta/spec.md); inventario, calidad y distribuciones ejecutados, resto pendiente.
+- [Feature 001](../specs/001-datos-etiqueta/spec.md) ejecutada con limitaciones documentadas.
 
 ## Objetivo
 
@@ -22,7 +22,7 @@
 - Población: obligaciones en mora asignadas a gestión directa o de aliados.
 - Unidad prevista: obligación y mes; verificar claves y granularidad con los datos.
 - Objetivo: aceptación de alguna opción preaprobada durante el siguiente mes de gestión.
-- Etiqueta: `1` si acepta; `0` si no acepta.
+- Objetivo de negocio binario de aceptación. Confirmar cómo interpretar el interés sin aceptación y la oferta desconocida en la etiqueta suministrada.
 - Pendiente: construcción temporal y tratamiento de observaciones incompletas.
 - Salida: score por obligación y mes, versión del modelo y clasificación con umbral documentado.
 - Uso: complementar la priorización por lotes existente y aportar contexto al agente.
