@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 001 · EDA](specs/001-datos-etiqueta/spec.md) cerrada.** El modelo y el agente quedan para los siguientes incrementos.
+**[Spec 002 · Preparación de datos](specs/002-preparacion-datos/spec.md) cerrada.** El entrenamiento y el agente quedan para los siguientes incrementos.
 
 ## Por dónde empezar
 
@@ -13,7 +13,15 @@ Estimar la aceptación de opciones de pago por obligación para el mes siguiente
 ## Reproducir el análisis
 
 1. Colocar los CSV extraídos y un único `Metadata.xlsx` en `data/raw/`. Los datos locales quedan fuera de Git.
-2. Seguir el [guía para ejecutar el EDA completo, repetir una etapa o correr pruebas](specs/001-datos-etiqueta/plan.md) desde la raíz.
+2. Seguir la [guía para ejecutar el EDA completo, repetir una etapa o correr pruebas](specs/001-datos-etiqueta/plan.md) desde la raíz.
 3. Abrir [hallazgos](data/eda/findings.md) y [gráficos interactivos](data/eda/distributions.html) generados localmente.
 
-El servicio [propensity](services/propensity/) contiene el código en `src/`, las pruebas directamente en `tests/` y la configuración de uv en su raíz.
+## Preparar los datos para experimentos
+
+Ejecutar desde la raíz con los CSV originales y el entorno de [propensity](services/propensity/).
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/prepare.py
+```
+
+Usar los archivos de `data/prepared/<version>/` y guardar el identificador impreso con cada experimento. Consultar el [plan de verificación](specs/002-preparacion-datos/plan.md) y la [versión validada](specs/002-preparacion-datos/tasks.md).

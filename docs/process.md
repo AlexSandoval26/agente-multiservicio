@@ -21,6 +21,15 @@ El objetivo es estimar la aceptación de opciones de pago durante el mes siguien
 
 [Pruebas y evidencia](../specs/001-datos-etiqueta/tasks.md) · [Propuestas para el modelo y el agente](recomendaciones.md)
 
+## 002 · Preparación de datos cerrada
+
+1. Tras una ejecución preliminar, pausamos el trabajo para revisar el plan. Se aprobó conservar las particiones por versión para comparar algoritmos sobre las mismas filas.
+2. Conservamos la respuesta original y separamos entrenamiento, validación, evaluación y enero. Aplicamos el mismo cálculo histórico a los cuatro conjuntos.
+3. Excluimos pagos con fechas posteriores al corte y meses con claves históricas ambiguas. Mantenemos las filas objetivo sin historial.
+4. Repetimos la preparación con dos tamaños de bloque. Coincidieron el identificador y las huellas. Conciliamos los archivos con las fuentes originales.
+
+La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la versión para experimentos. El corte mensual sigue siendo una aproximación a la disponibilidad real.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

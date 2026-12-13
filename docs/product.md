@@ -1,6 +1,6 @@
 # Producto y alcance
 
-[EDA cerrado](../specs/001-datos-etiqueta/spec.md). Modelo y agente pendientes.
+[EDA](../specs/001-datos-etiqueta/spec.md) y [preparación de datos](../specs/002-preparacion-datos/spec.md) cerrados. Entrenamiento y agente pendientes.
 
 ## Objetivo
 
@@ -11,10 +11,11 @@
 ## Solución analítica
 
 - Población: obligaciones en mora asignadas a gestión directa o de aliados.
-- Unidad prevista: obligación y mes; verificar claves y granularidad con los datos.
+- Unidad técnica de los experimentos por cliente, obligación original, obligación actual y mes. Confirmar la unidad de negocio antes de consolidar.
 - Objetivo: aceptación de alguna opción preaprobada durante el siguiente mes de gestión.
 - Objetivo de negocio binario de aceptación. Confirmar cómo interpretar el interés sin aceptación y la oferta desconocida en la etiqueta suministrada.
-- Pendiente: construcción temporal y tratamiento de observaciones incompletas.
+- Se conserva la etiqueta histórica y se versionan cuatro particiones temporales. Enero de 2024 queda reservado para inferencia sin etiqueta.
+- Se conservan las obligaciones sin historial. Queda pendiente confirmar la disponibilidad efectiva de datos y etiquetas al corte.
 - Salida: score por obligación y mes, versión del modelo y clasificación con umbral documentado.
 - Uso: complementar la priorización por lotes existente y aportar contexto al agente.
 - Métrica principal: F1; mínimo y protocolo pendientes.

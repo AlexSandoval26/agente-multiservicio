@@ -4,7 +4,15 @@
 
 - EDA local por lotes en Linux con Python, Pandas, openpyxl y Plotly. [Método, pruebas y ejecución](../specs/001-datos-etiqueta/plan.md).
 - Código en `services/propensity/src/`, pruebas en `tests/` y dependencias gestionadas por uv en el servicio.
-- [Flujo propuesto para enero](recomendaciones.md). La construcción de variables y la inferencia siguen pendientes.
+- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) a partir de los originales. Entrenamiento e inferencia pendientes.
+
+## Datos para modelado
+
+- `prepare.py` valida claves y etiquetas, separa periodos y alinea enero con la plantilla por ID. Los identificadores se leen como texto.
+- `features.py` calcula las mismas 14 variables sobre los seis meses anteriores. Omite claves históricas ambiguas y conserva vacíos los valores desconocidos.
+- Las cuatro particiones comparten un identificador y un manifiesto en `data/prepared/<version>/`. La publicación local conserva las versiones anteriores.
+- En cada experimento, verificar la versión por SHA-256 y seleccionar solo las columnas de `predictors`. Reservar ID y periodo para trazabilidad.
+- Ajustar las transformaciones aprendidas únicamente en entrenamiento. Reservar diciembre para la evaluación final y enero para inferencia.
 
 ## Servicios propuestos
 
@@ -35,7 +43,7 @@
 - Agente: código, instrucciones, identificador/configuración del LLM, herramientas, reglas y casos de evaluación.
 - Entrega integrada: versiones compatibles, resultados de validación y referencia para reversión.
 - Git: código, documentos, manifiestos y archivos de bloqueo.
-- Pendiente: almacenamiento de modelos, datasets y registros.
+- Pendiente el almacenamiento compartido de modelos, datasets y registros.
 - Mantener datos sensibles y artefactos grandes fuera del repositorio.
 
 ## Registros y monitoreo

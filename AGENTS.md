@@ -13,7 +13,7 @@
 
 - Presentar los cambios al usuario antes de crear, modificar o eliminar archivos.
 - Esperar su revisión y autorización.
-- Una autorización explícita cubre los cambios necesarios para esa tarea; no pedirla de nuevo.
+- Una autorización explícita cubre los cambios necesarios dentro del alcance revisado. No pedirla de nuevo para ese mismo alcance.
 - No agregar documentos, dependencias, servicios o features fuera del alcance autorizado.
 
 ## SDD incremental
@@ -21,6 +21,9 @@
 - Leer README.md, docs/product.md, docs/tech.md y la especificación activa antes de trabajar.
 - Usar specs/templates/: especificación, plan y tareas.
 - Completar cada etapa progresivamente, sin anticipar decisiones.
+- Interpretar indicaciones generales como «continuemos» o «continuemos con la implementación» como permiso para avanzar solo a la siguiente etapa pendiente. Si falta una aprobación, detenerse en esa revisión.
+- Presentar el plan al usuario y esperar su aprobación explícita antes de escribir código, ejecutar tareas del plan o generar datos de la feature.
+- La aprobación del plan cubre la implementación y las verificaciones previstas. Si cambia el alcance, presentar los cambios y esperar su aprobación antes de ejecutarlos.
 - Vincular requisitos, tareas y evidencia de validación.
 - Mantener el alcance en docs/product.md y el diseño vigente en docs/tech.md.
 - Actualizar docs/process.md al cerrar un incremento relevante.
