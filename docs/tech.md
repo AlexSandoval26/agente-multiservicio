@@ -132,7 +132,9 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - Cada evento identificará conversación, turno, ejecución, etapa, intento, estado, fecha, transición y evidencia. El evaluador contrastará orden y resultados con el caso esperado.
 - Propuesta de trazas · MLflow para llamadas, duración, consumo disponible y evaluaciones vinculadas a versiones de grafo, prompt, modelo y dataset.
 - Las expectativas del dataset estarán reservadas al evaluador. El agente recibirá únicamente contexto autorizado y respuestas de servicios.
-- Configuración local · El [archivo de ejemplo](../services/conversational-agent/.env.example) reserva `OPENROUTER_API_KEY` y `AGENT_LLM_MODEL`. Copiarlo a `.env` para las pruebas con OpenRouter. Git ignora el `.env` local. La carga desde el backend se implementará con el agente.
+- Configuración local · El [archivo de ejemplo](../services/conversational-agent/.env.example) reserva `OPENROUTER_API_KEY` y `AGENT_LLM_MODEL`. El backend carga el `.env` del servicio y la evaluación admite `--model` para cambiar el candidato por ejecución.
+- El flujo inicial expone FastAPI y Gradio. LangGraph procesa E05 con un adaptador de saldos sintéticos. SQLite confirma el resultado, la selección y los eventos de un turno en la misma transacción. La demo local serializa la escritura de turnos. [Ejecución y resultados](../specs/008-agente-conversacional/tasks.md#segundo-incremento--primer-flujo-del-agente)
+- El diseño del tercer incremento usa nodos con contratos de intención, contexto, elegibilidad, decisión y respuesta. La política registra la acción y su evidencia. El evaluador contrasta la decisión, las acciones observadas y el mensaje enviado. [Flujo visual](../specs/008-agente-conversacional/flujo-agentico.md) · [Plan para aprobación](../specs/008-agente-conversacional/plan.md#tercer-incremento--siguiente-mejor-acción)
 - El plan concretará orden de turnos, recuperación, idempotencia, persistencia de eventos y comportamiento ante fallos de almacenamiento.
 
 ## Ejecución local

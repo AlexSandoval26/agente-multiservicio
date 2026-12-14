@@ -140,3 +140,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - Se generó un JSON reproducible con 17 conversaciones sintéticas en siete familias. El contrato registra expectativas y criterios pendientes por turno.
 - Pasaron nueve pruebas del dataset y del comparador con eventos de control. La [evidencia y los comandos](../specs/008-agente-conversacional/tasks.md) quedan vinculados a R01–R04.
 - El siguiente incremento integrará el agente con el contrato de evaluación y deberá obtener evidencia de conversaciones ejecutadas.
+
+## 008 · Primer flujo del agente
+
+- El agente consulta saldos sintéticos y conserva la selección de obligación por sesión. Los eventos de LangGraph permiten contrastar los tres turnos de E05 con el dataset.
+- Las pruebas locales verificaron el flujo con modelo simulado, los callbacks de Gradio, el aislamiento de sesiones y la repetición de turnos.
+- Gemma 4 gratuito recibió HTTP 429 en los tres turnos de la ejecución con OpenRouter. La comparación de modelos queda pendiente. [Evidencia y reproducción](../specs/008-agente-conversacional/tasks.md#segundo-incremento--primer-flujo-del-agente)

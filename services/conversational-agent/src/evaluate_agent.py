@@ -1,0 +1,33 @@
+"""Evalúa un caso compatible con el agente y emite el informe en JSON."""
+
+import argparse
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from adapters.synthetic import DEFAULT_CASE_ID, SUPPORTED_CASES, evaluation_case
+from app import create_store
+from evaluation.runner import evaluate
+from models.intent import openrouter
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", choices=SUPPORTED_CASES, default=DEFAULT_CASE_ID,
+                        help="Caso del dataset. Por defecto: %(default)s.")
+    parser.add_argument("--model", help="Modelo LiteLLM. Por defecto usa AGENT_LLM_MODEL.")
+    args = parser.parse_args()
+    try:
+        interpret = openrouter(args.model)
+    except ValueError as error:
+        parser.error(str(error))
+    with TemporaryDirectory() as temp:
+        case = evaluation_case(args.case)
+        store = create_store(Path(temp) / "evaluation.sqlite", interpret, case=case)
+        report = evaluate(store, case)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report["cumple"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

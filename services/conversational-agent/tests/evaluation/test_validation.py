@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from evaluation.trajectory import compare_turn
-from validate_dataset import validate_dataset
+from evaluation.dataset import validate_dataset
 
 SERVICE = Path(__file__).resolve().parents[2]
 DATASET = SERVICE / "cases/v1.json"

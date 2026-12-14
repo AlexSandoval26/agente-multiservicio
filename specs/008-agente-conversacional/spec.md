@@ -1,12 +1,14 @@
-# Feature 008 — Agente conversacional y evaluación por escenarios
+# Feature 008 — Siguiente mejor acción de cobranza
 
 - Estado · En curso.
 - Componente · Sistema agéntico.
 - Primer incremento · Dataset y validación inicial. [Plan](plan.md) · [Tareas y evidencia](tasks.md).
+- Segundo incremento · Flujo E05 implementado con saldos sintéticos. [Plan y estado de evaluación](plan.md#segundo-incremento--primer-flujo-del-agente).
 
 ## Objetivo
 
-- Atender consultas y conversaciones de cobranza con un proceso identificable y verificable.
+- Determinar la siguiente mejor acción para clientes en mora en gestiones proactivas y reactivas.
+- Ofrecer acuerdos u opciones de pago con elegibilidad vigente y escalar a atención humana cuando corresponda.
 - Permitir que el evaluador compruebe qué debía ocurrir en cada escenario y qué ocurrió en cada turno.
 - Definir primero el dataset sintético y sus expectativas. Implementar después el agente contra esos criterios.
 
@@ -25,8 +27,7 @@
 
 ### Propuestas para revisión
 
-- Usar LangGraph para el flujo y la recuperación del estado.
-- Empezar con un agente y sesiones asociadas a clientes sintéticos.
+- Implementar el siguiente incremento con un agente en LangGraph, nodos con contratos tipados y sesiones asociadas a clientes sintéticos.
 - Persistir eventos y estado localmente con SQLite y consultar trazas y evaluaciones en MLflow.
 - Probar los contratos de servicios pendientes mediante respuestas sintéticas explícitas.
 - Mantener la interfaz conectada a la API para facilitar su integración futura en otro aplicativo.
@@ -62,6 +63,8 @@
 | R10 | Credenciales configuradas localmente | Se ejecuta el agente o se registra evidencia | Las credenciales se usan en el backend y quedan excluidas de Git, respuestas, prompts, dataset y registros. |
 | R11 | Una aceptación o solicitud de transferencia | Se comunica el resultado | Propuesta, aceptación, registro, aplicación y cumplimiento conservan estados distintos. Toda confirmación de operación tiene comprobante del servicio. |
 | R12 | Dos modelos configurados mediante LiteLLM y OpenRouter | Se ejecutan los mismos casos | La selección del modelo se realiza por configuración. Cada resultado identifica modelo solicitado, modelo informado por el servicio y parámetros usados, cuando estén disponibles. Se verifica la compatibilidad de cada modelo con los contratos del agente. |
+| R13 | Un turno con contexto y alternativas verificables | La política decide la siguiente acción | Se registra la acción, la alternativa cuando aplica, el motivo, la versión de política y la evidencia de elegibilidad. El evaluador comprueba la decisión frente a las acciones aceptables del caso. |
+| R14 | Una decisión registrada y una respuesta preparada | Se evalúan el turno y su ejecución | Las llamadas, los efectos y el texto concuerdan con la acción autorizada. Una oferta indebida o un dato material incorrecto se detectan aunque el resultado estructurado sea correcto. |
 
 ## Escenarios del dataset
 
@@ -89,27 +92,14 @@
 - Respuesta orientativa opcional y criterios semánticos que admitan redacciones equivalentes.
 - El plan definirá el esquema JSON ejecutable, el generador reproducible, el validador y el versionamiento.
 
-## Proceso propuesto
+## Diseño del flujo
 
-| Etapa | Resultado esperado |
-| --- | --- |
-| Recibir turno | Recuperar sesión y estado e identificar mensajes repetidos. |
-| Interpretar y orientar | Determinar intención, aclaración necesaria o ruta de atención humana. |
-| Identificar obligación | Resolver una referencia autorizada para el cliente. |
-| Consultar contexto | Obtener datos pertinentes, fuente y vigencia. |
-| Evaluar acciones | Determinar acciones autorizadas mediante herramientas y reglas. |
-| Preparar respuesta | Construir explicación o propuesta sustentada. |
-| Validar y responder | Comprobar hechos y compromisos antes de entregar el mensaje. |
-| Esperar o finalizar | Persistir el estado y la condición de continuación. |
-
-- Las rutas dependen de la intención. Una consulta de saldo puede pasar del contexto a la respuesta.
-- Una aclaración pausa el proceso. Un rechazo puede volver a evaluar alternativas y una nueva obligación requiere actualizar el contexto.
-- Una operación de negocio exige una etapa de ejecución con confirmación y comprobante, cuyo contrato se definirá en el plan.
-- El código controla las transiciones y valida las salidas del LLM. El modelo interpreta y redacta dentro de esas condiciones.
+La [hoja de ruta visual](flujo-agentico.md) muestra los nodos, las transiciones y los ejemplos de conversación. Incluye el flujo E05 implementado y la ruta propuesta para decidir la siguiente mejor acción.
 
 ## Evaluación
 
-- Métrica principal propuesta · Proporción de conversaciones que cumplen todos sus criterios aplicables, desglosada por escenario.
+- Métrica principal propuesta · Proporción de decisiones correctas por escenario. Registrar cuántos turnos tienen una expectativa evaluable y la cobertura obtenida.
+- Evaluar por turno la acción elegida y su respaldo, la ejecución observada y el mensaje entregado. Una oferta indebida en el texto cuenta como fallo.
 - Comprobar recorrido, evidencia de herramientas, contenido de respuesta, acciones y estado final.
 - Informar individualmente ofertas no autorizadas, exposición entre clientes y confirmaciones sin respaldo.
 - Distinguir fallo de criterio, fallo de ejecución y caso pendiente de definición. Informar cobertura y denominadores usados.
@@ -127,11 +117,11 @@
 - Contratos de deuda, elegibilidad, simulación, acuerdos y transferencia, y alcance de sus simulaciones.
 - Política de solicitudes sensibles, escalamiento y datos necesarios para cada operación.
 - Modelos concretos de OpenRouter, versiones de LiteLLM, presupuesto, límites de ejecución y política de reintentos y sustitución de modelos.
-- Visibilidad del score para el cliente y alcance del requisito multiagente en la entrega.
+- Visibilidad del score para el cliente y forma de cumplir el requisito de agentes coordinados en la entrega. El incremento actual usa un solo agente con nodos tipados.
 - Acceso y retención de conversaciones, eventos y checkpoints, y respuesta ante fallo del registro.
 - Métricas y umbrales de aceptación, baseline y protocolo de revisión del dataset.
 
 ## Siguiente revisión
 
-- Revisar el dataset y resolver los criterios pendientes de negocio.
-- Revisar el [plan del primer flujo del agente](plan.md#segundo-incremento--primer-flujo-del-agente), centrado en E05 y la primera prueba con Gemma 4. [AGENTS.md](../../AGENTS.md)
+- Revisar y aprobar el [plan del tercer incremento](plan.md#tercer-incremento--siguiente-mejor-acción) para los controles de evaluación y las decisiones E02–E03.
+- Completar la prueba de inferencia de E05 con el modelo seleccionado y comparar candidatos según R12. [Evidencia inicial](tasks.md#segundo-incremento--primer-flujo-del-agente)

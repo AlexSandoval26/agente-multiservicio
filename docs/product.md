@@ -39,12 +39,12 @@
 - Definir primero casos JSON sintéticos con recorridos y respuestas esperados para E01–E07. Contrastar después los eventos de ejecución y las respuestas del agente con esos casos.
 - Gradio será la interfaz inicial del prototipo. El flujo tendrá etapas explícitas registradas en base de datos.
 - OpenRouter mediante LiteLLM permitirá configurar y comparar distintos modelos. Se priorizará la exploración de modelos gratuitos y se evaluará su cumplimiento con los mismos escenarios.
-- Un agente conversacional para consulta, análisis y explicación de alternativas.
+- El sistema determina la siguiente mejor acción de cobranza y la comunica o ejecuta según el contexto, la elegibilidad vigente y las reglas de negocio.
 - Contexto, score y propuestas accesibles mediante herramientas MCP.
 - Flujos proactivos y reactivos; manejar rechazos y escalamiento humano.
 - Validar elegibilidad y cálculos con herramientas deterministas.
 - El score de aceptación no acredita elegibilidad ni equivale a probabilidad de pago.
-- El enunciado solicita agentes coordinados; acordamos comenzar con uno para simplificar.
+- El siguiente incremento propone un agente con nodos de LangGraph y contratos explícitos para clasificar, verificar, decidir y responder. [Flujo de decisión](../specs/008-agente-conversacional/flujo-agentico.md)
 - Revisar la cobertura del requisito multiagente antes de entregar.
 - Las herramientas MCP no se contarán como agentes.
 
@@ -68,6 +68,7 @@
 - Pruebas del agente: perfiles y conversaciones sintéticos identificados, sin información personal real.
 - Producción del agente: proponer mecanismos sin implementarlos.
 - Evaluar agente y flujo E2E: funcionamiento, integración, seguridad, robustez y calidad.
+- Evaluar la decisión de cobranza, las acciones ejecutadas y el mensaje entregado. Medir decisiones correctas por escenario e informar individualmente las ofertas indebidas.
 - Pendientes: métrica principal del agente y umbrales.
 - Pendientes: fecha, plataforma, canal y alcance del despliegue demostrable del modelo.
 

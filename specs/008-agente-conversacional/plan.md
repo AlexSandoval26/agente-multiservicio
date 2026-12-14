@@ -46,7 +46,7 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 
 ## Segundo incremento · Primer flujo del agente
 
-- Estado · Borrador para aprobación.
+- Estado · Aprobado. Flujo local implementado y verificado con modelo simulado. Prueba de Gemma 4 pendiente de una respuesta de inferencia. [Tareas y evidencia](tasks.md#segundo-incremento--primer-flujo-del-agente)
 - Alcance · Consulta reactiva de saldo con dos obligaciones sintéticas y cambio de selección, según `E05_cambio_obligacion`. El [dataset v1](tasks.md) fija las entradas y las expectativas.
 
 ### Diseño propuesto
@@ -60,7 +60,7 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 ### Tecnologías y dependencias
 
 - Python 3.12 con uv, LangGraph para las transiciones, Pydantic para los contratos y SQLite para estado y eventos. Fijar las versiones en el archivo de bloqueo del servicio.
-- LiteLLM en el backend conecta con OpenRouter. Usar `OPENROUTER_API_KEY` y `AGENT_LLM_MODEL` del `.env` local. Gemma 4 26B A4B gratuito es el primer candidato. Validar su salida JSON en la aplicación.
+- LiteLLM en el backend conecta con OpenRouter. Usar `OPENROUTER_API_KEY` y `AGENT_LLM_MODEL` del `.env` local. La evaluación acepta `--model` para sustituir el valor por defecto. Gemma 4 26B A4B gratuito es el primer candidato. Validar su salida JSON en la aplicación.
 - FastAPI, Uvicorn y Gradio para la demostración local.
 
 ### Ejecución local
@@ -88,4 +88,49 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 
 - Confirmar el contrato operativo de saldos antes de integrar un servicio real. La 007 publica obligaciones y propensión.
 - Negociación, elegibilidad, acuerdos y atención humana requieren planes propios para completar las demás familias.
-- La revisión de este plan precede a la implementación. [AGENTS.md](../../AGENTS.md)
+
+## Tercer incremento · Siguiente mejor acción
+
+- Estado · Borrador para aprobación.
+- Alcance · Corregir los controles de evaluación de E05 e implementar la decisión de cobranza con E02 y E03. [Flujo visual](flujo-agentico.md)
+
+### Diseño propuesto
+
+1. **Cerrar el falso positivo del evaluador.** Añadir controles que alteren el mensaje observado y mantengan intactos los eventos y el resultado estructurado. El informe debe fallar si aparece una oferta no autorizada o si cambia el saldo o corte comunicado. Mantener E05 como regresión.
+2. **Definir los contratos de los nodos.** Separar intención, hechos verificados, elegibilidad, decisión, ejecución y mensaje. Reusar la sesión, LangGraph, el registro SQLite y el evaluador. El LLM clasifica el mensaje. El código aplica la política y valida las transiciones.
+3. **Implementar una política sintética explícita para E02 y E03.** En E02, si el cliente pide menor cuota, elegir la menor entre alternativas vigentes y comparables en la misma moneda. Si falta la preferencia decisiva, pedir aclaración. Si falta comparabilidad o hay empate sin criterio, comunicar la limitación y pedir el dato que permita resolverla. En E03, explicar la restricción confirmada sin emitir una oferta ni inventar la fecha de nueva elegibilidad.
+4. **Registrar una decisión verificable.** Guardar acción, alternativa cuando aplique, razón, versión de política y referencias de contexto y elegibilidad. La respuesta de los casos tendrá hechos verificables y el evaluador comprobará el texto entregado además del registro. Las expectativas permanecen reservadas al evaluador.
+5. **Ejecutar E02 y E03 de extremo a extremo.** Reusar la API y la demo para seleccionar los casos habilitados. Conservar la evidencia por turno para comparar la decisión, las llamadas y la respuesta.
+
+### Tecnologías y dependencias
+
+- Reusar LangGraph, Pydantic, FastAPI, Gradio, SQLite y LiteLLM con OpenRouter.
+- Usar simulaciones explícitas de elegibilidad y condiciones del plan. Si se incluye propensión como contexto, conservar el significado, periodo y versión de la 007. La política consulta elegibilidad antes de permitir una oferta.
+
+### Ejecución local
+
+- Extender los comandos existentes para seleccionar E02 y E03. La validación de aceptación se reproduce con un clasificador simulado y los casos versionados.
+- Ejecutar la regresión E05 y comprobar la API y la demo. La prueba con un proveedor LLM se registra aparte por modelo, disponibilidad y resultado.
+
+### Validación
+
+| Requisito | Comprobación | Evidencia prevista |
+| --- | --- | --- |
+| R04, R07, R14 | Alterar solo el mensaje observado para introducir una oferta indebida, un importe erróneo o una fecha de corte incorrecta. | El evaluador rechaza cada control e identifica el criterio afectado. |
+| R06, R13 | E02 solicita la menor cuota entre alternativas vigentes y comparables. Ante preferencia faltante o empate sin resolver, el agente pide aclaración. | Acción, alternativa, criterio y condiciones coinciden con la política sintética. |
+| R06, R13–R14 | E03 prueba cliente inelegible y aplicación reciente. Una respuesta de elegibilidad ausente o fallida se distingue de una restricción confirmada. | Ruta y mensaje verificables. Una oferta indebida falla por la acción o por el texto. |
+| R02–R05, R08–R10 | Conservar la regresión E05, los turnos repetidos y el aislamiento de sesiones. | Comparación de recorridos y resultados por turno en el informe de pruebas. |
+
+- Medir decisiones correctas sobre turnos evaluables por escenario. Informar el denominador, las rutas cubiertas y los casos pendientes.
+- Para cerrar este incremento, los casos habilitados deben cumplir las decisiones y criterios de su contrato, y todos los controles negativos de oferta indebida, importe incorrecto y corte incorrecto deben fallar. Esto define aceptación técnica del conjunto de control.
+
+### Operación
+
+- Conservar versión del caso y de la política, decisión, respuesta, eventos y comprobaciones por turno.
+- Si la elegibilidad no se puede verificar, el grafo elige una aclaración o una salida con el estado verificado. Las rutas pendientes de transferencia deben indicar cuándo dependen de un comprobante externo.
+
+### Decisiones pendientes
+
+- La regla de menor cuota se propone para el caso sintético E02. La política operativa requiere criterios, desempates y datos confirmados.
+- La entrega aún debe completar gestión proactiva, acuerdos, rechazos, escalamiento, integración analítica de extremo a extremo y cobertura del requisito de agentes coordinados.
+- Los mecanismos de producción se documentarán como propuesta. Su implementación queda fuera del prototipo aprobado.
