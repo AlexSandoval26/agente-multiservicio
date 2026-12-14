@@ -6,7 +6,7 @@ El prototipo usa un agente con nodos de LangGraph. Cada nodo recibe datos defini
 
 ```mermaid
 flowchart TD
-    P["Inicio proactivo: caso de cobranza"] --> S["Cargar sesión y ámbito del cliente"]
+    P["Inicio proactivo: evaluar y priorizar obligaciones"] --> N
     R["Inicio reactivo: mensaje del cliente"] --> S
     S --> I["Clasificar intención y datos aportados"]
     I --> C["Identificar obligación y consultar contexto pertinente"]
@@ -44,6 +44,86 @@ flowchart TD
 - **Si el cliente pide otra opción.** En la ruta prevista para E04, se registra el rechazo y se vuelve a consultar qué alternativas siguen vigentes antes de decidir.
 
 Las rutas de negociación y escalamiento representan el objetivo de la feature. El tercer incremento implementará E02 y E03 tras aprobar el [plan](plan.md#tercer-incremento--siguiente-mejor-acción). La coordinación multiagente solicitada por el enunciado sigue como requisito de entrega por resolver.
+
+## Gestión reactiva y proactiva
+
+Las dos modalidades usan el mismo agente, el mismo contexto por obligación y las mismas validaciones. Cambia quién inicia la gestión y el primer resultado que se espera.
+
+| Modalidad | Inicio | Primer resultado |
+| --- | --- | --- |
+| Reactiva | El cliente escribe para consultar su deuda, negociar o contar una dificultad. | El agente resuelve la intención, identifica la obligación y decide si responde, pide un dato, consulta elegibilidad o deriva a un gestor. Un score bajo omite el sondeo proactivo. La consulta iniciada por el cliente conserva su propia ruta. |
+| Proactiva en Gradio | El evaluador selecciona un perfil sintético y abre su sesión. La evaluación se ejecuta una vez al inicio de esa sesión. | Si la política habilita el sondeo, el agente escribe primero sobre la obligación seleccionada. Si se abstiene, registra el motivo y deja disponible el chat para una consulta reactiva. |
+| Revisión a petición del gestor | El gestor pide revisar un cliente o una cartera. | Cada cliente se evalúa con sus obligaciones. El gestor recibe una recomendación con su motivo. La apertura del contacto es un paso posterior. |
+
+La apertura en Gradio es un contacto simulado. La revisión solicitada por un gestor usa la misma política y puede terminar en una recomendación interna. El contacto por un canal real requiere autorización y un registro de envío. La revisión programada queda como opción para el diseño de operación.
+
+```mermaid
+flowchart LR
+    R["Reactiva: el cliente escribe"] --> T["Clasificar la solicitud"]
+    P["Proactiva: abrir sesión sintética en Gradio"] --> C["Revisar perfil, scores y antecedentes por obligación"]
+    H["Gestor solicita revisar una cartera"] --> C
+    C --> D{"¿Corresponde sondear interés?"}
+    D -->|Sí| O["Priorizar una obligación entre las que permiten sondeo"]
+    O --> M["Preparar mensaje inicial y registrar el motivo"]
+    D -->|No| J["Registrar abstención e informar según el origen"]
+    M --> K{"¿Qué inició la evaluación?"}
+    K -->|Gradio| S["El agente abre la conversación simulada"]
+    K -->|Gestor| Q["Entregar recomendación interna"]
+    J -->|Cliente escribe en Gradio| T
+    S --> W["Esperar respuesta del cliente"]
+    W --> T
+    T --> A["Aplicar el flujo de decisión y registrar el resultado"]
+```
+
+## Sondeo de interés con propensión e historial
+
+- El corte de propensión se aplica por obligación y es propio del sondeo. La política registra su versión, modelo y periodo. Para el prototipo se propone que un score igual al corte pase este filtro. El valor operativo y el desempate entre obligaciones siguen pendientes.
+- Para mencionar una alternativa histórica concreta como algo que se habló con el cliente, verificar la exposición y su vínculo con esa alternativa. Si la exposición específica es desconocida, usar una pregunta general.
+- La autorización para ofrecer condiciones requiere elegibilidad vigente por obligación y fecha. Un sondeo registra interés. El gestor recibe la derivación para revisar la opción cuando el cliente desea continuar.
+
+### Apertura y traslado a un gestor
+
+1. El agente evalúa las obligaciones y decide si abre el chat. El mensaje identifica la obligación con una referencia enmascarada y pregunta si el cliente quiere saber más. Con una opción vigente verificada puede decir «Hay una opción de pago para tu tarjeta terminada en 42. ¿Te interesa saber más?». Si solo hay evidencia de una oferta anterior, pregunta si quiere que un gestor revise si sigue disponible.
+2. Si el cliente muestra interés, el agente solicita autorización para trasladar el chat. Cuando el cliente autoriza, transmite al gestor la obligación, la opción mencionada cuando aplique, el contexto pertinente, el score y su periodo, las restricciones conocidas, el motivo de la selección y las referencias de evidencia. El gestor valida si puede otorgar la opción y confirma sus condiciones.
+3. Si el cliente rechaza, el agente registra el rechazo y cierra ese chat proactivo. Si el canal de transferencia falla tras una respuesta positiva, registra el fallo y comunica que el traslado queda pendiente o que no pudo completarse, según el estado devuelto.
+
+```mermaid
+flowchart TD
+    A["Evaluar y priorizar obligación"] --> B{"¿La política habilita el sondeo?"}
+    B -->|No| C["Registrar abstención"]
+    B -->|Sí| D["Abrir chat y preguntar si quiere saber más"]
+    D --> E{"¿Le interesa?"}
+    E -->|No| F["Registrar rechazo y cerrar el chat proactivo"]
+    E -->|Sí| G["Pedir autorización para trasladar el chat"]
+    G -->|Autoriza| H["Trasladar contexto y evidencia al gestor"]
+    G -->|Declina| F
+    H --> I["Gestor valida si puede otorgar la opción"]
+```
+
+| Caso de uso | Datos a consultar | Acción y resultado esperado |
+| --- | --- | --- |
+| Score habilita sondeo y hay oferta histórica verificable | Propensión, periodo y versión, corte del sondeo, obligación, alternativa y evidencia de que fue comunicada. | Preguntar si al cliente le interesa que un gestor revise esa alternativa. Presentarla como antecedente hasta obtener confirmación vigente. |
+| Score habilita sondeo y la exposición es desconocida | Propensión y corte, código y descripción de la preaprobación histórica, estado de exposición. | Preguntar de manera general si quiere revisar alternativas con un gestor. |
+| Score habilita sondeo y falta historial verificable | Propensión y corte, obligación y resultado de la consulta histórica. | Si la política habilita el contacto, preguntar por interés de manera general y registrar la falta de historial. |
+| Score bajo en una obligación | Propensión, periodo, versión y corte. | Excluir esa obligación con motivo `score_bajo` y revisar las demás. Si ninguna supera todos los filtros, abstenerse de abrir el sondeo. |
+| Score ausente o de otro periodo | Estado de la consulta y periodo requerido, versión si existe. | Registrar el estado y omitir el sondeo basado en score. Si el cliente escribió, responder su solicitud con el contexto verificable. |
+| Inelegibilidad confirmada | Obligación, fuente, restricción y vigencia. | Omitir ofertas restringidas aunque la propensión sea alta. Si el cliente pregunta, explicar la restricción comunicable y cualquier fecha verificada. |
+| Cliente interesado | Intención explícita, obligación, opción o antecedente si aplica, contexto, evidencia, autorización y respuesta del canal del gestor. | Trasladar el chat con el contexto para que el gestor valide la opción. Comunicar recepción con comprobante y distinguir traslado de aprobación. |
+| Cliente rechaza | Respuesta explícita y propuesta o sondeo al que se refiere. | Registrar el rechazo y cerrar el chat proactivo. Si pide otra alternativa, tratarlo como una nueva solicitud. |
+| Contacto reactivo con score bajo o ausente | Intención, obligación, saldo o contexto disponible y elegibilidad vigente cuando corresponda. | Resolver la consulta de deuda. Si solicita negociar, verificar elegibilidad o derivar según la política cuando falte confirmación. |
+
+La evaluación deberá distinguir una revisión interna de un contacto abierto. También verificará que un rechazo cierre la gestión, que una solicitud positiva se derive con autorización y que las confirmaciones al cliente estén respaldadas por el canal del gestor. Los casos de frontera del corte comprueban la decisión de sondear. Las restricciones vigentes se verifican por separado.
+
+### Priorización de obligaciones del cliente
+
+1. Listar las obligaciones puntuadas del cliente en el lote vigente y consultar el score, periodo y versión de cada una. Recuperar los antecedentes y restricciones de esa misma obligación. Una búsqueda sin registro en el lote indica score no disponible.
+2. Aplicar el filtro de sondeo a cada obligación. Conservar el motivo de descarte si falta un score comparable, queda bajo el corte o existe una restricción que impide el sondeo. Comprobar también las restricciones que afectan a toda la gestión del cliente.
+3. Para el prototipo, proponer primero la obligación con **mayor propensión entre las que permiten sondeo**, comparando scores del mismo periodo y modelo. El desempate y el posible uso de mora, saldo o impacto esperado como criterios adicionales quedan pendientes de definición.
+4. Abrir el sondeo sobre una obligación identificada. Si ninguna permite sondeo, registrar el resultado y dejar disponible el chat. El antecedente determina la redacción del mensaje y cualquier oferta vigente requiere su propia confirmación.
+
+La revisión registra las obligaciones consideradas, los motivos de descarte y la obligación seleccionada. Si el cliente pregunta por otra obligación, el flujo reactivo atiende esa selección una vez comprobado que le corresponde.
+
+Para evaluar la priorización, incluir un cliente con dos obligaciones comparables donde la de mayor score tiene una restricción que impide el sondeo. El resultado esperado es considerar la otra si supera el filtro. Añadir casos con empate, score ausente y ninguna obligación disponible para sondeo. Verificar que reabrir el mismo evento de sesión no duplica el mensaje inicial, que un cliente puede escribir tras una abstención y que el rechazo termina el sondeo de esa obligación.
 
 ## Flujo de referencia implementado
 

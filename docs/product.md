@@ -44,6 +44,7 @@
 - Flujos proactivos y reactivos; manejar rechazos y escalamiento humano.
 - Validar elegibilidad y cálculos con herramientas deterministas.
 - El score de aceptación no acredita elegibilidad ni equivale a probabilidad de pago.
+- La gestión proactiva compara las obligaciones del cliente y prioriza la de mayor propensión entre las que permiten sondeo. La apertura en Gradio puede iniciar una conversación simulada. Una revisión solicitada por el gestor devuelve una recomendación interna. El cliente puede iniciar una consulta reactiva aunque la política proactiva se abstenga. [Diseño del flujo](../specs/008-agente-conversacional/flujo-agentico.md#gestión-reactiva-y-proactiva)
 - El siguiente incremento propone un agente con nodos de LangGraph y contratos explícitos para clasificar, verificar, decidir y responder. [Flujo de decisión](../specs/008-agente-conversacional/flujo-agentico.md)
 - Revisar la cobertura del requisito multiagente antes de entregar.
 - Las herramientas MCP no se contarán como agentes.

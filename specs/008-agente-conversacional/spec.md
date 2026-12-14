@@ -21,6 +21,9 @@
 - Registrar el paso por las etapas en una base de datos y cruzarlo con el recorrido esperado.
 - Evaluar también el contenido de la conversación y las acciones ejecutadas.
 - Usar Gradio como interfaz inicial del prototipo y una API para recibir mensajes.
+- En Gradio, la sesión proactiva evalúa el perfil sintético al abrirse. La sesión reactiva comienza con un mensaje del cliente. La revisión solicitada por el gestor produce una recomendación interna.
+- Aplicar la política de sondeo por obligación. Priorizar el mayor score comparable entre las obligaciones que permiten sondeo y registrar por qué se descartan las demás.
+- En el sondeo proactivo, el agente abre el chat y pregunta por interés. Ante interés y autorización, traslada al gestor el contexto y la evidencia para que valide si se puede otorgar la opción. Ante rechazo, registra la respuesta y cierra el chat proactivo.
 - Preparar casos JSON con entradas y resultados esperados antes de implementar el agente.
 - Usar un archivo `.env` local para las credenciales del backend, excluido de Git.
 - Usar OpenRouter mediante LiteLLM para seleccionar distintos modelos por configuración, con prioridad de exploración para modelos gratuitos.
@@ -40,7 +43,7 @@
 
 ## Entradas y salidas
 
-- Entradas del agente · Mensaje, conversación, turno, cliente asociado, fecha de referencia y contexto autorizado de servicios.
+- Entradas del agente · Evento de apertura, encargo de revisión o mensaje del cliente. Conversación, turno cuando aplica, cliente asociado, fecha de referencia y contexto autorizado de servicios.
 - Entradas del evaluador · Caso y versión, expectativas por turno, reglas referenciadas y respuestas sintéticas de herramientas.
 - Salidas del agente · Respuesta, estado de conversación, acciones y referencias a consultas o comprobantes.
 - Salidas del evaluador · Cumplimiento por criterio, evidencia, errores de ejecución y resultado por escenario.
@@ -65,6 +68,7 @@
 | R12 | Dos modelos configurados mediante LiteLLM y OpenRouter | Se ejecutan los mismos casos | La selección del modelo se realiza por configuración. Cada resultado identifica modelo solicitado, modelo informado por el servicio y parámetros usados, cuando estén disponibles. Se verifica la compatibilidad de cada modelo con los contratos del agente. |
 | R13 | Un turno con contexto y alternativas verificables | La política decide la siguiente acción | Se registra la acción, la alternativa cuando aplica, el motivo, la versión de política y la evidencia de elegibilidad. El evaluador comprueba la decisión frente a las acciones aceptables del caso. |
 | R14 | Una decisión registrada y una respuesta preparada | Se evalúan el turno y su ejecución | Las llamadas, los efectos y el texto concuerdan con la acción autorizada. Una oferta indebida o un dato material incorrecto se detectan aunque el resultado estructurado sea correcto. |
+| R15 | Un cliente con varias obligaciones en una apertura proactiva o una revisión del gestor | La política cruza scores, restricciones e historial por obligación | Registra cada resultado del filtro y la obligación priorizada o el motivo de abstención. El mismo evento de apertura genera como máximo un mensaje inicial. Tras una abstención, el cliente puede iniciar una consulta reactiva. |
 
 ## Escenarios del dataset
 
@@ -96,6 +100,10 @@
 
 La [hoja de ruta visual](flujo-agentico.md) muestra los nodos, las transiciones y los ejemplos de conversación. Incluye el flujo E05 implementado y la ruta propuesta para decidir la siguiente mejor acción.
 
+El diseño describe [cómo se inicia cada modalidad](flujo-agentico.md#gestión-reactiva-y-proactiva) y los [casos de sondeo y transferencia](flujo-agentico.md#sondeo-de-interés-con-propensión-e-historial). Gradio permite demostrar la apertura proactiva al seleccionar el perfil. La revisión del gestor usa la misma política para generar una recomendación interna.
+
+La [priorización proactiva](flujo-agentico.md#priorización-de-obligaciones-del-cliente) aplica el corte por obligación y conserva la evidencia de la comparación entre las obligaciones del cliente.
+
 ## Evaluación
 
 - Métrica principal propuesta · Proporción de decisiones correctas por escenario. Registrar cuántos turnos tienen una expectativa evaluable y la cobertura obtenida.
@@ -113,6 +121,7 @@ La [hoja de ruta visual](flujo-agentico.md) muestra los nodos, las transiciones 
 
 - Definición de mora temprana, señal de pago alta y fuente y vigencia de esa señal.
 - Criterio de alternativa más adecuada y desempates, mapa de esperas y reglas ante incumplimiento o recurrencia.
+- Valor operativo del corte de sondeo y desempate entre obligaciones. Acordar si mora, saldo o impacto esperado se incorporarán a esa priorización.
 - Convención de días y zona horaria para evaluar el plazo de cinco días.
 - Contratos de deuda, elegibilidad, simulación, acuerdos y transferencia, y alcance de sus simulaciones.
 - Política de solicitudes sensibles, escalamiento y datos necesarios para cada operación.

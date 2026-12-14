@@ -134,3 +134,14 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 - La regla de menor cuota se propone para el caso sintético E02. La política operativa requiere criterios, desempates y datos confirmados.
 - La entrega aún debe completar gestión proactiva, acuerdos, rechazos, escalamiento, integración analítica de extremo a extremo y cobertura del requisito de agentes coordinados.
 - Los mecanismos de producción se documentarán como propuesta. Su implementación queda fuera del prototipo aprobado.
+
+## Incremento posterior · Priorización y sondeo proactivo
+
+- Estado · Diseño registrado. Requiere plan de implementación y aprobación propios.
+- Alcance · Aplicar R15 con un perfil sintético de varias obligaciones y conservar la ruta reactiva. Reusar el contrato de decisión y los controles de evaluación del tercer incremento.
+- Entradas · Apertura de sesión en Gradio o encargo del gestor. Cargar el lote vigente, el score por obligación y el contexto disponible al corte. Consultar historial de exposición y restricciones antes del filtro.
+- Decisión · Aplicar el corte configurable y las restricciones por obligación. Priorizar el score más alto entre las obligaciones comparables que permiten sondeo. La revisión del gestor devuelve una recomendación. La sesión proactiva en Gradio puede abrir el chat una vez con el mensaje del agente.
+- Datos de prueba · Usar enero como población de referencia y diciembre como contexto histórico, con fuentes y fechas explícitas. Representar en simulación la elegibilidad vigente y la exposición verificable. Incluir una opción histórica de diciembre sin confirmación para enero.
+- Validación · Probar una obligación con score mayor descartada por restricción, otra que pasa el filtro, ausencia de score comparable, empate y abstención total. Comprobar los tres valores de frontera del corte, la apertura repetida, el ingreso reactivo tras abstención y la derivación con o sin confirmación.
+- Verificar la apertura con una opción vigente y con un antecedente histórico. Ante interés y autorización, comprobar que el gestor recibe la obligación, la opción, el contexto y la evidencia, y que la respuesta al cliente distingue recepción de aprobación. Ante rechazo, comprobar que el chat proactivo queda cerrado.
+- Pendientes · Valor operativo del corte, desempate, autorización para contactos reales y contrato del gestor. La prueba puede usar valores sintéticos y marcar el empate como pendiente de resolución.
