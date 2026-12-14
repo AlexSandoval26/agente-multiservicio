@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. La [ronda de IV](#mapa-de-iv-y-combinaciones) prioriza EXP-125 con 14 variables y F1 de noviembre de 0,691743. Objetivo externo de F1 ≥ 0,715 en enero.
+**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables cerrada](specs/004-ingenieria-variables/tasks.md#cierre-de-la-feature-004) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. La [ronda de IV](#mapa-de-iv-y-combinaciones) prioriza EXP-125 con 14 variables y F1 de noviembre de 0,691743. Objetivo externo de F1 ≥ 0,715 en enero.
 
 ## Por dónde empezar
 

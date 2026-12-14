@@ -287,8 +287,16 @@ Se aprobaron la implementación, el respaldo, la copia reversible, la auditoría
 
 ## Incremento 4.5 · Mapa de IV y combinaciones
 
-**Aprobado.** Reconstruir la población de la 4.4 y las variables del control. Ajustar los intervalos con agosto–octubre. Conservar el WoE neutro para faltantes y el suavizado de 0,5 por clase del servicio. Usar noviembre para diagnóstico y contraste de las recetas.
+**Completado.** Reconstruir la población de la 4.4 y las variables del control. Ajustar los intervalos con agosto–octubre. Conservar el WoE neutro para faltantes y el suavizado de 0,5 por clase del servicio. Usar noviembre para diagnóstico y contraste de las recetas.
 
 - Comparar producto con aplicativo o segmento histórico, gestión con la gestión posterior o banca, y mora de cierre con mora máxima. Contrastar también dos sustituciones conjuntas de producto y gestión.
 - Tomar la sustitución con mayor F1 si su intervalo pareado es positivo. En otro caso conservar EXP-111. Probar por separado vencido sobre saldo, primera alternativa y segmento histórico cuando aporten una columna nueva.
 - Para incorporar la mejor adición exigir que su intervalo sea positivo frente a la receta anterior. Registrar cada comparación y sus umbrales en MLflow. El análisis es exploratorio y comparte noviembre entre selección y medición.
+
+## Cierre · Revisión de negocio de EXP-125
+
+**Completado.** Para las 14 variables documentar hipótesis, temporalidad, dirección observada, estabilidad, aporte y parsimonia. Reutilizar los cortes de entrenamiento y los modelos registrados.
+
+- Comparar tasas mensuales por obligación. El denominador de aceptación explícita incluye únicamente exposiciones conocidas. La tasa de la etiqueta suministrada usa todas las filas. Contrastar también la probabilidad media estimada en noviembre.
+- Medir la dependencia de la receta de cada columna por permutación individual en noviembre, con cinco repeticiones reproducibles, semilla 42, modelo y umbral fijos. Una caída de F1 mide sensibilidad del modelo. La permutación puede romper relaciones entre columnas y requiere interpretar los resultados junto a las retiradas y sustituciones ya entrenadas.
+- Revisar límites por grupos pequeños, disponibilidad al corte y uso repetido de noviembre. Cerrar la ingeniería de variables con evidencia de las decisiones de selección.

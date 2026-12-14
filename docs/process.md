@@ -88,6 +88,11 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - Corregimos la conversión de la máscara booleana de Arrow para reconstruir los históricos. El [mapa de IV y los contrastes](../specs/004-ingenieria-variables/tasks.md#resultados-del-incremento-45) dieron 71 variables y 11 ejecuciones verificadas.
 - Se priorizó EXP-125 por F1 y se registró la menor brecha de EXP-124. El segmento de la obligación complementa al producto. Noviembre se usó tanto para comparar recetas como para seleccionar umbrales.
 
+### 004 · Cierre de negocio
+
+- Se verificaron las 14 señales de EXP-125 por mes y grupo, con una revisión de exposición, aceptación explícita, etiqueta suministrada y sensibilidad del F1. La [auditoría](../specs/004-ingenieria-variables/tasks.md#cierre-de-la-feature-004) confirmó la recurrencia de aceptación y detectó divergencias en cambio de cuota, cobertura y segmento.
+- Se cierra la selección exploratoria con EXP-125 como candidata para el concurso. El objetivo de negocio y la disponibilidad efectiva de los campos requieren confirmación antes del uso operativo.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

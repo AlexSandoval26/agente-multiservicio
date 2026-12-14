@@ -1,6 +1,6 @@
 # Producto y alcance
 
-[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. [Experimentación reproducible](../specs/003-componentes-experimentacion/spec.md) cerrada en su alcance técnico. [Ingeniería de variables](../specs/004-ingenieria-variables/spec.md) en curso. Evaluación final y agente pendientes.
+[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. [Experimentación reproducible](../specs/003-componentes-experimentacion/spec.md) cerrada en su alcance técnico. [Ingeniería de variables](../specs/004-ingenieria-variables/spec.md) cerrada con [auditoría de negocio](../specs/004-ingenieria-variables/tasks.md#cierre-de-la-feature-004). EXP-125 es candidata para la etiqueta suministrada, que incluye interés. Evaluación final y agente pendientes.
 
 ## Objetivo
 

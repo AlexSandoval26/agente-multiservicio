@@ -82,6 +82,12 @@
 - La dependencia entre pares usa información mutua normalizada en filas con ambos valores observados y Jaccard de disponibilidad. La comparación de F1 se hace con 1.000 remuestreos de clientes, semilla 42 y umbrales fijos. Cada adición se compara con la receta que la precede y, si difiere, también con EXP-111.
 - La reconstrucción verifica las huellas de las fuentes usadas y la población aprobada en la 4.4. Se omite la lectura de la fuente de scores excluidos. Las tablas se guardan en `reports/004-iv/<huella>/` y en los artefactos de MLflow del control y la receta elegida.
 
+### Auditoría de negocio
+
+El [verificador de EXP-125](../services/propensity/tests/evaluation/check_business.py) reconstruye las mismas filas y comprueba el F1 del modelo guardado antes de medir la sensibilidad por permutación. El cálculo usa el umbral registrado. Los archivos locales `business.csv` y `permutation.csv` se guardan por huella de IV y ejecución en `reports/004-iv/`.
+
+Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suministrada, `exposure` la proporción con oferta conocida y `acceptance` la proporción de aceptaciones explícitas entre las ofertas conocidas. Cada fila representa una obligación. La probabilidad media del modelo en noviembre corresponde a la etiqueta suministrada. Las tasas por grupo son descriptivas y pueden reflejar diferencias en exposición y en la composición de la cartera.
+
 ## Servicios propuestos
 
 - `services/propensity/`: preparación, entrenamiento, evaluación y scoring.

@@ -240,3 +240,46 @@ Pasaron 170 pruebas. El verificador recargó los 11 candidatos y concilió las m
 ```bash
 uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_iv_round.py iv-v1-c6e80b66e43349d5a0339cde5cb0bad3
 ```
+
+## Cierre de la Feature 004
+
+- [x] T18 · R01–R06, R19, R25. Reconstruir EXP-125, revisar las 14 señales y registrar la decisión de negocio.
+- [Verificador](../../services/propensity/tests/evaluation/check_business.py) · [Tasas por grupo](../../reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/9c1822180a4940b580ad00f286613364/business.csv) · [Contrastes mensuales](../../reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/9c1822180a4940b580ad00f286613364/contrasts.csv) · [Permutaciones](../../reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/9c1822180a4940b580ad00f286613364/permutation.csv).
+
+### Auditoría de negocio
+
+Los datos de pago y de otras obligaciones usan los seis meses anteriores para históricos, el mes anterior para importes recientes y los dos anteriores para el cambio de cuota. Producto y segmento proceden de la maestra de pagos del mes anterior. Mora y primera mejor gestión usan la misma combinación de cliente y obligación del mes anterior. Ambas tienen dato en 31.189 de 117.146 filas de noviembre. La fecha de publicación efectiva sigue pendiente.
+
+La tabla compara grupos por obligación. La aceptación de noviembre divide aceptaciones explícitas por exposiciones conocidas. La columna de estabilidad cuenta los meses con el mismo sentido de diferencia que noviembre entre los meses comparables. Agosto carece de antecedentes de mora y gestión. Para variables numéricas se comparan los intervalos extremos de entrenamiento, incluyendo el cero como origen en pagos, frecuencia, meses observables y cobertura. Las categorías se indican en la última columna. Estos extremos permiten revisar dirección y estabilidad, sin suponer una relación monótona en todos los intervalos.
+
+La caída de F1 es el promedio de cinco permutaciones individuales en noviembre, con semilla 42 y corte 0,335681 de EXP-125. Mide sensibilidad del modelo ajustado. Una variable relacionada con otras puede tener un aporte compartido. Las retiradas con reentrenamiento se documentan en la 4.4.
+
+| Señal | IV train | Aceptación de ambos grupos | Meses | Caída F1 | Hipótesis y lectura |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Meses con pagos observables | 0.0184 | 86.8% → 86.7% | 4/4 | 0.00074 | Cobertura del historial. Solo 76 ofertas conocidas con cero meses en noviembre. |
+| Pago medio | 0.1370 | 74.9% → 87.4% | 4/4 | 0.00617 | La actividad de pago puede acompañar una mayor disposición. |
+| Frecuencia de pago positivo | 0.1740 | 74.9% → 90.0% | 4/4 | 0.01543 | La regularidad anticipa una mayor aceptación. |
+| Cuota media | 0.0355 | 79.9% → 83.2% | 4/4 | 0.00184 | La carga habitual contextualiza la necesidad de una alternativa. |
+| Meses desde el último pago positivo | 0.0492 | 89.5% → 72.9% | 4/4 | 0.00133 | Más tiempo sin pagar puede indicar menor capacidad de acuerdo. |
+| Cuota anterior | 0.0639 | 80.6% → 83.5% | 4/4 | 0.00958 | La carga reciente contextualiza el incentivo para negociar. |
+| Pago anterior | 0.0966 | 81.5% → 88.7% | 4/4 | 0.00053 | Actividad reciente. Sensibilidad baja junto al pago relativo. |
+| Pago sobre cuota | 0.0994 | 81.4% → 89.1% | 4/4 | 0.00617 | El abono relativo refleja intensidad de pago. El extremo alto incluye sobrepagos. |
+| Cambio de cuota | 0.0193 | 86.0% → 83.1% | 4/4 | 0.00533 | Un aumento puede provocar más gestión. La aceptación y la etiqueta divergen. |
+| Cobertura de otras obligaciones | 0.0405 | 80.1% → 89.4% | 4/4 | 0.01810 | El cumplimiento en otras obligaciones puede trasladarse a la actual. |
+| Días de mora | 0.0232 | 87.8% → 76.1% | 3/3 | 0.01459 | Una mora avanzada puede dificultar el acuerdo. |
+| Producto | 0.0566 | 91.6% → 82.9% | 4/4 | 0.01927 | El tipo de crédito condiciona las opciones. Tarjeta frente a libre inversión. |
+| Primera mejor gestión | 0.1031 | 46.6% → 94.9% | 3/3 | 0.01090 | Una aceptación previa puede repetirse. Rechazo frente a aceptación. |
+| Segmento histórico | 0.0571 | 87.1% → 83.3% | 4/4 | 0.01510 | La mezcla de ofertas puede variar. Personal frente a Personal Plus. |
+
+### Decisión de cierre
+
+- EXP-125 queda como candidata exploratoria para la etiqueta suministrada. Añadir segmento a EXP-111 mejora el F1 en 0,002323 y eleva la brecha de 0,015423 a 0,020160. EXP-111 es la referencia de 13 variables y EXP-124 la alternativa con menor brecha entre las dos de 14. El pago anterior y la cobertura temporal muestran las menores sensibilidades por permutación. Su retirada conjunta sigue sin medirse.
+- La primera mejor gestión previa distingue aceptación (4.225 de 4.451), interés (693 de 1.460) y rechazo (208 de 446) entre ofertas conocidas en noviembre. Los dos últimos tienen aceptación similar, aunque la etiqueta suministrada alcanza 60,9 % y 33,3 %. EXP-125 utiliza la primera mejor gestión del mes anterior. La gestión posterior quedó descartada.
+- El cambio de cuota muestra direcciones opuestas entre etiqueta y aceptación en los cuatro meses. En noviembre, el grupo de mayores aumentos tiene 8,7 puntos porcentuales más de positivos y 2,8 puntos menos de aceptación frente al de mayores caídas. En segmento cambia el orden de la etiqueta entre meses. Los meses observados reflejan cobertura. Evitar interpretar estas señales como disposición intrínseca del cliente.
+- El cierre cubre la ingeniería y selección exploratoria. Para un uso operativo se requiere verificar disponibilidad y maduración de las fuentes y definir si el objetivo de negocio incluye interés. Noviembre ya intervino en la selección de umbrales y variables. Diciembre queda reservado y la meta externa de enero de 0,715 sigue pendiente.
+
+Se reprodujo F1 0,691743. Pasaron 170 pruebas y se conciliaron las 11 ejecuciones de la ronda de IV. Ejecutar desde la raíz con el entorno de LightGBM y los artefactos locales de la ronda.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_business.py
+```

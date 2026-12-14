@@ -1,6 +1,6 @@
 # Feature 004 — Ingeniería y selección de variables históricas
 
-- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Incremento 4.3 completado](plan.md#incremento-43--aceptación-previa-y-organización-de-mlflow) · [Incremento 4.4 completado](tasks.md#decisión-del-incremento-44) · [Incremento 4.5 completado](tasks.md#decisión-del-incremento-45).
+- **Estado** · Cerrada en ingeniería y selección exploratoria. [Auditoría de negocio y decisión](tasks.md#cierre-de-la-feature-004).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -112,3 +112,7 @@ El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) co
 
 - R23 · Calcular IV sobre las señales elegibles de la 4.4 y las columnas de EXP-111, con intervalos aprendidos en entrenamiento. Mostrar soporte, separación, cobertura, evolución mensual y dependencia entre los campos en contraste.
 - R24 · Comparar sustituciones y adiciones puntuales frente al control reproducido. Registrar F1 de entrenamiento y noviembre, brecha y diferencias pareadas en MLflow.
+
+## Cierre de negocio
+
+- R25 · Documentar el fundamento de las 14 señales de EXP-125, los cortes de información, el comportamiento observado, la estabilidad mensual y la dependencia predictiva. Registrar las condiciones para interpretar la candidata y los límites de las conclusiones.
