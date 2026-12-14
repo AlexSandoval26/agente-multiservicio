@@ -13,6 +13,7 @@ from contracts.recipe import load, validate
 from evaluation.gaps import gaps
 from evaluation.metrics import evaluate, performance
 from evaluation.rounds import Round, enrich
+from evaluation.selection import SelectionRound
 from pipelines.build import build, grouped, origins
 from pipelines.cache import memory_cache
 from preparation.datasets import SPLITS
@@ -28,7 +29,7 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
     with tracker.start("internal" if internal else "validation") as run:
         if batch:
             batch.start(run, path)
-        cfg = load(path)
+        cfg = path if isinstance(path, dict) else load(path)
         data = lookup(cfg["dataset"]) if population is None else population.dataset
         if cfg["dataset"] != data.name:
             raise ValueError("La receta y la población deben usar el mismo dataset.")
@@ -83,6 +84,14 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
         return dict(run=run, **report), population
 
 
+def selection(tracker, lookup=resolve):
+    batch = SelectionRound(tracker)
+    population = select(lookup(batch.profile["dataset"]), batch.profile)
+    for config in batch.recipes(population.dataset.columns):
+        run_recipe(tracker, config, None, lookup, batch.profile, population, batch)
+    return dict(round=batch.id, runs=batch.finish_selection(population))
+
+
 def train_many(tracker, paths, cache, lookup=resolve, profile=None, batch=None):
     population = None
     results = []
@@ -122,6 +131,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("batch")
+    sub.add_parser("selection")
     sub.add_parser("gaps").add_argument("round_id")
     sub.add_parser("catalog").add_argument("dataset")
     sub.add_parser("preview").add_argument("population", type=Path)
@@ -150,7 +160,9 @@ def main():
             result = dict(recipe=result, population=select(data, load(args.population)).info)
     else:
         tracker = Tracker(ROOT / "reports/003-experimentos")
-        if args.action == "gaps":
+        if args.action == "selection":
+            result = selection(tracker)
+        elif args.action == "gaps":
             result = enrich(tracker, args.round_id)
         elif args.action == "batch":
             batch = Round(tracker)

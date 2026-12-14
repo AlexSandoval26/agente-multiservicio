@@ -1,6 +1,6 @@
 # Feature 003 — Componentes reutilizables y experimentación reproducible
 
-- **Estado** · En curso. Primera [ronda exploratoria](#comparación-de-ocho-recetas) completada. Evaluación final pendiente. [Tareas vigentes](tasks.md).
+- **Estado** · Cierre técnico completado. [Resultados y decisiones](tasks.md#selección-de-variables-históricas). Diciembre se reserva para el modelo definitivo.
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -12,7 +12,7 @@ Permitir que el equipo de modelado combine componentes en recetas, cambie una et
 - Identificar los datos por nombre y versión. Conservar las huellas de integridad y la procedencia de la [Spec 002](../002-preparacion-datos/tasks.md#evidencia-de-preparación).
 - Definir contratos en Python para seleccionar, transformar, entrenar, predecir y evaluar. Componer pasos sucesivos y ramas por grupos de variables.
 - Ejecutar recetas locales, reutilizar resultados compatibles y registrar desde el primer experimento las ejecuciones y sus reseñas en MLflow.
-- Comparar regresión logística y XGBoost. Seleccionar y registrar el modelo con sus transformaciones y umbral.
+- Comparar regresión logística y XGBoost. Seleccionar una referencia exploratoria y verificar con datos sintéticos el registro del modelo, las transformaciones y el umbral.
 - **Fuera de alcance** · Despliegue, diseñador visual, infraestructura de Azure, entrega de predicciones de enero y agente conversacional.
 
 ## Entradas y salidas
@@ -50,7 +50,7 @@ Permitir que el equipo de modelado combine componentes en recetas, cambie una et
 | R09 · Ejecuciones | Una receta nueva o repetida | Se inicia un experimento | MLflow asigna un identificador único. Registra receta, versión y huellas de datos, código, entorno, pasos ejecutados o reutilizados, duración y estado. Se conserva el historial, incluidos los fallos. |
 | R10 · Reseña | Una hipótesis y una referencia | Se revisa una ejecución | Se puede consultar qué cambió, resultados o motivo de fallo, limitaciones y decisión. La comparación enlaza las ejecuciones y distingue cambios de población. |
 | R11 · Evaluación | Candidatos sobre las mismas filas | Se comparan en noviembre | Se registran F1, precisión, exhaustividad, umbral, curva precisión-exhaustividad, matriz de confusión y resultados por cobertura histórica. Se identifica la regla de selección. |
-| R12 · Modelo | Receta, transformaciones, modelo y umbral congelados | Se recarga el candidato y se evalúa en diciembre | Se verifica la reproducción de scores y clases. La evaluación final queda separada de la selección y vinculada a la versión del modelo en MLflow Model Registry. |
+| R12 · Modelo | Receta, transformaciones, modelo y umbral congelados | Se simula la recarga y la evaluación de diciembre con datos sintéticos | Se verifica la reproducción de scores y clases. La evaluación final queda separada de la selección y vinculada a la versión del modelo en MLflow Model Registry. |
 
 Mantener fuera de Git los datos y artefactos locales. Excluir de MLflow identificadores de clientes, filas individuales, credenciales y predicciones por obligación, incluso en errores y ejemplos.
 
@@ -75,7 +75,7 @@ Comenzar con los 14 predictores y la misma población. Registrar cada variante p
 | Regresión logística | Originales con imputación y escalamiento, montos transformados, intervalos con One-Hot, intervalos con WoE | ¿Qué aporta transformar los montos, agrupar valores o usar la respuesta al codificar? |
 | XGBoost | Originales, intervalos, intervalos con WoE | ¿Qué aporta cada representación frente a los valores originales? |
 
-Para los candidatos seleccionados, contrastar los 14 predictores con los 11 recomendados y medir por separado el aporte de las cuotas medias de tres y seis meses. Usar la [evidencia estadística](../002-preparacion-datos/tasks.md#validación-estadística) para formular hipótesis.
+Para los candidatos seleccionados, contrastar los 14 predictores con los 11 recomendados y comparar las ventanas históricas de tres y seis meses con las mismas cuatro medidas. Usar la [evidencia estadística](../002-preparacion-datos/tasks.md#validación-estadística) para formular hipótesis.
 
 ### Evidencia esperada
 
@@ -119,8 +119,13 @@ Se admite provisionalmente la unidad cliente original, obligación actual y mes,
 - R23 · En validación externa comparar F1 al mismo corte elegido en validación y a 0,5, F1 relativo, ROC-AUC, precisión promedio y Brier. Una brecha positiva indica deterioro en validación.
 - R24 · Publicar cuatro vistas comparativas y las métricas derivadas en las ocho ejecuciones y en futuras rondas comparables. Conservar las métricas y artefactos previos. Sin reentrenar ni inferir enero.
 
+## Selección de variables históricas
+
+- R25 · Comparar LightGBM con las 14 variables, las 11 propuestas en la 002, dos ventanas históricas comparables, una combinación con señales recientes y una selección reducida. Repetir población, estimador, semilla y regla de umbral.
+- R26 · Documentar número de variables, cobertura y estabilidad mensual junto al desempeño. Preferir historia estable ante resultados equivalentes. Conservar la evidencia por receta y separar la prueba definitiva de este cierre técnico.
+
 ## Preguntas pendientes
 
 - ¿Cómo interpretar el interés sin aceptación y la oferta desconocida? ¿Cuál es la unidad definitiva de negocio?
 - ¿Cuándo se publican los históricos y maduran las etiquetas?
-- ¿Qué F1 mínimo se exige y cómo resolver empates entre candidatos y umbrales?
+- ¿Qué diferencia entre candidatos se considerará equivalente para elegir el modelo definitivo? El objetivo externo es F1 ≥ 0,715 en enero.

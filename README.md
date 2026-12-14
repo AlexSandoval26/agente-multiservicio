@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Componentes y experimentación](specs/003-componentes-experimentacion/spec.md) en curso.** Quince recetas probadas con datos sintéticos. [Primera comparación real de ocho recetas](specs/003-componentes-experimentacion/tasks.md#ronda-exploratoria) completada.
+**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · EXP-011 queda como referencia de nueve variables. [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) en revisión. Objetivo externo de F1 ≥ 0,715 en enero.
 
 ## Por dónde empezar
 
@@ -158,6 +158,18 @@ test -f "$db" && uv run --locked --project services/propensity mlflow server --h
 2. Filtrar por `tags.round = 'exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8'` y ordenar por `metrics.f1` de mayor a menor.
 3. Comparar `f1_half`, `f1`, `threshold`, `train_f1`, `f1_gap`, `roc_auc`, `average_precision` y `brier`. Un Brier menor indica menor error cuadrático de las probabilidades.
 4. Abrir la descripción de cada ejecución y sus artefactos. Descargar [comparison.csv](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) o abrir [curves.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) en el navegador. Cada ejecución contiene la misma comparación. En las logísticas WoE consultar también `woe.csv`.
+
+### Comparar ventanas históricas
+
+En `propensity-003`, filtrar por `tags.round = 'seleccion-v1-d3d65bf3c91640d786346eb6f9a95127'`. [Tabla de selección](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/comparison.csv) · [Distribuciones y cobertura de las 14 variables](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/monthly.csv) · [Curvas](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/curves.html).
+
+Para repetir las seis ejecuciones desde la raíz, usar el [entorno de LightGBM](#repetir-la-ronda-exploratoria) y el perfil original de muestreo por cliente.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --project services/propensity python services/propensity/src/experiment.py selection
+```
+
+Cada ejecución guarda la configuración resuelta en `recipe.json`. EXP-012 se construye con los resultados de EXP-009 a EXP-011. Consultar la [regla de selección](specs/003-componentes-experimentacion/plan.md#selección-de-variables-históricas).
 
 ### Comparar brechas de generalización
 

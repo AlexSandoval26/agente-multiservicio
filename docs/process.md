@@ -36,7 +36,7 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - La frecuencia de pagos positivos en seis meses alcanzó el mayor IV en cada mes analizado. Las cuotas medias de tres y seis meses comparten información. Conviene comparar su aporte individual.
 - Conservamos todos los predictores. La [matriz de recomendaciones y las pruebas](../specs/002-preparacion-datos/tasks.md#validación-estadística) orientan los experimentos sin anticipar su rendimiento.
 
-## 003 · Componentes y seguimiento en curso
+## 003 · Componentes y seguimiento cerrados
 
 - Vinculamos `cuotas-pagos:v1` a la publicación validada. Las tres carpetas locales contienen CSV idénticos según `cmp`, con manifiestos distintos. Conservamos su procedencia.
 - Probamos las ocho recetas con datos sintéticos. Comprobamos la reutilización de intervalos entre One-Hot y WoE y la reproducción de scores tras recargar el modelo.
@@ -53,6 +53,15 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 
 - Completamos las [seis brechas](../specs/003-componentes-experimentacion/tasks.md#brechas-de-generalización) en las ocho ejecuciones a partir de agregados de MLflow. Verificamos que las métricas originales conservaran sus valores y marcas de tiempo.
 - El corte seleccionado reduce la brecha de F1 observada en los cuatro modelos de árboles. Mantener las comparaciones a 0,5 y las métricas independientes del corte para interpretar el resultado.
+
+### Cierre de la selección de variables
+
+- [Seis validaciones](../specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas) reprodujeron la referencia de LightGBM y contrastaron subconjuntos sobre las mismas filas. EXP-011 mantiene una ventana de seis meses, recencia y cuatro señales recientes.
+- Conservamos EXP-011 como referencia de nueve variables. Falta verificar estabilidad fuera de noviembre. La congelación real y la prueba en diciembre quedan para el cierre del modelo.
+
+## 004 · Especificación en revisión
+
+- [Ingeniería de variables](../specs/004-ingenieria-variables/spec.md). Primero aislar aportes y revisar la disponibilidad al corte. El objetivo de F1 ≥ 0,715 se mide externamente en enero.
 
 ## Próximos incrementos
 

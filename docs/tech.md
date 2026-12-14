@@ -21,6 +21,9 @@
 
 ## Componentes y experimentos
 
+- [Selección de ventanas](../services/propensity/src/evaluation/selection.py) genera recetas a partir de LightGBM y conserva la misma población en memoria. Calcula cobertura y divergencia Jensen-Shannon por variable y mes respecto al entrenamiento con sus intervalos fijos. Los meses sin dato se distinguen del pago cero. La historia corresponde a cada par cliente y obligación actual.
+- La [004](../specs/004-ingenieria-variables/spec.md) propone reutilizar estos contratos. Los agregados entre obligaciones aún no están implementados.
+
 - [Perfil de población](../services/propensity/population.toml) independiente de las recetas. [DataSplitter, Sampler y CrossValidator](../services/propensity/src/sampling/) operan sobre posiciones en memoria. El muestreo estratificado por cliente distribuye cuotas proporcionales entre grupos de igual número de filas y positivos. El reparto por restos mayores conserva la cantidad de clientes solicitada y aproxima la proporción de clases.
 - Las recetas de una invocación comparten posiciones. La caché de transformaciones para muestras y pliegues se limita a esa ejecución. Para particiones completas se conserva la caché en disco. La clave incluye la versión, las filas ordenadas de ajuste y el pliegue.
 - MLflow almacena el perfil resuelto, conteos y huellas en `population.json`. La comparación calcula diferencias de F1 solo entre ejecuciones de la misma etapa con versión, evaluación y protocolo coincidentes. Las diferencias de entrenamiento se indican por separado.

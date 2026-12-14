@@ -1,6 +1,6 @@
 # Plan — Feature 003
 
-**R01–R14 aprobados** · [R19–R22 aprobados](#selección-en-memoria) · [R15–R18 aprobados](#comparación-de-ocho-recetas) · [Especificación](spec.md)
+[Cierre R25–R26](#selección-de-variables-históricas) · **R01–R14 aprobados** · [R19–R22 aprobados](#selección-en-memoria) · [R15–R18 aprobados](#comparación-de-ocho-recetas) · [Especificación](spec.md)
 
 ## Diseño propuesto
 
@@ -50,8 +50,8 @@ Definir interfaces Python con `Protocol` y estructuras tipadas con `dataclass`. 
 
 - Usar las ocho variantes de la [matriz propuesta](spec.md#comparaciones-propuestas) sobre las mismas filas. Ajustar con agosto–octubre de 2023. Aplicar mediana y escalamiento a la logística numérica, y `log1p` solo a montos no negativos en su variante. Para XGBoost conservar faltantes nativos y representar los intervalos con indicadores.
 - En noviembre, registrar F1 de la clase 1 al umbral de referencia de 0,5 y al que maximice F1 entre los scores observados. Usar la regla de clasificación `score >= umbral`. Proponer el mayor umbral en empate. Comparar también precisión, exhaustividad, curva precisión-exhaustividad, matriz de confusión y cobertura según meses con pago observado en seis meses.
-- Comparar los 14 predictores con los 11 recomendados y retirar por separado cada cuota media en los candidatos. Registrar cada cambio por separado. Proponer mayor precisión y después menor número de predictores para desempatar modelos. Documentar empates restantes antes de abrir diciembre.
-- Congelar receta, modelo, transformaciones y umbral sin reajustarlos con noviembre. Recargar y comparar scores y clases en noviembre antes de habilitar la evaluación final. Registrar la versión en Model Registry y vincular la ejecución separada de diciembre. Mantener enero fuera del flujo.
+- Comparar los 14 predictores con los 11 recomendados y contrastar las ventanas según el [cierre aprobado](#selección-de-variables-históricas). Registrar cada cambio por separado. Proponer mayor precisión y después menor número de predictores para desempatar modelos. Documentar empates restantes antes de abrir diciembre.
+- Probar con datos sintéticos el siguiente flujo reservado para el cierre del modelo. Congelar receta, modelo, transformaciones y umbral sin reajustarlos con noviembre. Recargar y comparar scores y clases en noviembre antes de habilitar la evaluación final. Registrar la versión en Model Registry y vincular la ejecución separada de diciembre. Mantener enero fuera del flujo.
 
 ## Tecnologías y dependencias
 
@@ -188,8 +188,17 @@ Se admite provisionalmente la unidad cliente original, obligación actual y mes,
 - Validar integridad de ronda, población, estado y métricas antes de enriquecer. Publicar tabla y gráfico interactivo con cuatro paneles. Evitar duplicados al repetir.
 - Probar signos, denominador cero, comparación y repetición. Contrastar las ocho ejecuciones con las métricas originales y verificar los artefactos.
 
+## Selección de variables históricas
+
+**Cierre aprobado · R25–R26**. Sustituye el contraste inicial de cuotas aisladas por ventanas comparables. T07 cubre la comparación exploratoria. El uso real de T08 se reserva para el cierre del modelo.
+
+- Repetir EXP-005 y el perfil de la primera ronda sin cambiar hiperparámetros. EXP-008 retira las tres variables marcadas para revisión en la 002.
+- EXP-009 y EXP-010 comparan seis y tres meses con las mismas medidas de pago medio, cuota media, frecuencia positiva y meses observados. EXP-011 añade a los seis meses la recencia y las cuatro señales de un mes.
+- EXP-012 parte de la ventana con mayor F1 de noviembre entre EXP-009 y EXP-010, con preferencia por seis meses en empate. Añadir recencia. Si EXP-011 mejora EXP-009, conservar pago reciente y cambio de cuota, evitando duplicar niveles de cuota y pago relativo. Es una hipótesis conjunta, sin atribuir la mejora a cada predictor.
+- Comparar distribuciones por mes con Jensen-Shannon en bits respecto al entrenamiento, con intervalos aprendidos solo allí. Informar cobertura de pago observado y ventana completa. Registrar tabla, curvas, brechas y reseñas. Verificar las huellas de selección, la repetición de la referencia y las pruebas automatizadas.
+
 ## Decisiones pendientes
 
 - Confirmar unidad, interpretación de la respuesta, disponibilidad histórica y maduración de etiquetas antes de evaluar diciembre. Las pruebas sintéticas pueden avanzar independientemente.
-- Acordar el F1 mínimo de negocio. Mantener separado ese criterio del umbral de clasificación aprendido en noviembre.
+- Verificar externamente el objetivo F1 ≥ 0,715 en OOT. Es independiente del umbral de clasificación aprendido en noviembre.
 - Fijar en las recetas los grupos de ajuste, suavizado y parámetros de cada ensayo antes de ejecutarlo. Documentar las tolerancias numéricas de reproducción según el entorno verificado.
