@@ -139,6 +139,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("migrate").add_argument("--apply", action="store_true")
+    optimize = sub.add_parser("optimize")
+    optimize.add_argument("--stage", required=True, choices=["references", "tuning", "confirmation", "all"])
+    optimize.add_argument("--from-round")
     sub.add_parser("batch")
     sub.add_parser("selection")
     for action in ("acceptance-audit", "acceptance-round", "customer-round", "history-rounds"):
@@ -168,7 +171,12 @@ def main():
     sub.add_parser("final").add_argument("version", type=int)
     args = parser.parse_args()
     root = ROOT / "reports/003-experimentos"
-    if args.action == "migrate":
+    if args.action == "optimize":
+        from preparation.optimization import prepare
+        inputs = prepare()
+        from evaluation.optimization import execute
+        result = execute(root, run_recipe, inputs, args.stage, args.from_round)
+    elif args.action == "migrate":
         from tracking.migration import migrate
         result = migrate(Tracker(root), args.apply)
     elif args.action in ("acceptance-audit", "acceptance-round", "customer-round", "history-rounds"):

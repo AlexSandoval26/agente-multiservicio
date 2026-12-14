@@ -1,9 +1,9 @@
 # Plan — Feature 005 · Optimización y selección final del modelo
 
-- **Estado** · Borrador para aprobación. [Especificación y requisitos](spec.md).
-- **Decisión propuesta** · Autorizar primero la comparación, el ajuste y la confirmación en noviembre. Revisar la candidata y la evidencia de negocio antes de congelar y consumir la prueba de diciembre.
+- **Estado** · Primer incremento aprobado. Segundo incremento pendiente de revisión. [Especificación y requisitos](spec.md).
+- **Decisión** · Autorizar primero la comparación, el ajuste y la confirmación en noviembre. Revisar la candidata y la evidencia de negocio antes de congelar y consumir la prueba de diciembre.
 
-## Diseño propuesto
+## Diseño
 
 ### Primer incremento · Selección con un máximo de 26 entrenamientos
 
@@ -28,9 +28,9 @@ Todos los modelos se evalúan sobre noviembre completo. Las configuraciones dupl
 4. **Ajustar.** Evaluar las seis combinaciones de la tabla siguiente para cada pareja elegida. Comparar cada variante con su propia configuración base y con el control LightGBM de las mismas columnas. Registrar las descartadas y sus motivos. Mantener como opción cada referencia original.
 5. **Confirmar.** Aplicar la regla del paso 3 al conjunto de referencias y variantes. Reentrenar hasta dos finalistas y los tres controles LightGBM con todo agosto–octubre. Reajustar los intervalos, mapas y estimadores con estas filas. Calcular de nuevo los umbrales en noviembre. Contrastar exclusivamente resultados de la misma escala de entrenamiento.
 
-### Espacio de búsqueda propuesto
+### Espacio de búsqueda aprobado
 
-Cruzar cada fila de complejidad con las tres parejas de número de árboles y tasa de aprendizaje. El resto de los parámetros conserva los valores de la receta de referencia. Los valores son propuestas de búsqueda sujetas a aprobación.
+Cruzar cada fila de complejidad con las tres parejas de número de árboles y tasa de aprendizaje. El resto de los parámetros conserva los valores de la receta de referencia.
 
 | Algoritmo | Dos niveles de complejidad | Tres parejas de árboles y tasa |
 | --- | --- | --- |
@@ -58,12 +58,12 @@ Con la versión aprobada y congelada, evaluar diciembre una vez al umbral fijado
 ## Tecnologías y dependencias
 
 - Reutilizar Linux, uv, el entorno bloqueado de [propensity](../../services/propensity/pyproject.toml), los tres estimadores, las [opciones admitidas](../../services/propensity/src/contracts/recipe.py) y MLflow local.
-- Proponer `optimization.toml` en la raíz del servicio para controles, presupuesto, semilla y combinaciones. Validar el contrato en `src/contracts/`. Reutilizar cruces en `src/preparation/`, selección en `src/sampling/`, evaluación en `src/evaluation/` y registro en `src/tracking/`. Reflejar pruebas en `tests/`.
+- Usar `optimization.toml` en la raíz del servicio para controles, presupuesto, semilla y combinaciones. Validar el contrato en `src/contracts/`. Reutilizar cruces en `src/preparation/`, selección en `src/sampling/`, evaluación en `src/evaluation/` y registro en `src/tracking/`. Reflejar pruebas en `tests/`.
 - Resolver la población y las columnas históricas una vez por escala de entrenamiento. Reutilizar transformaciones solo con las mismas huellas de filas, esquema, configuración y código. Ejecutar en serie para controlar el uso de memoria.
 
 ## Ejecución local
 
-Interfaz propuesta para implementar en `src/experiment.py`. Ejecutar desde la raíz con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), las fuentes locales y la base de MLflow de la 004. Cada comando finaliza al publicar su resumen. La interfaz de MLflow en el puerto 5000 es opcional.
+Interfaz en `src/experiment.py`. Ejecutar desde la raíz con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), las fuentes locales y la base de MLflow de la 004. Cada comando finaliza al publicar su resumen. La interfaz de MLflow en el puerto 5000 es opcional.
 
 ```bash
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -90,10 +90,9 @@ Cada salida incluirá identificador de ronda, huellas, ejecuciones, comparación
 
 ## Operación
 
-- Configurar en MLflow los experimentos propuestos `09-algorithm-comparison`, `10-hyperparameter-tuning` y `11-full-training`. Conservar referencia, ronda de origen y razón de avance. Publicar tablas, curvas, brechas e indicadores de negocio agregados.
+- Configurar en MLflow los experimentos `09-algorithm-comparison`, `10-hyperparameter-tuning` y `11-full-training`. Conservar referencia, ronda de origen y razón de avance. Publicar tablas, curvas, brechas e indicadores de negocio agregados.
 - Registrar cada intento y su estado. Reanudar desde las ejecuciones conciliadas de la misma ronda. Ante una discrepancia de controles, interrumpir la búsqueda y conservar la evidencia. Preservar la versión previa hasta verificar la nueva.
 
 ## Decisiones pendientes
 
-- Aprobar el primer incremento, incluido el máximo de 26 entrenamientos y las reglas de avance y parsimonia.
 - Revisar la evidencia de los finalistas y resolver las dudas sobre disponibilidad, interpretación de la etiqueta y tolerancia de negocio antes del segundo incremento.

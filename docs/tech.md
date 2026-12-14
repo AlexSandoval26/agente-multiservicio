@@ -88,6 +88,14 @@ El [verificador de EXP-125](../services/propensity/tests/evaluation/check_busine
 
 Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suministrada, `exposure` la proporción con oferta conocida y `acceptance` la proporción de aceptaciones explícitas entre las ofertas conocidas. Cada fila representa una obligación. La probabilidad media del modelo en noviembre corresponde a la etiqueta suministrada. Las tasas por grupo son descriptivas y pueden reflejar diferencias en exposición y en la composición de la cartera.
 
+## Selección de la 005
+
+- [Configuración](../services/propensity/optimization.toml) y [contrato](../services/propensity/src/contracts/optimization.py). Tres controles por identificador y dos niveles de complejidad por tres parejas de árboles y tasa.
+- [Preparación](../services/propensity/src/preparation/optimization.py). Verificar las fuentes y reconstruir el mes previo por obligación y los seis meses de cobertura de otras obligaciones. Derivar la muestra del entrenamiento completo y conciliar sus claves con el selector. Ajustar las transformaciones por receta y escala. La etiqueta y los eventos del mes objetivo solo intervienen en sus funciones de supervisión y evaluación.
+- [Comparación](../services/propensity/src/evaluation/optimization.py). Revisar en noviembre la dirección de la aceptación entre ofertas conocidas, la etiqueta y la probabilidad. Contrastar aceptación previa frente a rechazo, pagos en todos los meses observables frente a ninguno y mora de 1–14 días frente a más de 79. Una dirección inversa o sin soporte bloquea la receta para revisión. Son asociaciones descriptivas.
+- Cada comparación usa las mismas filas y cortes fijos en 1.000 remuestreos por cliente. Las tres familias de variables consumen las mismas dos fuentes. Aplicar los [desempates aprobados](../specs/005-optimizacion-seleccion-modelo/plan.md) dentro de cada escala.
+- Un bloqueo local serializa las rondas de búsqueda. Se guarda el estado por etapa con escritura atómica y huellas de código, configuración y población. MLflow conserva los intentos, incluidos fallos, que consumen presupuesto. Cada etapa admite un sucesor por ronda. La recuperación exige conservar las fuentes, los artefactos, el código y la base local.
+
 ## Servicios propuestos
 
 - `services/propensity/`: preparación, entrenamiento, evaluación y scoring.

@@ -93,6 +93,12 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - Se verificaron las 14 señales de EXP-125 por mes y grupo, con una revisión de exposición, aceptación explícita, etiqueta suministrada y sensibilidad del F1. La [auditoría](../specs/004-ingenieria-variables/tasks.md#cierre-de-la-feature-004) confirmó la recurrencia de aceptación y detectó divergencias en cambio de cuota, cobertura y segmento.
 - Se cierra la selección exploratoria con EXP-125 como candidata para el concurso. El objetivo de negocio y la disponibilidad efectiva de los campos requieren confirmación antes del uso operativo.
 
+### 005 · Selección con noviembre
+
+- Se reprodujeron los tres controles, se compararon tres algoritmos y se ajustaron doce variantes de LightGBM. Una incidencia de publicación de curvas se resolvió recuperando las nueve referencias sin repetir entrenamientos.
+- Se confirmaron cinco configuraciones con agosto–octubre completos. La [decisión y evidencia](../specs/005-optimizacion-seleccion-modelo/tasks.md) identifican EXP-125 ajustada por su menor brecha entre las competitivas. EXP-125 base consiguió el máximo F1 y menor coste de inferencia.
+- Se conciliaron 26 intentos y pasaron 184 pruebas. La revisión de negocio respalda recurrencia, pagos y mora. Persisten diferencias por oferta y segmento. Diciembre sigue reservado.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

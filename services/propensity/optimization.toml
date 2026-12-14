@@ -1,0 +1,22 @@
+seed = 42
+budget = 26
+
+[controls]
+111 = "6de00c15652f450e88cd601746af5279"
+124 = "3fefc1abe9c34c73aaa41166d8f64337"
+125 = "9c1822180a4940b580ad00f286613364"
+
+[grid.lightgbm]
+complexity = [15, 31]
+trees = [100, 200, 300]
+rates = [0.05, 0.05, 0.03]
+
+[grid.catboost]
+complexity = [4, 6]
+trees = [200, 400, 600]
+rates = [0.05, 0.05, 0.03]
+
+[grid.xgboost]
+complexity = [3, 5]
+trees = [100, 200, 300]
+rates = [0.05, 0.05, 0.03]

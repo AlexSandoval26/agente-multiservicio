@@ -81,6 +81,23 @@ uv run --locked --project services/propensity python services/propensity/src/exp
 
 En MLflow, filtrar por `tags.stage = 'internal'` o `tags.stage = 'validation'`. Abrir `population.json` para ver el perfil y las huellas. En validación interna, consultar `fold_1/metrics.json` y los demás pliegues. Solo la validación externa permite congelar un modelo.
 
+## Selección del modelo · 005
+
+La [confirmación en MLflow](http://127.0.0.1:5000/#/experiments/12) seleccionó EXP-125 ajustada con F1 de noviembre de 0,693456 y brecha de +0,000592. La revisión previa a la congelación sigue pendiente.
+
+- Consultar el [plan](specs/005-optimizacion-seleccion-modelo/plan.md) y la [evidencia](specs/005-optimizacion-seleccion-modelo/tasks.md).
+- Abrir [MLflow local](http://127.0.0.1:5000) con la base de `reports/003-experimentos` indicada en [la ronda exploratoria](#repetir-la-ronda-exploratoria). Elegir `09-algorithm-comparison`, `10-hyperparameter-tuning` o `11-full-training`.
+- Filtrar por `tags.feature = '005'`. Consultar `decision.json` y `comparison.csv` en **Artifacts**. En el ajuste, la tabla incluye las referencias de la muestra. La confirmación solo compara ajustes completos.
+- `paired.csv` expresa cada diferencia como receta menos referencia. `business.csv` resume las tasas y probabilidades por grupo. Descargar `curves.html` y `gaps/dashboard.html` para ver ROC, calibración y brechas.
+- Para repetir desde cero, configurar [LightGBM](#repetir-la-ronda-exploratoria) y ejecutar el siguiente bloque desde la raíz. Requiere los tres controles históricos de la 004. Inicia una búsqueda nueva de hasta 26 ajustes.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv run --locked --project services/propensity python services/propensity/src/experiment.py optimize --stage all
+```
+
+Para reanudar, añadir `--from-round ID_RONDA` con el identificador de `reports/005-optimizacion/<ronda>/round.json`. El comando verifica las huellas y reutiliza ejecuciones terminadas. El plan describe cómo ejecutar una etapa a la vez. Diciembre y enero quedan fuera del comando.
+
 ## Revisar resultados en MLflow
 
 Desde la raíz del repositorio, abrir la demostración sintética más reciente. La interfaz se ejecuta en [127.0.0.1:5000](http://127.0.0.1:5000). Detenerla con Ctrl+C.

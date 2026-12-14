@@ -1,6 +1,6 @@
 # Feature 005 — Optimización y selección final del modelo
 
-- **Estado** · Especificación revisada. [Plan técnico para aprobación](plan.md).
+- **Estado** · [Primer incremento aprobado](plan.md). [Tareas y evidencia](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -19,7 +19,7 @@ La [auditoría de la 004](../004-ingenieria-variables/tasks.md#cierre-de-la-feat
 
 EXP-125 tiene el mayor F1 y EXP-124 la menor brecha. Los intervalos publicados comparan cada receta con EXP-111. La diferencia entre EXP-125 y EXP-124 requiere un contraste directo. [Tabla de la ronda](../../reports/003-experimentos/artifacts/9c1822180a4940b580ad00f286613364/artifacts/comparison.csv)
 
-## Alcance propuesto
+## Alcance
 
 - Comparar LightGBM, CatBoost y XGBoost con las columnas y transformaciones de EXP-124 y EXP-125. Usar EXP-111 para medir el valor de la variable adicional.
 - Comparar primero configuraciones de referencia. Acotar el ajuste de hiperparámetros a las alternativas que justifiquen el coste. Acordar el presupuesto y la regla de avance antes de entrenar.
@@ -57,6 +57,5 @@ EXP-125 tiene el mayor F1 y EXP-124 la menor brecha. Los intervalos publicados c
 
 ## Preguntas pendientes
 
-- ¿Qué presupuesto de búsqueda y qué regla de avance permiten comparar los tres algoritmos con un coste razonable?
 - ¿Qué mejora justificaría aceptar una brecha mayor o una fuente adicional?
 - ¿Cuándo están disponibles las variables de gestión y mora y cuándo maduran las etiquetas? ¿Cómo debe interpretarse el interés en el uso operativo?
