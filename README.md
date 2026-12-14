@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. EXP-028 sigue como referencia y EXP-037 como candidata provisional. Objetivo externo de F1 ≥ 0,715 en enero.
+**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. La [evaluación de variables restantes](#evaluación-de-variables-restantes) deja EXP-111 como candidata de 13 variables. Objetivo externo de F1 ≥ 0,715 en enero.
 
 ## Por dónde empezar
 
@@ -158,6 +158,18 @@ test -f "$db" && uv run --locked --project services/propensity mlflow server --h
 2. Filtrar por `tags.round = 'exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8'` y ordenar por `metrics.f1` de mayor a menor.
 3. Comparar `f1_half`, `f1`, `threshold`, `train_f1`, `f1_gap`, `roc_auc`, `average_precision` y `brier`. Un Brier menor indica menor error cuadrático de las probabilidades.
 4. Abrir la descripción de cada ejecución y sus artefactos. Descargar [comparison.csv](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) o abrir [curves.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) en el navegador. Cada ejecución contiene la misma comparación. En las logísticas WoE consultar también `woe.csv`.
+
+### Evaluación de variables restantes
+
+Abrir [07-remaining-features](http://127.0.0.1:5000/#/experiments/8). EXP-111 es la candidata de 13 variables y EXP-112 obtuvo el máximo exploratorio de noviembre. [Resultados y decisión](specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-44). Revisar `comparison.csv` para los contrastes y `gaps/dashboard.html` para las brechas. El inventario y el estado de cada campo están en `remaining/audit.json`. El filtro `tags.experiment_code = 'EXP-028'` localiza el control de la ronda. Cada ejecución registra las variables añadidas en `tags.variables`.
+
+Con el [entorno de LightGBM](#repetir-la-ronda-exploratoria), ejecutar desde la raíz. El primer comando realiza la auditoría. El segundo repite la auditoría y registra una nueva ronda.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv run --locked --project services/propensity python services/propensity/src/experiment.py remaining-audit
+uv run --locked --project services/propensity python services/propensity/src/experiment.py remaining-round
+```
 
 ### Historial de aceptación y otras obligaciones
 

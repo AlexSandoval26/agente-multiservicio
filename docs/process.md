@@ -71,6 +71,18 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - EXP-028 mejora la precisión y reduce la sensibilidad. La brecha de F1 aumenta. La variable está disponible en el 54,88 % de filas. Antes de adoptar esta candidata conviene distinguir la presencia de otras obligaciones de su comportamiento de pago.
 - La publicación de los históricos al cierre sigue siendo un supuesto. No se evaluó diciembre ni se generaron predicciones de enero.
 
+### 004 · Aceptaciones y otras obligaciones
+
+- Tras verificar el respaldo y ensayar la migración, copiamos 30 ejecuciones a cuatro experimentos. Verificamos la correspondencia en un segundo intento y la navegación mediante la API local. Los originales siguen accesibles.
+- La comprobación estricta de pandas detectó una opción obsoleta antes del entrenamiento. Se sustituyó por la validación explícita de unicidad. Las [dos rondas](../specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-43) completaron 17 ajustes. Se recargaron los candidatos y se conciliaron ambas tablas.
+- Encontramos recurrencia de la aceptación entre clientes expuestos. La aceptación previa no mostró aporte adicional claro al incluir el número de meses expuestos. EXP-037 alcanzó 0,676945 en noviembre. La aplicación previa queda condicionada a confirmar su fecha efectiva. Se mantiene la reserva de diciembre y enero.
+
+### 004 · Cierre de ingeniería de variables
+
+- Auditamos 106 campos de cuatro fuentes y conciliamos 75 ejecuciones. La guía de MLflow documenta los contrastes y el inventario registra los campos excluidos y su motivo.
+- [EXP-111](../specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-44) combina producto histórico, mejor gestión y días de mora con la base de EXP-028. Logró 0,689420 en noviembre. Las tres retiradas redujeron el F1. El segmento del perfil quedó fuera de la candidata por aporte incierto.
+- Retrasar la aplicación a M−2 redujo el F1. La selección de variables queda documentada. Falta confirmar disponibilidad y evaluar la receta congelada en diciembre. La meta de 0,715 corresponde al OOT de enero.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

@@ -1,6 +1,6 @@
 # Feature 004 — Ingeniería y selección de variables históricas
 
-- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Incremento 4.3 completado](plan.md#incremento-43--aceptación-previa-y-organización-de-mlflow) · [Tareas y evidencia](tasks.md).
+- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Incremento 4.3 completado](plan.md#incremento-43--aceptación-previa-y-organización-de-mlflow) · [Incremento 4.4 completado](tasks.md#decisión-del-incremento-44).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -44,12 +44,16 @@ El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) co
 - Investigar si la aceptación explícita previa predice otra aceptación y si mejora el F1 de la etiqueta suministrada. Distinguir el efecto de contar con historial y ofertas previas.
 - Partir de EXP-028 y mantener EXP-011 como control. Contrastar la historia del cliente con la de otras obligaciones. Evaluar también si el aporte de EXP-028 se explica por la presencia o cantidad de otras obligaciones.
 
+### Cuarto incremento · Variables restantes
+
+- Revisar mora, deterioro, saldos, capacidad financiera, perfil comercial, producto, segmento, gestión y ofertas anteriores. Auditar las probabilidades históricas y las marcas de la maestra de pagos.
+- Documentar si cada campo queda contrastado, reutilizado, excluido por alcance o pendiente de evidencia temporal. Jerarquizar por aporte individual y probar combinaciones pequeñas.
+
 ### Qué dejar fuera por ahora
 
 - Evitar nuevas ventanas y variantes de tendencia o volatilidad que repitan una señal ya cubierta. Revisarlas si aparece una hipótesis distinta.
 - Excluir atributos sociodemográficos personales como género, edad, estado civil, ubicación y composición familiar. El [23,89 % inicial](../../docs/recomendaciones.md) corresponde al cruce del mes anterior en desarrollo.
 - Condicionar el uso de probabilidades históricas a conocer su fecha de cálculo, entrenamiento y disponibilidad. Estudiarlas por separado si se puede descartar información futura.
-- Aplazar producto y segmento de la obligación. El segmento comercial del cliente se revisará por separado en el diagnóstico de perfiles.
 - Excluir identificadores como predictores, información posterior al corte, ajuste de hiperparámetros, ensambles, congelación definitiva, evaluación de diciembre y entrega de enero.
 
 ## Entradas y salidas
@@ -91,8 +95,20 @@ El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) co
 - Ante rendimiento equivalente, favorecer menos variables y fuentes. Preferir la representación histórica cuando estabilidad y cobertura lo respalden. Definir cómo evaluar equivalencia antes de seleccionar.
 - **Objetivo global confirmado** · F1 ≥ 0,715 en OOT de enero. Solo la calificación externa puede verificarlo. Noviembre ya se utilizó para elegir recetas y cortes.
 
+## Aceptación del cuarto incremento
+
+| Requisito | Evidencia |
+| --- | --- |
+| R21 · Inventario completo | Cada campo de las cuatro fuentes tiene una decisión y los candidatos tienen cobertura por mes, variación y diagnóstico de deriva. |
+| R22 · Aporte y parsimonia | Las variables elegibles se contrastan con EXP-028. Se cuantifica el efecto de la maduración en EXP-037 y el aporte incremental de combinaciones pequeñas. |
+
 ## Preguntas pendientes
 
 - ¿Qué históricos estaban efectivamente disponibles y qué etiquetas habían madurado al cierre de cada mes?
 - ¿Qué diferencia de F1 es material para el negocio? Hasta acordarla, presentar diferencias e incertidumbre sin declarar equivalencia.
 - ¿Cómo interpretar interés sin aceptación y oferta desconocida para el uso de negocio?
+
+## Incremento 4.5 · Mapa de IV y combinaciones
+
+- R23 · Calcular IV sobre las señales elegibles de la 4.4 y las columnas de EXP-111, con intervalos aprendidos en entrenamiento. Mostrar soporte, separación, cobertura, evolución mensual y dependencia entre los campos en contraste.
+- R24 · Comparar sustituciones y adiciones puntuales frente al control reproducido. Registrar F1 de entrenamiento y noviembre, brecha y diferencias pareadas en MLflow.

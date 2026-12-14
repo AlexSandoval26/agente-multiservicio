@@ -11,6 +11,9 @@ DISCRETE = ("meses_", "frecuencia_pago_")
 def intervals(values):
     """Ajustar solo con entrenamiento. Reservar siempre faltantes y ceros."""
     observed = values.dropna()
+    if pd.api.types.is_string_dtype(values.dtype):
+        levels = sorted(observed.unique().tolist())
+        return {"levels": levels, "labels": ["Sin dato", "Cero", *levels, "Otros"]}
     nonzero = observed[observed != 0]
     labels = ["Sin dato", "Cero"]
     if values.name.startswith(DISCRETE) or nonzero.nunique() <= 1:
@@ -30,6 +33,8 @@ def assign(values, scheme):
         codes[codes < 0] = len(levels)
     else:
         codes = np.searchsorted(scheme["cuts"], values, side="left")
+    if pd.api.types.is_string_dtype(values.dtype):
+        return np.where(values.isna(), 0, codes + 2)
     return np.where(values.isna(), 0, np.where(values == 0, 1, codes + 2))
 
 
@@ -44,7 +49,7 @@ def describe(values, scheme):
         "status": "vacía" if not distinct else "constante" if distinct == 1 else "variable",
         "counts": counts.tolist(), "shares": (counts / len(values)).tolist(),
     }
-    if distinct:
+    if distinct and not pd.api.types.is_string_dtype(values.dtype):
         low, q1, median, q3, high = observed.quantile([0, .25, .5, .75, 1]).tolist()
         result.update(min=low, q1=q1, median=median, q3=q3, max=high, iqr=q3 - q1,
                       variance=float(observed.var(ddof=0)), std=float(observed.std(ddof=0)))

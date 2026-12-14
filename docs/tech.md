@@ -69,6 +69,12 @@
 - [Migración](../services/propensity/src/tracking/migration.py) · El servicio bloquea la copia mientras entrena. Evitar otras escrituras externas. La copia se ensaya en una base temporal. Se verifica el historial, incluidos paso y tiempo, y el contenido de cada artefacto. El respaldo y el manifiesto quedan en `reports/004-mlflow/<huella>/`. El inventario inicial usa el experimento histórico.
 - Para volver a los originales, abrir `propensity-003` y usar los identificadores de origen del manifiesto. Al combinar resultados, deduplicar por `tags.origin_run` o, si falta, `run_id`. Excluir copias pendientes o incompletas. Los archivos históricos conservan sus referencias originales. La recarga de candidatos comprueba el código y entorno de su versión.
 
+### Evaluación de variables restantes
+
+- [Cruces históricos](../services/propensity/src/preparation/remaining.py) · Usa el mes anterior para niveles y categorías de obligación y hasta tres meses para medias y cambios. La media omite meses sin dato. El cambio compara el último mes con la media de los dos anteriores disponibles. El perfil usa una sola foto válida de los seis meses previos. Las partidas ambiguas se excluyen antes de cruzar.
+- [Auditoría y ronda](../services/propensity/src/evaluation/remaining_round.py) · Registra inventario por campo, cobertura, variación y Jensen–Shannon por mes. Repite los controles sobre las mismas filas. Contrasta cada propuesta con LightGBM y usa los mismos remuestreos de cliente para estimar diferencias. Las categorías se codifican por nivel con WoE cruzado por cliente. Faltantes y niveles desconocidos reciben el valor neutro.
+- Los artefactos de auditoría quedan en `reports/004-restantes/<huella>/audit.json`. Los modelos y gráficos quedan en `07-remaining-features` del almacén local. La ronda genera las variables enriquecidas a partir de las fuentes suministradas y conserva la versión de datos del control.
+
 ## Servicios propuestos
 
 - `services/propensity/`: preparación, entrenamiento, evaluación y scoring.

@@ -144,3 +144,69 @@ uv run --locked --project services/propensity python services/propensity/tests/e
 | 039 | Disponibilidad | 011 | 0.672776 | 0.010262 | +0.002331 | [+0.000919, +0.003625] |
 | 040 | Cantidad | 011 | 0.672153 | 0.014971 | +0.001708 | [-0.000642, +0.003722] |
 | 041 | Cobertura dada cantidad | 040 | 0.672397 | 0.015177 | +0.000245 | [-0.001719, +0.002107] |
+
+### Decisión del incremento 4.3
+
+- EXP-037 tiene el mayor F1 observado y menor brecha que EXP-028. Mantenerla como candidata de 11 variables. Solo el mes de respuesta consta en el diccionario. Falta saber si la aplicación ya era conocida al cierre. Mantener EXP-028 como referencia sin usar respuestas anteriores.
+- EXP-030 mejora sobre EXP-028, pero exposición puede reflejar la política de oferta. EXP-031 añade aceptación y su intervalo incluye cero. Preferir el conteo solo en este contraste. EXP-029 supera a EXP-038 en 0,003056 [0,000994, 0,005141]. Al retrasar la historia hay apenas 2.276 filas con dato en entrenamiento. El contraste de retraso se hizo sobre aceptación, no sobre aplicación.
+- La recencia tiene el mayor ROC-AUC observado (0,690474). No acumular recencia, tasa, interés, rechazo ni indicadores de aceptación sin demostrar aporte adicional. La aceptación en otras obligaciones tiene un intervalo compatible con cero.
+- La disponibilidad sola aporta frente a EXP-011. EXP-041 frente a EXP-028 cambia el F1 en −0,001107 [−0,003343, 0,000905]. No añadir la cantidad. El aporte adicional de la cobertura controlando por cantidad es incierto.
+- Los intervalos no corrigen las comparaciones múltiples ni la selección de umbrales en noviembre. No se establece superioridad definitiva entre las candidatas. Diciembre y enero siguen reservados. No se ha medido el objetivo OOT de 0,715.
+
+T12 · [Conciliación](../../services/propensity/tests/evaluation/check_history_round.py) de recetas, candidatos, grupos, métricas y gráficos. Desde la raíz, con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria) y la versión de código de la ronda.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_history_round.py acceptance-v1-96b16fc3b57248d1b735db209d92dfed customer-v1-ad55df803a0749bb80e9a8db0bce0c02
+```
+
+Verificación local con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error --tb=short` · 165 pruebas superadas. La API de MLflow confirmó 12 ejecuciones completas de aceptación y 5 de otras obligaciones. La copia local del código de ambas rondas se conserva en `reports/003-experimentos/acceptance-v1-96b16fc3b57248d1b735db209d92dfed-source.zip`.
+
+## Incremento 4.4 · Evaluación de variables restantes
+
+- [x] T13 · R01–R03, R21. Inventariar campos, verificar cortes y generar auditoría por variable.
+- [x] T14 · R05–R06, R20–R22. Reproducir controles y contrastar las variables elegibles en MLflow.
+- [x] T15 · R06, R22. Medir combinaciones y retiradas. Conciliar métricas, resultados y decisión.
+
+### Resultados de la 4.4
+
+- T13 · [Inventario y auditoría](../../reports/004-restantes/d87c4c834084edcadd0c09cd2811f627949320983d44e40b84a420a6c28d7bc3/audit.json) de 106 campos de cuatro fuentes. Se contrastaron 61 variables, con variantes WoE para importes de perfil. Agosto carece de registros previos de mora y gestión en la fuente de desarrollo.
+- La cobertura de los días de mora del cierre anterior fue 31.189 de 117.146 filas de noviembre. La media de hasta tres meses cubrió 46.972 filas e hizo un F1 menor que EXP-028. La reconstrucción conserva la ausencia de datos en cada corte.
+- Los tres scores y el lote quedaron fuera por falta de fechas verificables de cálculo, disponibilidad y entrenamiento. La propensión de pago cruzó en 116.645 filas de noviembre. Seis campos de aplicación y respuesta de la gestión se auditaron y quedaron fuera por maduración sin documentar.
+- T14 · 75 entrenamientos en [MLflow](http://127.0.0.1:5000/#/experiments/8). Coinciden las 70.696 filas de entrenamiento y 117.146 de validación con los controles. Se reprodujeron EXP-028 y EXP-037. [Recetas y resultados](../../reports/004-restantes/d87c4c834084edcadd0c09cd2811f627949320983d44e40b84a420a6c28d7bc3/restantes-v1-7e4c0e63ecfe4bbaaafabc6b42cc5267.json) · [Tabla](../../reports/003-experimentos/artifacts/620e78009e8945adb16d6b0c9576835b/artifacts/comparison.csv) · [Brechas](../../reports/003-experimentos/artifacts/620e78009e8945adb16d6b0c9576835b/artifacts/gaps/dashboard.html).
+- EXP-109 retrasó la aplicación a M−2. Frente a EXP-037, la diferencia fue −0,006629 con intervalo [−0,008695, −0,004665]. La cobertura de entrenamiento con M−2 fue de 2.276 filas. La fecha de publicación de la aplicación sigue pendiente.
+
+| EXP | Cambio | Control | Predictores | F1 train | F1 validación | Brecha | IC 95 % del cambio |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| 028 | Referencia de cobertura | 028 | 10 | 0.685563 | 0.673505 | 0.012058 | [+0.000000, +0.000000] |
+| 037 | Aplicación M−1 | 028 | 11 | 0.687006 | 0.676945 | 0.010061 | [+0.001917, +0.005139] |
+| 045 | Días de mora al cierre anterior | 028 | 11 | 0.690030 | 0.677346 | 0.012684 | [+0.002668, +0.005091] |
+| 067 | Mejor gestión anterior | 028 | 11 | 0.693895 | 0.679856 | 0.014039 | [+0.004569, +0.008227] |
+| 094 | Segmento del perfil | 028 | 11 | 0.689859 | 0.675653 | 0.014206 | [+0.000382, +0.003761] |
+| 104 | Producto histórico | 028 | 11 | 0.692834 | 0.679964 | 0.012870 | [+0.005315, +0.007624] |
+| 109 | Aplicación M−2 | 028 | 11 | 0.684485 | 0.670316 | 0.014169 | [-0.004858, -0.001474] |
+| 110 | Producto y mejor gestión | 104 | 12 | 0.702450 | 0.686710 | 0.015741 | [+0.004757, +0.008628] |
+| 111 | Añadir días de mora | 110 | 13 | 0.704844 | 0.689420 | 0.015423 | [+0.001499, +0.003823] |
+| 112 | Añadir segmento al EXP-111 | 111 | 14 | 0.707559 | 0.690904 | 0.016655 | [-0.000276, +0.003139] |
+| 113 | Retirar producto | 111 | 12 | 0.696478 | 0.681651 | 0.014827 | [-0.009320, -0.006294] |
+| 114 | Retirar mejor gestión | 111 | 12 | 0.698163 | 0.683640 | 0.014523 | [-0.007584, -0.003865] |
+| 115 | Retirar días de mora | 111 | 12 | 0.702450 | 0.686710 | 0.015741 | [-0.003823, -0.001499] |
+
+### Decisión del incremento 4.4
+
+- T15 · Priorizar EXP-111 con 13 variables. Producto histórico y mejor gestión usan WoE neutro. Los días de mora usan faltantes nativos. Su F1 de noviembre sube 0,015916 frente al control EXP-028. El F1 a 0,5 sube de 0,599828 a 0,637644. La brecha aumenta de 0,012058 a 0,015423.
+- El máximo observado fue EXP-112. El intervalo del aporte de segmento incluye cero. Retener la receta de 13 variables, en la que quitar cualquiera de las tres incorporaciones redujo el F1 en el contraste pareado.
+- Confirmar la fecha efectiva de disponibilidad de la mejor gestión y la mora. EXP-114 obtuvo 0,683640 con producto y mora, y permite prescindir de la señal de gestión si su disponibilidad no se verifica. Los intervalos no ajustan por contrastes múltiples y usan el umbral seleccionado en el mismo noviembre.
+- Diciembre y enero continúan reservados. El objetivo F1 OOT de 0,715 sigue pendiente de la calificación externa.
+
+[Verificación reproducible](../../services/propensity/tests/evaluation/check_remaining_round.py) desde la raíz con el entorno de LightGBM.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_remaining_round.py restantes-v1-7e4c0e63ecfe4bbaaafabc6b42cc5267
+```
+
+La verificación recargó los 75 candidatos y concilió las métricas, los controles y los artefactos. Pasaron 168 pruebas con `pytest -q -W error --tb=short`. Se preservó el código ejecutado en `reports/003-experimentos/restantes-v1-7e4c0e63ecfe4bbaaafabc6b42cc5267-source.zip`.
+
+## Incremento 4.5 · Mapa de IV y combinaciones
+
+- [ ] T16 · R23. Conciliar cobertura, categorías, IV y estabilidad mensual.
+- [ ] T17 · R24. Reproducir EXP-111 y verificar los contrastes en MLflow.

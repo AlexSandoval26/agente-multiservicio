@@ -273,3 +273,22 @@ Repetir EXP-011 y EXP-028 como controles en cada ronda. Conciliar sus huellas, c
 ### Autorización
 
 Se aprobaron la implementación, el respaldo, la copia reversible, la auditoría y hasta 17 entrenamientos reales. La interpretación definitiva depende de confirmar cuándo se conoce cada tipo de respuesta.
+
+## Incremento 4.4 · Evaluación de variables restantes
+
+**Completado.** Ver [resultados y decisión](tasks.md#decisión-del-incremento-44). El inventario de las cuatro fuentes registra el cruce disponible, las exclusiones, la cobertura y el resultado de cada predictor contrastado.
+
+- Usar el mes anterior y hasta tres meses para niveles y evolución de mora, saldo y gestión. Aplicar la misma clave de obligación a todo el historial. Medir la aplicación histórica con los cortes M−1 y M−2.
+- Recuperar la última foto comercial y financiera elegible del cliente, en una ventana de seis meses. Para producto, aplicativo, segmento y marcas usar la maestra del mes anterior. Verificar la consistencia de las fechas de pago.
+- Auditar el lote y los tres scores históricos. Su fecha de corte por sí sola no acredita disponibilidad ni el conjunto de entrenamiento. Los campos sin esa evidencia quedan fuera de los modelos.
+- Repetir EXP-028 y EXP-037. Añadir una variable elegible a EXP-028 en cada contraste. Probar WoE neutro de ajuste cruzado por cliente en categorías y como variante en importes de perfil. Mantener LightGBM y su configuración, la muestra del 20 % por cliente y noviembre completo.
+- Tomar el mejor contraste de cada familia cuyo intervalo de mejora excluya cero. Añadirlo a la candidata cuando el intervalo de aporte incremental también sea positivo. Contrastar la retirada de una variable a la vez en la combinación resultante. La incertidumbre sobre el aporte favorece la receta más simple.
+- Registrar recetas, controles, umbrales, F1 de entrenamiento y validación, brecha, intervalos pareados, cobertura y gráficos en `07-remaining-features`. Los intervalos son exploratorios y usan el remuestreo por cliente de la 4.3. Diciembre y enero quedan reservados.
+
+## Incremento 4.5 · Mapa de IV y combinaciones
+
+**Aprobado.** Reconstruir la población de la 4.4 y las variables del control. Ajustar los intervalos con agosto–octubre. Conservar el WoE neutro para faltantes y el suavizado de 0,5 por clase del servicio. Usar noviembre para diagnóstico y contraste de las recetas.
+
+- Comparar producto con aplicativo o segmento histórico, gestión con la gestión posterior o banca, y mora de cierre con mora máxima. Contrastar también dos sustituciones conjuntas de producto y gestión.
+- Tomar la sustitución con mayor F1 si su intervalo pareado es positivo. En otro caso conservar EXP-111. Probar por separado vencido sobre saldo, primera alternativa y segmento histórico cuando aporten una columna nueva.
+- Para incorporar la mejor adición exigir que su intervalo sea positivo frente a la receta anterior. Registrar cada comparación y sus umbrales en MLflow. El análisis es exploratorio y comparte noviembre entre selección y medición.

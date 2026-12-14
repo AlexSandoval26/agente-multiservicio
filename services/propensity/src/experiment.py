@@ -48,7 +48,7 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
             prefix = f"fold_{number}/" if internal else ""
             fit_hash = (population.info["folds"][number - 1]["train"]["sha256"]
                         if internal else population.info["train_hash"])
-            for audit_key in ("profile_audit", "payment_audit", "acceptance_audit"):
+            for audit_key in ("profile_audit", "payment_audit", "acceptance_audit", "remaining_audit", "iv_audit"):
                 if audit_key in population.info:
                     fit_hash = digest([fit_hash, population.info[audit_key]])
             model = build(recipe, data, directory, run, selection=fit_hash, fold=prefix)
@@ -143,6 +143,11 @@ def main():
     sub.add_parser("selection")
     for action in ("acceptance-audit", "acceptance-round", "customer-round", "history-rounds"):
         sub.add_parser(action)
+    iv = sub.add_parser("iv-round")
+    iv.add_argument("reference")
+    iv.add_argument("--audit-only", action="store_true")
+    sub.add_parser("remaining-audit")
+    sub.add_parser("remaining-round")
     sub.add_parser("payment-audit")
     sub.add_parser("payment-round")
     sub.add_parser("profile-audit")
@@ -177,6 +182,24 @@ def main():
             for action in actions:
                 result[action] = execute_history(Tracker(root, EXPERIMENTS[action]), run_recipe, report,
                                                  population, action)
+    elif args.action == "iv-round":
+        from evaluation.remaining_round import audit_remaining
+        tracker = Tracker(root, EXPERIMENTS[args.action])
+        old, folder = tracker.candidate(args.reference)
+        source = old.data.params["remaining_audit"]
+        replay = json.loads((ROOT / "reports/004-restantes" / source / "audit.json").read_text())
+        if digest({k: v for k, v in replay.items() if k != "audit"}) != source:
+            raise ValueError("Auditoría de referencia alterada.")
+        base = history(6) + [RECENCY] + RECENT
+        report, population = audit_remaining(audit_payments(base), replay)
+        from evaluation.iv_round import execute_iv
+        result = execute_iv(tracker, run_recipe, old, folder, report, population, args.audit_only)
+    elif args.action in ("remaining-audit", "remaining-round"):
+        from evaluation.remaining_round import audit_remaining, execute_remaining
+        report, population = audit_remaining(audit_payments(history(6) + [RECENCY] + RECENT))
+        result = dict(audit=report["audit"], eligible=report["eligible"])
+        if args.action == "remaining-round":
+            result = execute_remaining(Tracker(root, EXPERIMENTS[args.action]), run_recipe, report, population)
     elif args.action in ("payment-audit", "payment-round"):
         inputs = audit_payments(history(6) + [RECENCY] + RECENT)
         result = inputs[0]
