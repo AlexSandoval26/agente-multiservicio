@@ -1,6 +1,6 @@
 # Feature 004 — Ingeniería y selección de variables históricas
 
-- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Plan](plan.md) · [Tareas y evidencia](tasks.md).
+- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Incremento 4.3 completado](plan.md#incremento-43--aceptación-previa-y-organización-de-mlflow) · [Tareas y evidencia](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -38,6 +38,12 @@ El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) co
 - Contrastar el último pago con su historia anterior, excluyendo el mes reciente de la referencia.
 - Evaluar el comportamiento de otras obligaciones sin duplicar la obligación objetivo ni confundir una obligación única con historia ausente.
 
+### Tercer incremento · Historial de aceptación y MLflow
+
+- Separar experimentos por pregunta de investigación. Conservar las referencias originales y comprobar que los resultados sean comparables entre experimentos.
+- Investigar si la aceptación explícita previa predice otra aceptación y si mejora el F1 de la etiqueta suministrada. Distinguir el efecto de contar con historial y ofertas previas.
+- Partir de EXP-028 y mantener EXP-011 como control. Contrastar la historia del cliente con la de otras obligaciones. Evaluar también si el aporte de EXP-028 se explica por la presencia o cantidad de otras obligaciones.
+
 ### Qué dejar fuera por ahora
 
 - Evitar nuevas ventanas y variantes de tendencia o volatilidad que repitan una señal ya cubierta. Revisarlas si aparece una hipótesis distinta.
@@ -71,6 +77,11 @@ El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) co
 | R13 · Dinámica | Pagos ordenados por mes calendario | Se miden racha, regularidad y cambio | Los huecos no se convierten en impagos. El periodo reciente se excluye de su propia referencia. |
 | R14 · Otras obligaciones | Varias obligaciones del cliente | Se agrega su comportamiento previo | Se excluye la obligación actual, se evita duplicar pares y se conserva a quienes no tienen otras obligaciones observables. |
 | R15 · Decisión | Contrastes frente a EXP-011 | Se revisa el F1 y la incertidumbre | Se identifican cambios individuales, cobertura y coste en variables. Se puede mantener la referencia. |
+| R16 · Organización | Una pregunta de investigación y una ronda | Se registra una ejecución | Queda en el experimento configurado con su código, ronda, origen y referencias verificables. |
+| R17 · Historia de MLflow | Ejecuciones ya registradas | Se reorganizan los resultados | Los originales se conservan. Existe respaldo verificado, correspondencia de identificadores y comprobación de métricas y artefactos sin duplicar copias en reintentos. |
+| R18 · Respuestas previas | Meses y obligaciones de un cliente | Se reconstruye su historia al corte | Solo se usan eventos disponibles de meses anteriores. Se distingue aceptación, aplicación, interés, rechazo, oferta desconocida y falta de historial. |
+| R19 · Recurrencia | Varios eventos en un mes | Se estima la asociación histórica | Se informa unidad, denominador, soporte y desglose por mes y obligación. La etiqueta binaria y la aceptación explícita se reportan por separado. |
+| R20 · Aporte incremental | EXP-028 reproducida | Se prueba el historial | Se distingue exposición, aceptación y cantidad de obligaciones. Se registran diferencias pareadas, incertidumbre y decisión de conservar o descartar señales. |
 
 ## Evaluación
 

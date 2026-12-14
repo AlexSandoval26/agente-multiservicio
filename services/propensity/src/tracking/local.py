@@ -1,5 +1,6 @@
 """Registro local explícito de artefactos propios y resultados agregados."""
 
+import fcntl
 import json
 import os
 import platform
@@ -11,6 +12,7 @@ from urllib.parse import unquote, urlparse
 
 import joblib
 
+from contracts.recipe import load
 from pipelines.cache import digest
 from transformations.features import SeparationError
 from shared.provenance import SERVICE, code_hashes, fingerprint
@@ -19,6 +21,15 @@ os.environ["MLFLOW_ENABLE_TELEMETRY"] = "false"
 os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 
 NAME = "propensity-003"
+REGISTRY = NAME
+EXPERIMENTS = load(SERVICE / "experiments.toml")["experiments"]
+
+
+@contextmanager
+def access(root, exclusive=False):
+    with (root / ".tracking.lock").open("a") as lock:
+        fcntl.flock(lock, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+        yield
 
 
 def source():
@@ -27,19 +38,32 @@ def source():
 
 
 class Tracker:
-    def __init__(self, root):
+    def __init__(self, root, name=NAME):
         from mlflow import MlflowClient
 
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         uri = f"sqlite:///{self.root / 'mlflow.db'}"
         self.client = MlflowClient(tracking_uri=uri, registry_uri=uri)
-        experiment = self.client.get_experiment_by_name(NAME)
-        self.experiment = experiment.experiment_id if experiment else self.client.create_experiment(
-            NAME, artifact_location=(self.root / "artifacts").as_uri())
+        self.experiment = self.destination(name)
+
+    def destination(self, name):
+        if name not in (NAME, *EXPERIMENTS.values()):
+            raise ValueError("Experimento no configurado.")
+        experiment = self.client.get_experiment_by_name(name)
+        location = (self.root / "artifacts").as_uri()
+        if experiment and (experiment.artifact_location != location or experiment.lifecycle_stage != "active"):
+            raise ValueError("Destino MLflow incompatible.")
+        return experiment.experiment_id if experiment else self.client.create_experiment(
+            name, artifact_location=location)
 
     @contextmanager
     def start(self, stage):
+        with access(self.root), self._start(stage) as run:
+            yield run
+
+    @contextmanager
+    def _start(self, stage):
         run = self.client.create_run(self.experiment, tags={"stage": stage}).info.run_id
         try:
             commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=SERVICE,
@@ -100,7 +124,8 @@ class Tracker:
     def compare(self, run, reference):
         records = [self.candidate(r)[0] for r in (run, reference)]
         stages = [r.data.tags.get("stage") for r in records]
-        if (run == reference or any(r.info.status != "FINISHED" for r in records)
+        identities = [r.data.tags.get("origin_run", r.info.run_id) for r in records]
+        if (identities[0] == identities[1] or any(r.info.status != "FINISHED" for r in records)
                 or stages[0] != stages[1] or stages[0] not in ("validation", "internal")):
             raise ValueError("Seleccionar dos validaciones distintas y completas del mismo tipo.")
         left, right = (r.data.params for r in records)
@@ -113,6 +138,10 @@ class Tracker:
                           same_train=equal("train_hash"))
         if equal("version") and equal("evaluation_hash") and equal("protocol"):
             comparison["delta_f1"] = records[0].data.metrics["f1"] - records[1].data.metrics["f1"]
+        if ("origin_run" in records[0].data.tags or
+                (records[0].info.experiment_id != records[1].info.experiment_id and
+                 self.client.get_experiment(records[0].info.experiment_id).name == NAME)):
+            return comparison
         self.client.set_tag(run, "reference_run", reference)
         self.client.log_dict(run, comparison, f"comparisons/{reference}.json")
         return comparison
@@ -129,9 +158,13 @@ class Tracker:
         loaded, _ = self.load(run)
         return loaded
 
-    def candidate(self, run):
+    def candidate(self, run, *, copying=False):
         record = self.client.get_run(run)
-        if record.info.experiment_id != self.experiment:
+        if not copying and record.data.tags.get("copy_state", "verified") != "verified":
+            raise ValueError("Copia pendiente de conciliación.")
+        if (record.info.lifecycle_stage != "active" or
+                (record.info.experiment_id != self.experiment and
+                 self.client.get_experiment(record.info.experiment_id).name not in (NAME, *EXPERIMENTS.values()))):
             raise ValueError("Experimento incompatible.")
         uri = urlparse(record.info.artifact_uri)
         folder = Path(unquote(uri.path)).resolve() / "candidate"
@@ -153,13 +186,13 @@ class Tracker:
         if record.info.status != "FINISHED" or record.data.tags.get("stage") != "validation":
             raise ValueError("Se requiere una validación completada.")
         self.load(run)
-        if not self.client.search_registered_models(filter_string=f"name = '{NAME}'"):
-            self.client.create_registered_model(NAME)
-        return self.client.create_model_version(NAME, folder.as_uri(), run_id=run,
+        if not self.client.search_registered_models(filter_string=f"name = '{REGISTRY}'"):
+            self.client.create_registered_model(REGISTRY)
+        return self.client.create_model_version(REGISTRY, folder.as_uri(), run_id=run,
                                                 tags={"candidate": record.data.params["candidate"]}).version
 
     def frozen(self, version):
-        item = self.client.get_model_version(NAME, str(version))
+        item = self.client.get_model_version(REGISTRY, str(version))
         model, info = self.load(item.run_id)
         if digest(info) != item.tags["candidate"]:
             raise ValueError("Versión congelada incompatible.")

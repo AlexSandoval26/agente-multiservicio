@@ -39,6 +39,9 @@ def test_other_obligations_and_cutoff():
     assert result.index.equals(keys.index)
     np.testing.assert_allclose(result[OTHER].iloc[:3], [1, 1, .5])
     assert result.other_support.tolist() == [2, 2, 2, 0, 0, 0, 0]
+    months[pd.Period("2023-08")] = months[pd.Period("2023-09")]
+    assert behavior(keys, months)["cantidad_otras_obligaciones_6m"].tolist() == [2, 2, 2, 0, 0, 0, 0]
+    months.pop(pd.Period("2023-08"))
     assert result.other_seen.tolist() == [2, 2, 2, 1, 1, 1, 0]
     assert stats["ambiguous_rows"] == 2
     assert result.loc[4, "support"] == 0

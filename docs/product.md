@@ -26,6 +26,7 @@
 - Favorecer un conjunto reducido de variables interpretables. Ante resultados equivalentes, preferir históricos estables con cobertura suficiente. [EXP-011](../specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas) es la referencia exploratoria.
 - El primer incremento de la [004](../specs/004-ingenieria-variables/plan.md) evalúa antigüedad y egresos sobre ingresos, conservando clientes sin perfil. Los atributos sociodemográficos están excluidos de estos ensayos. La publicación al cierre y la unidad monetaria común son supuestos exploratorios.
 - El [segundo incremento de la 004](../specs/004-ingenieria-variables/plan.md#incremento-42--comportamiento-histórico-de-pago) compara cobertura de cuota, regularidad, cambios recientes y comportamiento de otras obligaciones. El pago mensual permite contrastar importes, sin acreditar puntualidad ni mora contractual.
+- El [tercer incremento](../specs/004-ingenieria-variables/tasks.md#incremento-43--aceptación-previa-y-organización-de-mlflow) separa la aceptación explícita, la exposición y la cantidad de otras obligaciones. El objetivo sigue siendo la etiqueta suministrada. La fecha efectiva de disponibilidad de las respuestas requiere confirmación.
 - Datos: usar exclusivamente la información suministrada para desarrollar el modelo.
 - Etapas: preparación, entrenamiento, evaluación e inferencia de un mes no visto.
 - MLOps: versionamiento, despliegue continuo y monitoreo.

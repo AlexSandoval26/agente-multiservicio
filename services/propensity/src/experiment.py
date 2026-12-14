@@ -23,7 +23,7 @@ from pipelines.cache import digest, memory_cache
 from preparation.datasets import SPLITS
 from sampling.population import select
 from shared.schema import PERIOD, TARGET
-from tracking.local import Tracker
+from tracking.local import Tracker, EXPERIMENTS, NAME
 from transformations.woe_report import report as woe_report
 
 
@@ -48,7 +48,7 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
             prefix = f"fold_{number}/" if internal else ""
             fit_hash = (population.info["folds"][number - 1]["train"]["sha256"]
                         if internal else population.info["train_hash"])
-            for audit_key in ("profile_audit", "payment_audit"):
+            for audit_key in ("profile_audit", "payment_audit", "acceptance_audit"):
                 if audit_key in population.info:
                     fit_hash = digest([fit_hash, population.info[audit_key]])
             model = build(recipe, data, directory, run, selection=fit_hash, fold=prefix)
@@ -138,8 +138,11 @@ def final(tracker, version, lookup=resolve):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("migrate").add_argument("--apply", action="store_true")
     sub.add_parser("batch")
     sub.add_parser("selection")
+    for action in ("acceptance-audit", "acceptance-round", "customer-round", "history-rounds"):
+        sub.add_parser(action)
     sub.add_parser("payment-audit")
     sub.add_parser("payment-round")
     sub.add_parser("profile-audit")
@@ -159,11 +162,26 @@ def main():
     sub.add_parser("freeze").add_argument("run_id")
     sub.add_parser("final").add_argument("version", type=int)
     args = parser.parse_args()
-    if args.action in ("payment-audit", "payment-round"):
+    root = ROOT / "reports/003-experimentos"
+    if args.action == "migrate":
+        from tracking.migration import migrate
+        result = migrate(Tracker(root), args.apply)
+    elif args.action in ("acceptance-audit", "acceptance-round", "customer-round", "history-rounds"):
+        from evaluation.acceptance_audit import audit_history
+        base = history(6) + [RECENCY] + RECENT
+        report, population = audit_history(audit_payments(base), base, args.action != "customer-round")
+        result = dict(audit=report["audit"], eligible=report["eligible"])
+        if args.action != "acceptance-audit":
+            from evaluation.history_round import execute_history
+            actions = ["acceptance-round", "customer-round"] if args.action == "history-rounds" else [args.action]
+            for action in actions:
+                result[action] = execute_history(Tracker(root, EXPERIMENTS[action]), run_recipe, report,
+                                                 population, action)
+    elif args.action in ("payment-audit", "payment-round"):
         inputs = audit_payments(history(6) + [RECENCY] + RECENT)
         result = inputs[0]
         if args.action == "payment-round":
-            result = execute_payments(Tracker(ROOT / "reports/003-experimentos"), run_recipe, inputs)
+            result = execute_payments(Tracker(root, EXPERIMENTS.get(args.action, NAME)), run_recipe, inputs)
     elif args.action == "profile-audit":
         result = audit()[0]
     elif args.action == "catalog":
@@ -178,7 +196,7 @@ def main():
         if args.population:
             result = dict(recipe=result, population=select(data, load(args.population)).info)
     else:
-        tracker = Tracker(ROOT / "reports/003-experimentos")
+        tracker = Tracker(root, EXPERIMENTS.get(args.action, NAME))
         if args.action == "profile-round":
             result = execute_profiles(tracker, run_recipe, audit())
         elif args.action == "selection":

@@ -15,6 +15,8 @@ STREAK = "racha_sin_cubrir_6m"
 SPREAD = "dispersion_pago_relativo_6m"
 CHANGE = "cambio_pago_relativo_6m"
 OTHER = "cobertura_otras_obligaciones_6m"
+COUNT = "cantidad_otras_obligaciones_6m"
+AVAILABLE = "disponibilidad_otras_obligaciones_6m"
 SIGNALS = [FULL, PARTIAL, STREAK, SPREAD, CHANGE, OTHER]
 FLAGS = ["porc_pago", "marca_pago", "ajustes_banco"]
 
@@ -120,12 +122,14 @@ def behavior(keys, history):
         pair = client + "#" + identifiers[2]
         other = pd.DataFrame(0., index=group.index, columns=["valid", "covered", "seen"])
         ratios = pd.DataFrame(index=group.index)
+        distinct = set()
         for lag in range(1, 7):
             month = pd.Period(period, freq="M") - lag
             if month not in history:
                 ratios[lag] = np.nan
                 continue
             values, totals = history[month]
+            distinct.update(values.index[values.notna()])
             ratios[lag] = pair.map(values).astype(float)
             other += totals.reindex(client).set_axis(group.index).fillna(0)
             other["seen"] -= pair.isin(values.index).astype(int)
@@ -134,6 +138,11 @@ def behavior(keys, history):
         covered = other.covered - out.full
         out[OTHER] = covered / denom.where(denom.gt(0))
         out["other_support"] = denom
+        counts = Counter(key.partition("#")[0] for key in distinct)
+        out[COUNT] = client.map(dict(counts)).fillna(0).astype(int) - out.support.gt(0).astype(int)
+        out[AVAILABLE] = denom.gt(0).astype(int)
+        if not (out[COUNT].between(0, denom) & out[COUNT].gt(0).eq(denom.gt(0))).all():
+            raise ValueError("Cantidad de obligaciones inconsistente.")
         out["other_seen"] = other.seen
         if not (covered.between(0, denom) & denom.le(other.seen)).all():
             raise ValueError("La exclusión de la obligación actual no concilia.")

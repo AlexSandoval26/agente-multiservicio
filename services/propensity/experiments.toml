@@ -1,0 +1,7 @@
+[experiments]
+batch = "01-baselines"
+selection = "02-feature-selection"
+profile-round = "03-customer-profile"
+payment-round = "04-payment-behavior"
+customer-round = "05-customer-aggregates"
+acceptance-round = "06-acceptance-history"

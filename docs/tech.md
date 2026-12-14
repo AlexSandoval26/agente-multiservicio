@@ -56,6 +56,19 @@
 - [Auditoría](../services/propensity/src/evaluation/payment_audit.py) · Comprueba la huella del archivo de la 002 y registra concordancia de importes, cobertura, asociación, correlaciones y deriva en `reports/004-pagos/<huella>/audit.json`. Los porcentajes del archivo se contrastan con el cociente por cien admitiendo el redondeo al entero. Las marcas y ajustes solo se usan para diagnóstico.
 - [Ronda](../services/propensity/src/evaluation/payment_round.py) · Registra cada cambio de columnas en MLflow. Comparte con la ronda de perfiles la verificación de EXP-011, los intervalos pareados y la publicación de curvas y brechas. Los grupos de cobertura usan seis, uno a cinco o cero meses comparables, siempre al umbral de la receta. Los datos enriquecidos se calculan fuera del estimador, en memoria.
 
+### Aceptación y exposición
+
+- [Historial](../services/propensity/src/preparation/acceptance.py) · `acceptance-history:v1` resume todas las obligaciones anteriores de cada cliente por mes. Una aceptación explícita requiere a o b. La exposición conocida incluye a, b, c y d. La proporción divide meses con aceptación por meses expuestos. Los indicadores quedan ausentes sin exposición. Un cliente con solo e tiene cero meses conocidos. Sin registros, el conteo queda ausente.
+- [Auditoría](../services/propensity/src/evaluation/acceptance_audit.py) · Comprueba las huellas de la fuente de desarrollo y del diccionario inventariado. El objetivo se toma de las filas seleccionadas. En las transiciones por cliente se usa el máximo mensual de cada evento. Al separar obligación actual, original y otras, cada fila objetivo cuenta una vez. En `transitions.csv`, −1 identifica falta de registros en `exposures` o una señal ausente en `previous`.
+- [Contrastes](../services/propensity/src/evaluation/history_round.py) · Las recetas añaden una columna al control indicado en `comparison.csv`. Las obligaciones distintas requieren al menos un mes comparable en la ventana de seis meses y excluyen la actual. El remuestreo conserva juntas las filas del cliente y fija los umbrales de noviembre. Se comparan M−1 y M−2 porque el diccionario solo indica el mes.
+- El enriquecimiento se ejecuta antes del estimador. Para reproducir las rondas se necesitan las fuentes, la auditoría del diccionario y los registros locales de EXP-011 y EXP-028.
+
+### Experimentos locales
+
+- [Destinos](../services/propensity/experiments.toml) · Cada comando de ronda resuelve su experimento. El registro de modelos sigue en `propensity-003`. Los identificadores de ejecución son únicos. Los códigos EXP pueden repetirse.
+- [Migración](../services/propensity/src/tracking/migration.py) · El servicio bloquea la copia mientras entrena. Evitar otras escrituras externas. La copia se ensaya en una base temporal. Se verifica el historial, incluidos paso y tiempo, y el contenido de cada artefacto. El respaldo y el manifiesto quedan en `reports/004-mlflow/<huella>/`. El inventario inicial usa el experimento histórico.
+- Para volver a los originales, abrir `propensity-003` y usar los identificadores de origen del manifiesto. Al combinar resultados, deduplicar por `tags.origin_run` o, si falta, `run_id`. Excluir copias pendientes o incompletas. Los archivos históricos conservan sus referencias originales. La recarga de candidatos comprueba el código y entorno de su versión.
+
 ## Servicios propuestos
 
 - `services/propensity/`: preparación, entrenamiento, evaluación y scoring.

@@ -174,3 +174,102 @@ EXP-022 cambia la definición y el denominador. Comparar también con EXP-023 pa
 ### Resultado
 
 Se completaron las diez ejecuciones. [Evidencia y decisión](tasks.md#comparación-de-pagos).
+
+## Incremento 4.3 · Aceptación previa y organización de MLflow
+
+**Completado** · [R16–R20](spec.md#requisitos-y-aceptación). El alcance incluye una migración mediante copias verificadas, una auditoría de recurrencia y dos rondas controladas. Ver [resultados](tasks.md#incremento-43--aceptación-previa-y-organización-de-mlflow).
+
+### 1. Separar las preguntas de investigación · R16–R17
+
+Mantener la base local de SQLite y el registro de modelos. Configurar el destino por ronda en el servicio. Guardar iteraciones de una misma pregunta en el mismo experimento, con etiquetas de ronda y de código. Separar el nombre del registro de modelos del nombre del experimento.
+
+| Experimento propuesto | Procedencia | Ejecuciones previas identificadas |
+| --- | --- | ---: |
+| `01-baselines` | `exploracion-v1-*` | 8 |
+| `02-feature-selection` | `seleccion-v1-*` | 6 |
+| `03-customer-profile` | `perfiles-v1-*` | 6 |
+| `04-payment-behavior` | `pagos-v1-*` | 10 |
+| `05-customer-aggregates` | Controles de otras obligaciones | Nueva ronda |
+| `06-acceptance-history` | Respuestas previas | Nueva ronda |
+
+- Los 30 registros de `propensity-003` son el inventario inicial. Recontar al ejecutar. Conservar las rondas históricas completas, incluidas sus repeticiones de EXP-011. Crear los destinos nuevos al usarlos. Posponer los experimentos de ajuste y prueba final.
+- Identificar modelos por `run_id`. Un código como EXP-011 puede repetirse. Resolver referencias entre experimentos permitidos del mismo almacén local. Mantener controles de rutas de artefactos, huellas y estado. Impedir comparar métricas incompatibles por población, etapa, versión o protocolo.
+- Mantener el acceso a los originales y sus enlaces. Al comparar con una ejecución histórica registrar la relación en la ejecución nueva. La interfaz seguirá usando el mismo servidor.
+
+### 2. Migración reversible · R17
+
+1. Generar inventario de solo lectura, conteos por ronda, estados, referencias, versiones registradas, rutas, tamaños y huellas. Informar ejecuciones desconocidas y excluirlas de la migración automática.
+2. Evitar escrituras concurrentes. Crear respaldo consistente de SQLite y artefactos fuera de Git. Validar integridad y ensayar la restauración en un directorio aislado antes de publicar.
+3. Ensayar copias con el cliente de MLflow en una base de prueba. Preservar parámetros, historial de métricas con pasos y tiempos, etiquetas, notas, estado y artefactos. Conservar identificadores de origen como etiquetas y generar un manifiesto origen–destino. No modificar SQL directamente.
+4. Tras conciliar el ensayo, repetir en los destinos locales. Crear las referencias entre copias en una segunda pasada. Preservar los artefactos originales byte por byte e interpretar sus referencias antiguas con el manifiesto. Verificar recuentos, valores, huellas y navegación. Excluir las copias y los originales duplicados de los análisis conjuntos mediante el identificador de origen.
+5. Reintentar por identificador de origen sin crear duplicados. Ante discrepancias, dejar de publicar, marcar la copia incompleta y volver a enrutar al histórico. No borrar ejecuciones, sobrescribir la base activa ni registrar modelos duplicados.
+
+### 3. Auditar la recurrencia antes de entrenar · R01–R03, R18–R19
+
+**Hipótesis.** Entre clientes con exposición conocida, una aceptación explícita previa podría anticipar otra aceptación. La recurrencia observada también puede reflejar antigüedad, número de ofertas o persistencia de una obligación.
+
+- Fuente propuesta · `*_trtest.csv` y su diccionario, verificados contra el manifiesto. Limitar el análisis a agosto–noviembre de 2023. La historia predictiva de noviembre llega como máximo hasta octubre. Reservar diciembre y enero.
+- Definir `acceptance-history:v1` por cliente y mes. Al predecir M, permitir únicamente eventos anteriores a M con maduración compatible con el corte. Excluir todas las obligaciones del mes objetivo, aunque sus registros tengan otro identificador.
+- Revisar si cada resultado se conoce al cierre, en particular la aplicación posterior. Si solo se dispone del mes, documentar el escenario exploratorio M−1 y comparar con un escenario conservador hasta M−2. Sin confirmación de publicación, mantener los resultados como provisionales. Si no se puede justificar el orden temporal, omitir la variable afectada.
+- En agosto no hay meses previos suministrados. En noviembre hay hasta tres. No rellenar hacia atrás. Construir la historia con las obligaciones disponibles de cada cliente antes de aplicar el muestreo a las filas objetivo. Conservar el orden, las claves y las filas sin antecedentes.
+
+| Evento previo según el diccionario | Tratamiento propuesto |
+| --- | --- |
+| `a_uno_tipo_1` | Aceptación explícita con aplicación |
+| `b_uno_tipo_2` | Aceptación explícita sin aplicación |
+| `c_uno_tipo_3` | Interés sin aceptación. Mantiene su valor original en la etiqueta de evaluación |
+| `d_cero_tipo_1` | Oferta con rechazo explícito |
+| `e_cero_tipo_2` | Oferta desconocida. Excluir del denominador de ofertas conocidas |
+
+- Contar cada cliente-mes una vez. Un mes con eventos a, b, c o d cuenta como exposición conocida. Si hubo a o b, cuenta como mes con aceptación. Conservar indicadores de coexistencia y reportar contradicciones o códigos desconocidos. No interpretar este cociente como porcentaje de ofertas individuales.
+- Definir `aceptacion_previa` como uno con alguna aceptación explícita, cero con exposición conocida sin aceptación y ausente sin exposición conocida. Distinguir en la auditoría ausencia de registros y registros solo de tipo e.
+- Calcular meses con oferta conocida, proporción de meses expuestos con aceptación, meses desde la última aceptación y antecedentes de interés, rechazo y aplicación. Para recencia, conservar ausencia cuando nunca se observó aceptación.
+- Para la variante de otras obligaciones excluir todos los registros de la obligación actual del cliente antes de agregar por mes. Revisar también continuidad por obligación original para detectar cambios de identificador.
+- Construir tablas de transición por mes, exposición y tipo de antecedente. Mostrar clientes, obligaciones, denominadores, tasas de respuesta positiva y de aceptación explícita actual entre exposiciones conocidas. Comparar con y sin aceptación anterior dentro del mismo número de meses expuestos. Separar misma obligación y otras. Reportar cobertura, faltantes y asociaciones de entrenamiento. Usar noviembre para la evaluación prevista, sin seleccionar predictores a partir de sus etiquetas.
+
+### 4. Contrastes propuestos · R05–R06 y R20
+
+Repetir EXP-011 y EXP-028 como controles en cada ronda. Conciliar sus huellas, columnas, semillas, parámetros, umbrales, matrices de confusión y F1 con la [ronda 4.2](tasks.md#comparación-de-pagos). EXP-028 incluye las nueve variables de EXP-011 y cobertura de cuota de otras obligaciones.
+
+| Código | Base | Cambio individual o control |
+| --- | --- | --- |
+| EXP-029 | EXP-028 | Añadir aceptación explícita previa del cliente |
+| EXP-030 | EXP-028 | Añadir solo meses con oferta conocida |
+| EXP-031 | EXP-030 | Añadir aceptación explícita previa para aislar su aporte adicional |
+| EXP-032 | EXP-028 | Añadir tasa de aceptación entre meses con oferta conocida |
+| EXP-033 | EXP-028 | Añadir meses desde la última aceptación |
+| EXP-034 | EXP-028 | Añadir aceptación previa en otras obligaciones |
+| EXP-035 | EXP-028 | Añadir interés previo sin aceptación en ese evento |
+| EXP-036 | EXP-028 | Añadir rechazo previo ante oferta conocida |
+| EXP-037 | EXP-028 | Añadir antecedente de aplicación confirmada |
+| EXP-038 | EXP-028 | Repetir EXP-029 con historia hasta M−2 |
+| EXP-039 | EXP-011 | Añadir solo disponibilidad de cobertura de otras obligaciones |
+| EXP-040 | EXP-011 | Añadir solo número de otras obligaciones distintas con cuota y pago comparables en seis meses |
+| EXP-041 | EXP-040 | Añadir cobertura de cuota de otras obligaciones para contrastarla a igual información de cantidad |
+
+- Ejecutar primero EXP-029 a EXP-038 en `06-acceptance-history` y después EXP-039 a EXP-041 en `05-customer-aggregates`. Máximo de 17 ejecuciones nuevas, incluidos cuatro controles. Las copias de las rondas anteriores no cuentan como entrenamientos.
+- Contraste principal de aceptación · EXP-031 frente a EXP-030. Se conserva la exposición en ambas recetas. Contrastar EXP-029 frente a EXP-028 y EXP-038 para medir utilidad y sensibilidad al retraso. Comparar EXP-041 con EXP-040 y EXP-028 para separar cantidad y cumplimiento.
+- Mantener LightGBM, sus hiperparámetros, la muestra agrupada del 20 % con semilla 42 y noviembre completo. Usar valores numéricos con faltantes nativos. No cambiar la etiqueta histórica ni añadir WoE a esta ronda. Registrar variables omitidas por falta de soporte, ausencia de variación en entrenamiento o temporalidad no defendible.
+- Comparar F1 positivo a 0,5 y al máximo de noviembre, con el mayor corte en empate. Medir brechas, precisión, sensibilidad, ROC-AUC, precisión promedio y Brier. Desglosar por exposición, historia y número de obligaciones sin ajustar umbrales por grupo.
+- Reutilizar 1.000 remuestreos pareados de clientes, semilla 42, intervalos percentiles del 95 % y cortes fijos. Registrar las limitaciones de comparar varias recetas sobre el mismo mes. Si el aporte depende del mes inmediatamente anterior o del simple acceso a ofertas, no recomendar la señal como evidencia estable de propensión.
+- Mantener la alternativa más sencilla si el aporte es inconcluso. Posponer las combinaciones con EXP-024 y EXP-026, el ajuste de hiperparámetros, la congelación y la evaluación final.
+
+### Tecnología y operación propuestas
+
+- Reutilizar el servicio, uv, MLflow local y el entorno de LightGBM. Mantener configuración en la raíz del servicio, contratos en `src/contracts/`, cruces en `src/preparation/`, comparación en `src/evaluation/` y seguimiento en `src/tracking/`. Reflejar pruebas en `tests/`.
+- Ampliar `src/experiment.py` con comandos propuestos para inventario y migración, auditoría de respuestas y ejecución separada de las dos rondas. El inventario será el modo predeterminado y la copia exigirá una opción explícita. Ver [comandos disponibles](../../README.md#historial-de-aceptación-y-otras-obligaciones).
+- Preservar el código de la 4.2 antes de editarlo. Reutilizar las selecciones y calcular las variables históricas en memoria por corte. Versionar reglas, fuentes y parámetros sin duplicar el dataset. Registrar solo agregados y huellas en MLflow.
+- Las verificaciones y entrenamientos serán locales, sin exigir que la interfaz esté activa. Tras migrar, comprobar la [interfaz local](../../README.md#consultar-experimentos-reales) y las comparaciones entre experimentos.
+
+### Validación y aceptación
+
+| Requisito | Caso verificable | Evidencia prevista |
+| --- | --- | --- |
+| R16–R17 | Migración parcial, reintento, códigos repetidos, referencia histórica, ronda desconocida y comparación incompatible | Inventario antes y después, respaldo probado, manifiesto, métricas y huellas conciliadas |
+| R18 | Cambiar respuestas actuales y futuras en todas las obligaciones, probar agosto y cortes M−1 y M−2 | Predictores invariantes a eventos fuera del corte y diagnósticos de disponibilidad |
+| R19 | Eventos simultáneos, varias obligaciones, oferta desconocida, interés, rechazo y aceptación sin aplicación | Matriz de transición y pruebas de numeradores, denominadores y exclusiones |
+| R20 | Repetir controles, comparar las mismas filas y recargar los candidatos | Tablas de diferencias pareadas, resultados por exposición, reseñas y decisión por hipótesis |
+
+### Autorización
+
+Se aprobaron la implementación, el respaldo, la copia reversible, la auditoría y hasta 17 entrenamientos reales. La interpretación definitiva depende de confirmar cuándo se conoce cada tipo de respuesta.

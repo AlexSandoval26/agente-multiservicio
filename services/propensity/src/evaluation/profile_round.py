@@ -35,7 +35,7 @@ def variant(base, fields, policy, suffix=""):
                 branches=dict(base=base["branches"]["base"], perfil=branch))
 
 
-def paired_intervals(ids, y, predictions, repetitions=1000, seed=42):
+def paired_intervals(ids, y, predictions, repetitions=1000, seed=42, pairs=None):
     """Remuestrear clientes, conservando todas sus filas y los mismos cortes."""
     groups, unique = pd.factorize(ids)
     count = len(unique)
@@ -43,12 +43,15 @@ def paired_intervals(ids, y, predictions, repetitions=1000, seed=42):
     positives = np.column_stack([np.bincount(groups, weights=p) for p in predictions])
     hits = np.column_stack([np.bincount(groups, weights=p * y) for p in predictions])
     rng = np.random.default_rng(seed)
+    if pairs is None:
+        pairs = [(i, 0) for i in range(len(predictions))]
+    left, right = np.asarray(pairs).T
     differences = []
     for _ in range(repetitions):
         weights = np.bincount(rng.integers(count, size=count), minlength=count).astype(float)
         denom = weights @ truth + weights @ positives
         f1 = np.divide(2 * (weights @ hits), denom, out=np.zeros_like(denom), where=denom > 0)
-        differences.append(f1 - f1[0])
+        differences.append(f1[left] - f1[right])
     return np.quantile(differences, [.025, .975], axis=0).T
 
 
@@ -75,7 +78,7 @@ def verify_reference(original, repeated, expected_params, actual_params):
             or original.data.tags.get("stage") != "validation" or expected_params != actual_params
             or any(original.data.params[k] != repeated.data.params[k] for k in keys)
             or any(original.data.metrics[k] != repeated.data.metrics[k] for k in values)):
-        raise ValueError("No se pudo reproducir EXP-011. Revisar datos, parámetros y resultados.")
+        raise ValueError("No se pudo reproducir el control. Revisar datos, parámetros y resultados.")
 
 
 class PairedRound(Round):
@@ -103,6 +106,9 @@ class PairedRound(Round):
         super().curves(run, y, scores)
         self.scores.append(scores)
 
+    parents = {}
+    secondary = {}
+
     def publish(self, population, omission):
         client = self.tracker.client
         records = [client.get_run(run) for run in self.runs]
@@ -115,14 +121,22 @@ class PairedRound(Round):
         y = target.to_numpy()
         cuts = [r.data.metrics["threshold"] for r in records]
         predictions = [s >= cut for s, cut in zip(self.scores, cuts, strict=True)]
-        intervals = paired_intervals(ids, y, predictions)
+        parents = [self.codes.index(self.parents.get(code, self.codes[0])) for code in self.codes]
+        extra = [(i, self.codes.index(self.secondary[c])) for i, c in enumerate(self.codes)
+                 if self.secondary.get(c) in self.codes]
+        intervals = paired_intervals(ids, y, predictions, pairs=list(enumerate(parents)) + extra)
         rows = []
         for i, record in enumerate(records):
             data = record.data
             values = self.subgroups(X, ids, y, i, cuts)
-            values.update(delta_f1=data.metrics["f1"] - records[0].data.metrics["f1"],
+            for k, (left, right) in enumerate(extra, len(records)):
+                if left == i:
+                    prefix = "vs_" + self.codes[right][-3:]
+                    values[prefix + "_delta"] = data.metrics["f1"] - records[right].data.metrics["f1"]
+                    values[prefix + "_low"], values[prefix + "_high"] = map(float, intervals[k])
+            values.update(delta_f1=data.metrics["f1"] - records[parents[i]].data.metrics["f1"],
                           delta_low=float(intervals[i, 0]), delta_high=float(intervals[i, 1]))
-            rows.append(dict(code=self.codes[i], run=self.runs[i], recipe=data.params["recipe"],
+            rows.append(dict(code=self.codes[i], control=self.codes[parents[i]], run=self.runs[i], recipe=data.params["recipe"],
                              predictors=int(data.params["predictors"]), **values, **data.metrics))
             for name, value in values.items():
                 client.log_metric(self.runs[i], name, value)
@@ -131,13 +145,13 @@ class PairedRound(Round):
         html = self.figure.to_html(include_plotlyjs=True)
         for i, row in enumerate(table.itertuples()):
             if i:
-                self.tracker.compare(row.run, self.runs[0])
+                self.tracker.compare(row.run, self.runs[parents[i]])
             note = records[i].data.tags["mlflow.note.content"]
             decision = ("Referencia reproducida." if not i else
                         "Control de disponibilidad." if row.code == "EXP-017" else
                         "Sin mejora de F1." if row.delta_f1 <= 0 else
-                        "Mejora exploratoria por verificar.")
-            summary = (f"F1 {row.f1:.6f}. Diferencia {row.delta_f1:+.6f} frente a EXP-011. "
+                        "Mejora inconclusa." if row.delta_low <= 0 else "Mejora exploratoria por verificar.")
+            summary = (f"F1 {row.f1:.6f}. Diferencia {row.delta_f1:+.6f} frente a {row.control}. "
                        f"Intervalo pareado del 95 % [{row.delta_low:+.6f}, {row.delta_high:+.6f}]. "
                        "Cortes seleccionados en noviembre. Disponibilidad al corte por confirmar.")
             client.set_tag(row.run, "mlflow.note.content", note.replace("Decisión pendiente.", decision)

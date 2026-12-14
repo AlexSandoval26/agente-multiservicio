@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. EXP-028 queda como candidata frente a EXP-011. Objetivo externo de F1 ≥ 0,715 en enero.
+**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. EXP-028 sigue como referencia y EXP-037 como candidata provisional. Objetivo externo de F1 ≥ 0,715 en enero.
 
 ## Por dónde empezar
 
@@ -154,14 +154,32 @@ db=reports/003-experimentos/mlflow.db
 test -f "$db" && uv run --locked --project services/propensity mlflow server --host 127.0.0.1 --port 5000 --backend-store-uri "sqlite:///$db" --no-serve-artifacts
 ```
 
-1. Abrir [MLflow local](http://127.0.0.1:5000) y seleccionar `propensity-003`.
+1. Abrir [MLflow local](http://127.0.0.1:5000) y seleccionar `01-baselines`.
 2. Filtrar por `tags.round = 'exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8'` y ordenar por `metrics.f1` de mayor a menor.
 3. Comparar `f1_half`, `f1`, `threshold`, `train_f1`, `f1_gap`, `roc_auc`, `average_precision` y `brier`. Un Brier menor indica menor error cuadrático de las probabilidades.
 4. Abrir la descripción de cada ejecución y sus artefactos. Descargar [comparison.csv](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) o abrir [curves.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) en el navegador. Cada ejecución contiene la misma comparación. En las logísticas WoE consultar también `woe.csv`.
 
+### Historial de aceptación y otras obligaciones
+
+En [MLflow local](http://127.0.0.1:5000) abrir **Experiments**. Cada ronda repite EXP-011 y EXP-028. Identificar las ejecuciones por su `run_id`.
+
+- [06-acceptance-history](http://127.0.0.1:5000/#/experiments/6) · Filtrar por `tags.round = 'acceptance-v1-96b16fc3b57248d1b735db209d92dfed'`. Comparar EXP-030 y EXP-031 para aislar la aceptación previa. Revisar EXP-037 para la aplicación confirmada. [Tabla](reports/003-experimentos/artifacts/48b9282c1a184570b0e10d5d2a3098d3/artifacts/comparison.csv) · [Brechas](reports/003-experimentos/artifacts/48b9282c1a184570b0e10d5d2a3098d3/artifacts/gaps/dashboard.html).
+- [05-customer-aggregates](http://127.0.0.1:5000/#/experiments/7) · Filtrar por `tags.round = 'customer-v1-ad55df803a0749bb80e9a8db0bce0c02'`. Comparar EXP-039 a EXP-041 con los controles. [Tabla](reports/003-experimentos/artifacts/c32335b4f1824412afa70774eb7bb1e5/artifacts/comparison.csv).
+- En **Artifacts**, `comparison.csv` identifica el control de cada diferencia. Consultar `curves.html`, `gaps/dashboard.html` y `acceptance/audit.json` o `customer/audit.json`. Las cifras son de noviembre. Ver [evidencia y decisiones](specs/004-ingenieria-variables/tasks.md#incremento-43--aceptación-previa-y-organización-de-mlflow).
+- Las rondas históricas también se conservan en `propensity-003`. Evitar sumarlas dos veces. Los enlaces de los experimentos corresponden a esta base local.
+
+Desde la raíz con el [entorno de LightGBM](#repetir-la-ronda-exploratoria), ejecutar solo el comando necesario. `migrate` muestra el inventario. Con `--apply` respalda, ensaya y verifica las copias. Ya se aplicó en esta base. `acceptance-audit` calcula agregados sin entrenar. `history-rounds` crea nuevas ejecuciones. Para repetir una sola ronda usar `acceptance-round` o `customer-round`.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv run --locked --project services/propensity python services/propensity/src/experiment.py migrate
+uv run --locked --project services/propensity python services/propensity/src/experiment.py acceptance-audit
+uv run --locked --project services/propensity python services/propensity/src/experiment.py history-rounds
+```
+
 ### Comportamiento histórico de pago
 
-En `propensity-003`, filtrar por `tags.round = 'pagos-v1-1746540111c3425eb6d53a49caf3ef32'`. Consultar la [decisión](specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-42), [tabla](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/comparison.csv), [curvas](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/curves.html) y [brechas](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/gaps/dashboard.html).
+En `04-payment-behavior`, filtrar por `tags.round = 'pagos-v1-1746540111c3425eb6d53a49caf3ef32'`. Consultar la [decisión](specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-42), [tabla](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/comparison.csv), [curvas](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/curves.html) y [brechas](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/gaps/dashboard.html).
 
 - Comparar `f1`, `delta_f1`, `delta_low`, `delta_high` y `f1_gap`. Los límites son diferencias frente a EXP-011. Las métricas `complete_f1`, `partial_f1` y `absent_f1` agrupan por meses comparables de la obligación objetivo.
 - Revisar `payment/audit.json` para calidad y cobertura, `payment/protocol.json` para el remuestreo y `recipe.json` para verificar las columnas.
@@ -174,7 +192,7 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --pro
 
 ### Perfil histórico y WoE
 
-En `propensity-003`, filtrar por `tags.round = 'perfiles-v1-cd63c3160a4c47af9d39107adf9a349e'`. Ver [resultados y decisión](specs/004-ingenieria-variables/tasks.md), [comparación](reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/comparison.csv), [brechas](reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/gaps/dashboard.html) y [mapas de EXP-015](reports/003-experimentos/artifacts/be0130e538034755b3278937fe42cdfa/artifacts/woe.csv).
+En `03-customer-profile`, filtrar por `tags.round = 'perfiles-v1-cd63c3160a4c47af9d39107adf9a349e'`. Ver [resultados y decisión](specs/004-ingenieria-variables/tasks.md), [comparación](reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/comparison.csv), [brechas](reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/gaps/dashboard.html) y [mapas de EXP-015](reports/003-experimentos/artifacts/be0130e538034755b3278937fe42cdfa/artifacts/woe.csv).
 
 - Comparar `f1`, `delta_f1`, `delta_low`, `delta_high`, `with_profile_f1` y `without_profile_f1`. Los límites corresponden al cambio frente a EXP-011, con cortes fijos.
 - Revisar `profile/audit.json` para cobertura y calidad, `profile/protocol.json` para el remuestreo y las omisiones y `recipe.json` para la configuración aplicada.
@@ -189,7 +207,7 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --pro
 
 ### Comparar ventanas históricas
 
-En `propensity-003`, filtrar por `tags.round = 'seleccion-v1-d3d65bf3c91640d786346eb6f9a95127'`. [Tabla de selección](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/comparison.csv) · [Distribuciones y cobertura de las 14 variables](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/monthly.csv) · [Curvas](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/curves.html).
+En `02-feature-selection`, filtrar por `tags.round = 'seleccion-v1-d3d65bf3c91640d786346eb6f9a95127'`. [Tabla de selección](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/comparison.csv) · [Distribuciones y cobertura de las 14 variables](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/monthly.csv) · [Curvas](reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/curves.html).
 
 Para repetir las seis ejecuciones desde la raíz, usar el [entorno de LightGBM](#repetir-la-ronda-exploratoria) y el perfil original de muestreo por cliente.
 

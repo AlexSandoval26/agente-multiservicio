@@ -1,4 +1,4 @@
-# Tareas — Feature 004 · Perfil histórico y WoE
+# Tareas — Feature 004 · Ingeniería y selección de variables históricas
 
 [Requisitos](spec.md) · [Plan aprobado](plan.md)
 
@@ -111,3 +111,36 @@ uv run --locked --project services/propensity python services/propensity/tests/e
 - Al retirar cuota reciente disminuye el F1. La retirada del pago relativo tiene un efecto incierto. Sustituir la frecuencia de pago positivo por cobertura reduce el F1. Conservar ambas frecuencias en EXP-023 mejora 0,000914 frente a EXP-022, sin superar EXP-011.
 - La cobertura de otras obligaciones existe en el 54,88 % de las filas. Falta aislar el efecto de disponibilidad, cantidad de obligaciones y comportamiento. El análisis por historia completa, parcial y ausente corresponde a la obligación objetivo.
 - Sin combinaciones adicionales ni congelación. Diciembre y enero se mantienen reservados. No hay una medición OOT local.
+
+## Incremento 4.3 · Aceptación previa y organización de MLflow
+
+- [x] T09 · R16–R17. Inventariar, respaldar, ensayar y verificar copias en MLflow.
+- [x] T10 · R18–R19. Construir cortes anteriores y auditar recurrencia y exposición.
+- [x] T11 · R20. Reproducir controles y medir el aporte de aceptación y otras obligaciones.
+- [x] T12 · R16–R20. Conciliar resultados, documentar decisiones y limitaciones.
+
+### Evidencia de la 4.3
+
+- T09 · Preservamos el código de pagos en `reports/003-experimentos/pagos-v1-1746540111c3425eb6d53a49caf3ef32-source.zip`. El [manifiesto](../../reports/004-mlflow/004c4819adef9a15277452683eebf7bab8753605f96cf00647a2718d3782d67a/manifest.json) relaciona 30 originales con sus copias. Conciliamos 1.722 registros de métricas y los artefactos. El segundo intento reutilizó las copias. Sin versiones registradas. La API mostró 8, 6, 6 y 10 copias en los destinos 01 a 04.
+- T10 · [Auditoría](../../reports/004-historia/bdb22a965d0996c39302b01cbbc43278b68a734c38d94b3a3e1e9eced5ce7c4b/audit.json) y [transiciones](../../reports/004-historia/bdb22a965d0996c39302b01cbbc43278b68a734c38d94b3a3e1e9eced5ce7c4b/transitions.csv). De 332.228 cliente-mes entre agosto y noviembre, 11.413 presentaron varios códigos. Se preservó la coexistencia. Ningún código desconocido ni discrepancia con la etiqueta binaria.
+- En noviembre hubo 56.447 filas sin antecedentes, 28.224 solo con oferta desconocida y 32.475 con exposición conocida. Las transiciones por cliente cuentan una vez cada mes. En los diagnósticos por obligación se conserva cada fila objetivo.
+- Con un mes previo de exposición y oferta conocida en noviembre, aceptaron 6.933 de 7.779 clientes con aceptación anterior (89,12 %) y 888 de 1.486 sin ella (59,76 %). Con dos meses fueron 1.390 de 1.668 y 106 de 229. Son asociaciones condicionadas a la exposición. La etiqueta del concurso incluye interés y mantiene la oferta desconocida como cero.
+- T11 · 70.696 filas de agosto a octubre y 117.146 de noviembre. LightGBM con semilla 42. Los cuatro controles reprodujeron los umbrales, matrices y F1 históricos. 17 entrenamientos, sin omisiones. El intervalo corresponde a la diferencia contra el control indicado, con 1.000 remuestreos pareados de clientes a umbrales fijos. La brecha es F1 de entrenamiento menos F1 de noviembre al mismo corte.
+
+| EXP | Cambio | Control | F1 noviembre | Brecha | Diferencia | IC 95 % |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| 011 | Referencia | 011 | 0.670444 | 0.006165 | +0.000000 | [+0.000000, +0.000000] |
+| 028 | Cobertura de otras | 011 | 0.673505 | 0.012058 | +0.003060 | [+0.001209, +0.004781] |
+| 029 | Aceptación | 028 | 0.675147 | 0.014867 | +0.001642 | [+0.000098, +0.003344] |
+| 030 | Meses expuestos | 028 | 0.676628 | 0.015268 | +0.003123 | [+0.001038, +0.005133] |
+| 031 | Aceptación dada exposición | 030 | 0.676261 | 0.014455 | -0.000367 | [-0.001386, +0.000702] |
+| 032 | Tasa mensual | 028 | 0.675168 | 0.014959 | +0.001663 | [+0.000128, +0.003279] |
+| 033 | Recencia | 028 | 0.675970 | 0.010561 | +0.002465 | [+0.000762, +0.004217] |
+| 034 | Aceptación en otras | 028 | 0.674902 | 0.011592 | +0.001397 | [-0.000092, +0.003062] |
+| 035 | Interés | 028 | 0.675976 | 0.012413 | +0.002471 | [+0.000975, +0.004196] |
+| 036 | Rechazo | 028 | 0.675668 | 0.016329 | +0.002164 | [+0.000545, +0.003938] |
+| 037 | Aplicación | 028 | 0.676945 | 0.010061 | +0.003440 | [+0.001917, +0.005139] |
+| 038 | Aceptación hasta M−2 | 028 | 0.672091 | 0.012357 | -0.001414 | [-0.003010, +0.000181] |
+| 039 | Disponibilidad | 011 | 0.672776 | 0.010262 | +0.002331 | [+0.000919, +0.003625] |
+| 040 | Cantidad | 011 | 0.672153 | 0.014971 | +0.001708 | [-0.000642, +0.003722] |
+| 041 | Cobertura dada cantidad | 040 | 0.672397 | 0.015177 | +0.000245 | [-0.001719, +0.002107] |
