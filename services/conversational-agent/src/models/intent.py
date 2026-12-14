@@ -14,7 +14,7 @@ SERVICE = Path(__file__).resolve().parents[2]
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    accion: Literal["consultar_saldo", "seleccionar", "otra"]
+    accion: Literal["consultar_saldo", "seleccionar", "negociar", "menor_cuota", "aceptar_traslado", "rechazar", "otra"]
     posicion: int | None = Field(ge=1)
 
 
@@ -48,11 +48,12 @@ def openrouter(model_override=None):
                 messages=[
                     {"role": "system", "content": (
                         "Clasifica el mensaje de un cliente de cobranza. Devuelve solo un objeto JSON "
-                        'con "accion" igual a "consultar_saldo", "seleccionar" u "otra" y '
+                        'con "accion" igual a consultar_saldo, seleccionar, negociar, menor_cuota, aceptar_traslado, rechazar u otra y '
                         '"posicion" entera desde 1 o null. Usa seleccionar ante una referencia '
                         "ordinal explícita a la lista, incluso «ahora la segunda». Usa "
                         "consultar_saldo cuando pregunta por su deuda sin elegir una posición. "
-                        "Usa otra para solicitudes fuera del flujo. No inventes una posición."
+                        "Usa negociar si pide opciones, menor_cuota si expresa esa preferencia, "
+                        "aceptar_traslado si acepta el traslado y rechazar si declina. Usa otra fuera del flujo."
                     )},
                     {"role": "user", "content": f"Opciones en orden: {choices}. Selección previa: {selected}. Mensaje: {message}"},
                 ],

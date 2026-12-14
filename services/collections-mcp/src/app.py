@@ -1,13 +1,16 @@
 """API y herramientas MCP locales de consulta de obligaciones."""
 import logging
 from contextlib import asynccontextmanager
+from datetime import date
+from typing import Annotated
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi_mcp import FastApiMCP
 
 from consultas.servicio import consultar
+from consultas.contexto import consultar_contexto
 from shared.base import preparar, ruta_base, ruta_fallos
 
 
@@ -55,6 +58,22 @@ def crear_app():
         """Busca por número original en el último lote. Devuelve candidatas si hay ambigüedad."""
         return atender(request, original=numero)
 
+    def atender_contexto(req, operacion, **parametros):
+        codigo, body = consultar_contexto(ruta_base(), ruta_fallos(), api.state.clave_auditoria,
+                                         req.scope.get("interfaz", "http"), operacion, **parametros)
+        return JSONResponse(body, status_code=codigo)
+
+    @api.get("/clientes/{cliente}/contexto-cobranza", operation_id="consultar_contexto_cobranza")
+    def contexto(cliente: str, periodo: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")], request: Request):
+        """Consulta el contexto fechado de las obligaciones puntuadas."""
+        return atender_contexto(request, "consultar_contexto_cobranza", cliente=cliente, periodo=periodo)
+
+    @api.get("/obligaciones/{obligacion_id}/elegibilidad", operation_id="consultar_elegibilidad")
+    def elegibilidad(obligacion_id: str, cliente: str, fecha: date, request: Request):
+        """Consulta la elegibilidad de la obligación en el ámbito del cliente y la fecha indicados."""
+        return atender_contexto(request, "consultar_elegibilidad", cliente=cliente,
+                                obligacion_id=obligacion_id, fecha=fecha.isoformat())
+
     async def desde_mcp(scope, receive, send):
         await api(dict(scope, interfaz="mcp"), receive, send)
 
@@ -62,7 +81,8 @@ def crear_app():
     adaptador = FastApiMCP(api, http_client=interno, headers=[],
                            include_operations=["listar_obligaciones", "consultar_propension",
                                                "consultar_propension_por_numero_actual",
-                                               "consultar_propension_por_numero_original"])
+                                               "consultar_propension_por_numero_original",
+                                               "consultar_contexto_cobranza", "consultar_elegibilidad"])
     adaptador.mount_http()
     return api
 

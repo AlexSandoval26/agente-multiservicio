@@ -72,6 +72,8 @@ class Conversations:
                 "conversacion": session, "turno": position, "respuesta": state["response"],
                 "estado": state["status"], "modelo": state.get("model", {}),
             }
+            if "decision" in state:
+                result["decision"] = state["decision"]
             if state["status"] == "saldo_informado":
                 result["saldo"] = state["balance"]
             db.execute("INSERT INTO turns VALUES (?, ?, ?, ?, ?)",

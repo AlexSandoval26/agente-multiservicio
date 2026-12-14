@@ -6,6 +6,8 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from models.intent import Intent, ModelFailure
+from conversation.messages import render
+from conversation.policy import decide_eligibility
 
 
 class TurnState(TypedDict, total=False):
@@ -22,6 +24,9 @@ class TurnState(TypedDict, total=False):
     status: str
     balance: dict
     response: str
+    decision: dict
+    mode: str
+    eligibility: dict
 
 
 def build_flow(accounts, interpret):
@@ -37,6 +42,9 @@ def build_flow(accounts, interpret):
                 "estado": "fallida" if error else ("en_espera" if name == "esperar" else "completada"),
                 "evidencia": evidence,
             }
+            action = update.pop("event_action", None)
+            if action:
+                event["accion"] = action
             if error:
                 event["motivo"] = error
             update["events"] = [*state["events"], event]
@@ -51,7 +59,12 @@ def build_flow(accounts, interpret):
             return {"status": "modelo_no_disponible", "model": failure.metadata, "error": str(failure)}
         if intent.accion == "otra":
             return {"status": "solicitud_fuera_de_alcance", "model": metadata}
-        return {"intent": intent, "model": metadata}
+        mode = state.get("mode")
+        if intent.accion in {"negociar", "menor_cuota"}:
+            mode = "negociar"
+        elif intent.accion == "consultar_saldo":
+            mode = "saldo"
+        return {"intent": intent, "model": metadata, "mode": mode or "saldo"}
 
     def identify(state):
         available = accounts.list_accounts(state["customer"])
@@ -71,46 +84,38 @@ def build_flow(accounts, interpret):
         }
 
     def get_balance(state):
+        if state["mode"] == "negociar":
+            eligibility = accounts.eligibility(state["customer"], state["selected"])
+            return {"eligibility": eligibility, "evidence": [eligibility.get("evidencia") or "sin_evidencia"]}
         balance = accounts.balance(state["customer"], state["selected"])
         if not balance:
             return {"status": "saldo_no_disponible", "evidence": ["saldo_sintetico:ausente"]}
         return {"status": "saldo_informado", "balance": balance, "evidence": [balance["evidencia"]]}
 
-    def prepare(state):
-        status = state["status"]
-        if status == "espera_obligacion":
-            options = " o ".join(f"tarjeta {index}" for index, _ in enumerate(state["choices"], 1))
-            response = f"¿Cuál deseas consultar, {options}?"
-        elif status == "saldo_informado":
-            return {"response": balance_text(state)}
-        else:
-            response = {
-                "sin_obligaciones": "No hay obligaciones disponibles para esta consulta.",
-                "saldo_no_disponible": "El saldo de esa tarjeta no está disponible.",
-                "modelo_no_disponible": "No pude interpretar tu mensaje en este momento. Puedes intentarlo de nuevo.",
-                "solicitud_fuera_de_alcance": "En esta demostración puedo ayudarte a consultar el saldo de tus tarjetas.",
-            }[status]
-        return {"response": response}
+    def assess(state):
+        status, decision = decide_eligibility(state["eligibility"], state["intent"].accion == "menor_cuota")
+        return {"status": status, "decision": decision,
+                "evidence": [decision["evidencia"] or "elegibilidad_sin_verificar"]}
 
-    def balance_text(state):
-        balance = state["balance"]
-        number = state["choices"].index(balance["obligacion"]) + 1
-        return f"El saldo de la tarjeta {number} es {balance['importe']} {balance['moneda']} al {balance['corte']}."
+    def prepare(state):
+        return {"response": render(state)}
 
     def validate(state):
+        valid = state["response"] == render(state)
         if state["status"] == "saldo_informado":
-            valid = state["balance"]["obligacion"] == state["selected"] and state["response"] == balance_text(state)
-            if not valid:
-                return {
-                    "status": "saldo_no_disponible", "response": "No pude verificar el saldo de esa tarjeta.",
-                    "error": "respuesta_sin_respaldo",
-                }
+            valid = valid and state["balance"]["obligacion"] == state["selected"]
+        if not valid:
+            return {"status": "saldo_no_disponible", "response": "No pude verificar la respuesta.",
+                    "error": "respuesta_sin_respaldo"}
+        if state.get("decision"):
+            return {"event_action": state["decision"]["accion"],
+                    "evidence": [state["decision"]["evidencia"] or "elegibilidad_sin_verificar"]}
         return {}
 
     graph = StateGraph(TurnState)
     for name, step in (
         ("recibir", lambda state: {}), ("orientar", orient), ("identificar", identify),
-        ("contexto", get_balance), ("preparar", prepare), ("validar", validate),
+        ("contexto", get_balance), ("evaluar", assess), ("preparar", prepare), ("validar", validate),
         ("esperar", lambda state: {}),
     ):
         graph.add_node(name, stage(name, step))
@@ -120,7 +125,9 @@ def build_flow(accounts, interpret):
                                 ["preparar", "identificar"])
     graph.add_conditional_edges("identificar", lambda state: "contexto" if state["status"] == "consultar" else "preparar",
                                 ["contexto", "preparar"])
-    graph.add_edge("contexto", "preparar")
+    graph.add_conditional_edges("contexto", lambda state: "evaluar" if state["mode"] == "negociar" else "preparar",
+                                ["evaluar", "preparar"])
+    graph.add_edge("evaluar", "preparar")
     graph.add_edge("preparar", "validar")
     graph.add_edge("validar", "esperar")
     graph.add_edge("esperar", END)

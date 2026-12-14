@@ -46,11 +46,22 @@ def preparar(path):
             );
             CREATE INDEX IF NOT EXISTS scores_actual ON scores(lote, actual);
             CREATE INDEX IF NOT EXISTS scores_original ON scores(lote, original);
+            CREATE TABLE IF NOT EXISTS contextos (
+                id INTEGER PRIMARY KEY, lote INTEGER NOT NULL REFERENCES lotes,
+                huella TEXT NOT NULL, sintetico INTEGER NOT NULL, UNIQUE(lote,huella)
+            );
+            CREATE TABLE IF NOT EXISTS contexto_filas (
+                contexto INTEGER NOT NULL REFERENCES contextos, score INTEGER NOT NULL REFERENCES scores,
+                payload TEXT NOT NULL, PRIMARY KEY(contexto,score)
+            );
             CREATE TABLE IF NOT EXISTS consultas (
                 id TEXT PRIMARY KEY, fecha TEXT NOT NULL, interfaz TEXT NOT NULL,
                 operacion TEXT NOT NULL, parametros TEXT NOT NULL, estado TEXT NOT NULL,
                 codigo_http INTEGER NOT NULL, resultado TEXT NOT NULL,
                 lote INTEGER REFERENCES lotes, filas TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS respuestas_contexto (
+                consulta TEXT PRIMARY KEY REFERENCES consultas, payload TEXT NOT NULL
             );
         """)
         db.execute("BEGIN IMMEDIATE")

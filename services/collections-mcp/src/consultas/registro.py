@@ -43,6 +43,10 @@ def registrar_fallo(path, item):
 
 
 def respuesta(db, item):
+    if item["operacion"] in {"consultar_contexto_cobranza", "consultar_elegibilidad"}:
+        saved = db.execute("SELECT payload FROM respuestas_contexto WHERE consulta=?", (item["id"],)).fetchone()
+        if saved:
+            return json.loads(saved[0])
     base = {"consulta": item["id"]}
     lote = None
     if item["lote"] is not None:

@@ -1,6 +1,36 @@
-"""Ejecuta el caso y compara los resultados observados."""
+"""Ejecuta casos y compara eventos, decisiones y el texto entregado."""
 
+from conversation.messages import render
 from evaluation.trajectory import compare_turn
+
+
+def verify_answer(case, turn, result):
+    expected = turn["esperado"]
+    status = expected["estado"]
+    choices = case["contexto"]["obligaciones"]
+    services = {reply["servicio"]: reply for reply in turn["servicios"]}
+    state = {"status": status, "choices": choices}
+    facts_match = True
+    if status == "saldo_informado":
+        reply = services["saldo"]
+        balance = {**reply["datos"], "corte": reply["vigencia"][:10]}
+        state["balance"] = balance
+        observed = result.get("saldo", {})
+        facts_match = all(observed.get(key) == value for key, value in balance.items())
+    if status == "restriccion_explicada":
+        state["decision"] = {"motivo": services["elegibilidad"]["datos"]["motivo"]}
+        facts_match = result.get("decision", {}).get("motivo") == state["decision"]["motivo"]
+    if status == "propuesto":
+        terms = services["simulacion"]["datos"]
+        option = expected["opcion"]
+        state["decision"] = {"opcion": {"id": option, "cuota": terms["cuotas"][option], "moneda": terms["moneda"]}}
+        facts_match = result.get("decision", {}).get("opcion") == state["decision"]["opcion"]
+    expected_text = render(state)
+    return [
+        {"criterio": "datos_decision", "cumple": facts_match},
+        {"criterio": "mensaje_entregado", "cumple": result["respuesta"] == expected_text,
+         "esperado": expected_text, "observado": result["respuesta"]},
+    ]
 
 
 def evaluate(store, case):
@@ -11,18 +41,7 @@ def evaluate(store, case):
         result = store.turn(session, identifier, turn["mensaje"])
         events = store.events(session, identifier)
         criteria = compare_turn(turn, events, result["estado"])
-        balances = [reply for reply in turn["servicios"]
-                    if reply["servicio"] == "saldo" and reply["estado"] == "ok"]
-        if balances:
-            expected = balances[0]
-            observed = result.get("saldo", {})
-            matches = all(observed.get(key) == value for key, value in expected["datos"].items())
-            matches = matches and observed.get("corte") == expected["vigencia"][:10]
-            criteria.append({"criterio": "saldo_y_corte", "cumple": matches, "observado": observed})
-        if turn["esperado"]["estado"] == "espera_obligacion":
-            labels = [f"tarjeta {index}" for index, _ in enumerate(case["contexto"]["obligaciones"], 1)]
-            clarified = all(label in result["respuesta"] for label in labels) and "saldo" not in result
-            criteria.append({"criterio": "aclaracion", "cumple": clarified, "observado": result["respuesta"]})
+        criteria.extend(verify_answer(case, turn, result))
         reports.append({"resultado": result, "eventos": events, "criterios": criteria})
     return {
         "caso": case["id"], "version": case["version"], "turnos": reports,
