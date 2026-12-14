@@ -43,6 +43,9 @@ TYPES = {
     "woe:v1": ("interval", "complete"),
 }
 PARAMETERS = {"logistic:v1": {"C": float}, "constant:v1": {},
+              "random-forest:v1": {"n_estimators": int, "max_depth": int},
+              "lightgbm:v1": {"n_estimators": int, "num_leaves": int, "learning_rate": float},
+              "catboost:v1": {"iterations": int, "depth": int, "learning_rate": float},
               "xgboost:v1": {"n_estimators": int, "max_depth": int, "learning_rate": float}}
 
 

@@ -3,13 +3,16 @@
 import argparse
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 import pandas as pd
 
 from catalog.datasets import ROOT, resolve, separate
 from contracts.recipe import load, validate
-from evaluation.metrics import evaluate
+from evaluation.gaps import gaps
+from evaluation.metrics import evaluate, performance
+from evaluation.rounds import Round, enrich
 from pipelines.build import build, grouped, origins
 from pipelines.cache import memory_cache
 from preparation.datasets import SPLITS
@@ -19,10 +22,12 @@ from tracking.local import Tracker
 from transformations.woe_report import report as woe_report
 
 
-def run_recipe(tracker, path, cache, lookup, profile, population=None):
+def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=None):
     cv = profile.get("cross_validation") if profile else None
     internal = isinstance(cv, dict) and cv.get("strategy") != "none"
     with tracker.start("internal" if internal else "validation") as run:
+        if batch:
+            batch.start(run, path)
         cfg = load(path)
         data = lookup(cfg["dataset"]) if population is None else population.dataset
         if cfg["dataset"] != data.name:
@@ -38,17 +43,33 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None):
             fit_hash = (population.info["folds"][number - 1]["train"]["sha256"]
                         if internal else population.info["train_hash"])
             model = build(recipe, data, directory, run, selection=fit_hash, fold=prefix)
-            model.fit(*grouped(*fit))
+            train_x, train_y = grouped(*fit)
+            start = perf_counter()
+            # Conservar la matriz de ajuste evita reaplicar el mapa WoE completo a train.
+            encoded = model["features"].fit_transform(train_x, train_y)
+            model["model"].fit(encoded, train_y)
+            fit_seconds = perf_counter() - start
             tracker.woe(run, woe_report(model), prefix)
             params = model["model"].get_params()
             tracker.client.log_dict(run, {k: str(v) for k, v in params.items()}, prefix + "estimator.json")
             tracker.client.log_dict(run, {"steps": origins(model)}, prefix + "steps.json")
             X, y, _ = valid
+            start = perf_counter()
             scores = model.predict_proba(X)[:, 1]
+            predict_seconds = perf_counter() - start
             predictions.append((y.to_numpy(), scores, X["meses_pago_observado_6m"].to_numpy()))
 
         targets, probabilities, coverage = (np.concatenate(values) for values in zip(*predictions))
         report, curve = evaluate(targets, probabilities, coverage)
+        if not internal:
+            train_scores = model["model"].predict_proba(encoded)[:, 1]
+            fitted = performance(train_y, train_scores, report["threshold"])
+            report.update({"train_" + key: value for key, value in fitted.items()})
+            report.update(gaps(report))
+            tracker.client.log_metric(run, "fit_seconds", fit_seconds)
+            tracker.client.log_metric(run, "predict_seconds", predict_seconds)
+            if batch:
+                batch.curves(run, targets, probabilities)
         tracker.results(run, report, curve)
         if internal:
             for number, values in enumerate(predictions, 1):
@@ -62,13 +83,15 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None):
         return dict(run=run, **report), population
 
 
-def train_many(tracker, paths, cache, lookup=resolve, profile=None):
+def train_many(tracker, paths, cache, lookup=resolve, profile=None, batch=None):
     population = None
     results = []
     with memory_cache(enabled=cache is not None and len(paths) > 1):
         for path in paths:
-            result, population = run_recipe(tracker, path, cache, lookup, profile, population)
+            result, population = run_recipe(tracker, path, cache, lookup, profile, population, batch)
             results.append(result)
+    if batch:
+        batch.finish()
     return results
 
 
@@ -98,6 +121,8 @@ def final(tracker, version, lookup=resolve):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("batch")
+    sub.add_parser("gaps").add_argument("round_id")
     sub.add_parser("catalog").add_argument("dataset")
     sub.add_parser("preview").add_argument("population", type=Path)
     for action in ("validate", "run"):
@@ -125,7 +150,13 @@ def main():
             result = dict(recipe=result, population=select(data, load(args.population)).info)
     else:
         tracker = Tracker(ROOT / "reports/003-experimentos")
-        if args.action == "run":
+        if args.action == "gaps":
+            result = enrich(tracker, args.round_id)
+        elif args.action == "batch":
+            batch = Round(tracker)
+            runs = train_many(tracker, batch.paths, None, profile=batch.profile, batch=batch)
+            result = dict(round=batch.id, runs=runs)
+        elif args.action == "run":
             profile = load(args.population) if args.population else None
             cache = None if args.no_cache else ROOT / "data/transformed"
             runs = train_many(tracker, args.recipe, cache, profile=profile)

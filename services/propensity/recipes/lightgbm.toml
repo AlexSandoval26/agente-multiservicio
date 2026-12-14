@@ -1,0 +1,10 @@
+recipe = "lightgbm:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Evaluar si el crecimiento por hojas mejora el F1 de la logística base."
+reference = "logistic:v1"
+model = "lightgbm:v1"
+seed = 42
+
+[branches.base]
+columns = "*"
+steps = ["identity:v1"]

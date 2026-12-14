@@ -17,6 +17,9 @@
 - [x] T11 · R19–R20. Resolver periodos y seleccionar filas o clientes en memoria.
 - [x] T12 · R21. Separar validación interna, externa y prueba.
 - [x] T13 · R22. Comprobar reproducción, aislamiento de caché y trazabilidad en MLflow.
+- [x] T14 · R15–R16. Probar los tres modelos adicionales, las métricas y el lote sintético.
+- [x] T15 · R17–R18. Ejecutar ocho recetas en la misma muestra, revisar resultados en MLflow y proponer el siguiente contraste.
+- [x] T16 · R23–R24. Calcular brechas en validación externa y enriquecer la ronda inicial con métricas y cuatro vistas.
 
 ## Evidencia
 
@@ -51,7 +54,36 @@ uv run --locked --project services/propensity python services/propensity/tests/t
 - **T13 · R22** · [Ejecución y MLflow](../../services/propensity/tests/sampling/test_execution.py). Dos recetas compartieron selección y transformaciones en memoria. Al cambiar la semilla de muestreo cambió la clave de ajuste. Al cambiar las filas de evaluación se omitió la diferencia de F1. La semilla del estimador no cambió la selección.
 - Las doce recetas se probaron con una selección sintética con ambas clases por intervalo. En el ejemplo sintético del 20 % quedaron cinco clientes y se detectó separación en WoE clásico. La prueba conserva este caso como fallo esperado.
 
+### Ronda exploratoria
+
+- **T14 · R15–R16** · 145 pruebas aprobadas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error` y el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria). Incluye [métricas](../../services/propensity/tests/evaluation/test_metrics.py) y [lote sintético](../../services/propensity/tests/evaluation/test_rounds.py).
+- **T15 · R17–R18** · [Ronda en MLflow](../../README.md#consultar-experimentos-reales) `exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8`. Ocho ejecuciones completas con recarga exacta. Los ocho archivos `population.json` coinciden. Entrenamiento con 70.696 filas de 38.467 clientes y validación con las 117.146 filas de noviembre.
+- [Tabla completa](../../reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) · [ROC y calibración](../../reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) · [Población y huellas](../../reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/population.json). Los artefactos locales quedan fuera de Git.
+
+| Código | Receta | F1 a 0,5 | F1 noviembre | Corte | F1 entrenamiento | ROC-AUC | Brier |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EXP-000 | constant:v1 | 0.65671 | 0.65671 | 1.00000 | 0.65012 | 0.50000 | 0.51111 |
+| EXP-001 | logistic:v1 | 0.58685 | 0.66116 | 0.33806 | 0.65610 | 0.62760 | 0.23817 |
+| EXP-002 | logistic-woe-classic:v1 | 0.57172 | 0.66536 | 0.32048 | 0.65765 | 0.64294 | 0.23411 |
+| EXP-003 | logistic-woe:v1 | 0.57155 | 0.66532 | 0.30606 | 0.65641 | 0.64246 | 0.23419 |
+| EXP-004 | xgboost:v1 | 0.58383 | 0.66786 | 0.27325 | 0.69306 | 0.65715 | 0.23239 |
+| EXP-005 | lightgbm:v1 | 0.58461 | 0.66998 | 0.31548 | 0.67684 | 0.66601 | 0.22874 |
+| EXP-006 | catboost:v1 | 0.58620 | 0.66971 | 0.30081 | 0.68587 | 0.66582 | 0.22913 |
+| EXP-007 | random-forest:v1 | 0.58212 | 0.66236 | 0.22123 | 0.90217 | 0.63490 | 0.24100 |
+
+- LightGBM obtuvo el mayor F1 y el menor Brier. La diferencia de F1 con CatBoost fue 0,00027. Un único mes usado para ajustar los umbrales y comparar modelos no permite concluir que esa ventaja sea estable.
+- A 0,5 ningún modelo superó la constante en F1. Con el corte seleccionado, LightGBM clasificó como positivas el 86,14 % de las filas, con 52,51 % de precisión y 92,52 % de sensibilidad.
+- Las dos logísticas WoE quedaron a menos de 0,00005 de F1 entre sí. Preferir la cruzada como referencia por excluir las etiquetas del propio cliente al codificar el entrenamiento. Random Forest tuvo la mayor brecha de F1, 0,23981.
+- **Propuesta** · Repetir LightGBM, CatBoost y logística WoE cruzada con otras semillas de muestreo y la misma validación. Revisar estabilidad y proporción de positivos antes de ajustar hiperparámetros. Mantener diciembre reservado.
+
+### Brechas de generalización
+
+- **T16 · R23–R24** · [Pruebas de cálculo](../../services/propensity/tests/evaluation/test_gaps.py) y [ronda sintética](../../services/propensity/tests/evaluation/test_rounds.py). Pasaron 147 pruebas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error`.
+- [Comando y artefactos](../../README.md#comparar-brechas-de-generalización). La API de MLflow devolvió las seis brechas para las ocho ejecuciones. Se verificaron 48 valores contra las métricas base, sin duplicados. Las tablas y paneles coincidieron entre ejecuciones.
+- En LightGBM, la brecha de F1 fue de 0,686 pp al corte elegido y 3,625 pp a 0,5. La brecha de ROC-AUC fue de 0,04744. La elección de umbral no afecta esta última.
+- La recarga de candidatos exige la huella de código original. Antes de ampliar las métricas se conservó en `reports/003-experimentos/exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8-source.zip` una copia local de los archivos verificados contra `code.json`. Para recargar esos candidatos se requiere la versión original del código.
+
 ## Cierre pendiente
 
-- **T07–T08** · Confirmar unidad, interpretación de la etiqueta, disponibilidad al corte y maduración antes de la evaluación real. Acordar el F1 mínimo de negocio.
-- Las pruebas sintéticas comprueban el funcionamiento. La mejora predictiva de cada receta queda por medir.
+- **T07–T08** · Confirmar unidad, interpretación de la etiqueta, disponibilidad al corte y maduración antes de la evaluación final. Acordar el F1 mínimo de negocio.
+- Queda pendiente comparar subconjuntos de predictores y verificar generalización fuera de noviembre.

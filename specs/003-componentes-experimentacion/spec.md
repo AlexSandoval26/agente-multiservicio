@@ -1,6 +1,6 @@
 # Feature 003 — Componentes reutilizables y experimentación reproducible
 
-- **Estado** · En curso. R01–R14 y [R19–R22](plan.md#selección-en-memoria) implementados para pruebas. Comparación real pendiente. [Tareas vigentes](tasks.md).
+- **Estado** · En curso. Primera [ronda exploratoria](#comparación-de-ocho-recetas) completada. Evaluación final pendiente. [Tareas vigentes](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -103,18 +103,21 @@ Conservar la categorización previa y comparar tres formas de asignar el WoE por
 | R21 · Validación interna | Una selección de entrenamiento | Se activa o desactiva la validación cruzada | Los pliegues se generan exclusivamente dentro de entrenamiento. Cada ajuste aprende sus transformaciones de nuevo. En modos agrupados ningún cliente aparece en ambos lados de un pliegue. |
 | R22 · Reproducción | Dos recetas con el mismo perfil y datos | Se repite la selección | Coinciden las filas ordenadas y los pliegues aunque cambie el estimador. Se registran configuración, huellas y agregados. No se generan CSV, listas persistentes de índices ni versiones adicionales de datos. |
 
-## Comparación de 18 recetas
+## Comparación de ocho recetas
 
-**Propuesta R15–R18 aplazada** · Revisar la matriz y el protocolo después de R19–R22. Conservar `cuotas-pagos:v1`, los 14 predictores y las mismas filas de evaluación en la ronda inicial.
+**Ronda exploratoria aprobada** · Sustituye la propuesta de 18 recetas.
 
-| Requisito | Dado | Cuando | Entonces |
-| --- | --- | --- | --- |
-| R15 · Recetas | Las doce recetas actuales | Se añaden cinco estimadores y logística con splines | Las 18 recetas se pueden validar y ejecutar individualmente o en lote. Cada intento queda registrado. |
-| R16 · Comparación | Una ronda en MLflow | Se consultan resultados y fallos | Se distinguen el efecto del umbral, la discriminación, la calidad de las probabilidades, la cobertura y los tiempos. Cada resultado enlaza su ejecución. |
-| R17 · Estabilidad | Meses sucesivos disponibles al corte | Se evalúa una receta por mes | Cada ajuste usa solo meses anteriores. Se identifica la población de cada transformación. Diciembre y enero permanecen aislados. |
-| R18 · Selección | Resultados iniciales y ajuste exploratorio | Se eligen finalistas | Se documentan las diferencias frente a la constante, la estabilidad y los motivos de selección o descarte antes de consultar noviembre. |
+- R15 · Comparar constante positiva, logística base, logística WoE clásica y con ajuste cruzado por cliente, XGBoost, LightGBM, CatBoost y Random Forest. Los árboles reciben valores originales.
+- R16 · Registrar F1 a 0,5 y al umbral de máximo F1 de noviembre. Aplicar el mismo corte en entrenamiento. Comparar brecha, precisión, sensibilidad, ROC-AUC, AP, Brier y tiempos.
+- R17 · Compartir los 14 predictores de `cuotas-pagos:v1` y el perfil en memoria. Entrenar con 20 % de clientes de agosto a octubre, semilla 42. Validar en noviembre completo. Reservar diciembre y enero.
+- R18 · Reseñar cada ejecución en MLflow, comparar con la constante y recomendar la siguiente ronda. Sin validación cruzada externa, ajuste de hiperparámetros ni congelación.
 
-El [protocolo de la nueva ronda](plan.md#comparación-de-18-recetas) propone limitar el uso de noviembre a los finalistas. Los resultados históricos del protocolo individual se conservan por separado.
+Se admite provisionalmente la unidad cliente original, obligación actual y mes, la etiqueta original `var_rpta_alt` y la disponibilidad y maduración al corte. Falta confirmar estos supuestos. La etiqueta no acredita aceptación.
+
+## Brechas de generalización
+
+- R23 · En validación externa comparar F1 al mismo corte elegido en validación y a 0,5, F1 relativo, ROC-AUC, precisión promedio y Brier. Una brecha positiva indica deterioro en validación.
+- R24 · Publicar cuatro vistas comparativas y las métricas derivadas en las ocho ejecuciones y en futuras rondas comparables. Conservar las métricas y artefactos previos. Sin reentrenar ni inferir enero.
 
 ## Preguntas pendientes
 

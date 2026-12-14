@@ -44,6 +44,16 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - Ampliamos la matriz a doce recetas. Contrastamos el WoE clásico con la tabla de entrenamiento de la Spec 002 y publicamos los mapas en las ejecuciones sintéticas. Las variantes de tabla completa pueden sobreajustar al incluir la etiqueta de cada fila.
 - Separamos el perfil de población de las recetas. Con el ejemplo de muestreo por cliente, la [vista previa](../specs/003-componentes-experimentacion/tasks.md#selección-en-memoria) conservó el 20,16 % de las filas de entrenamiento. La proporción de etiqueta 1 pasó de 48,04 % a 48,16 %. Esta comparación describe la muestra y no mide el rendimiento del modelo.
 
+### Primera ronda exploratoria
+
+- Ejecutamos [ocho recetas](../specs/003-componentes-experimentacion/tasks.md#ronda-exploratoria) con una sola selección en memoria. Registramos modelos, reseñas y comparaciones locales en MLflow. Diciembre y enero quedaron reservados.
+- LightGBM y CatBoost quedaron separados por 0,00027 de F1 en noviembre. Proponemos verificar la sensibilidad al muestreo antes de optimizar. Falta confirmar disponibilidad y maduración al corte.
+
+### Brechas de generalización
+
+- Completamos las [seis brechas](../specs/003-componentes-experimentacion/tasks.md#brechas-de-generalización) en las ocho ejecuciones a partir de agregados de MLflow. Verificamos que las métricas originales conservaran sus valores y marcas de tiempo.
+- El corte seleccionado reduce la brecha de F1 observada en los cuatro modelos de árboles. Mantener las comparaciones a 0,5 y las métricas independientes del corte para interpretar el resultado.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

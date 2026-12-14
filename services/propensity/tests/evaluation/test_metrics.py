@@ -13,3 +13,9 @@ def test_higher_threshold_on_tie_and_fixed_threshold():
     assert len(curve["precision"]) == len(curve["recall"])
     fixed, _ = evaluate(y, scores, observed, .7)
     assert fixed["threshold"] == .7 and fixed["fp"] == 2
+
+
+def test_perfect_ranking():
+    result, _ = evaluate(np.array([0, 1]), np.array([.25, .75]), np.ones(2))
+    assert result["roc_auc"] == result["average_precision"] == 1
+    assert result["brier"] == .0625

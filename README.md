@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Componentes y experimentación](specs/003-componentes-experimentacion/spec.md) en curso.** Doce recetas probadas con datos sintéticos. La comparación sobre datos reales sigue pendiente.
+**[Spec 003 · Componentes y experimentación](specs/003-componentes-experimentacion/spec.md) en curso.** Quince recetas probadas con datos sintéticos. [Primera comparación real de ocho recetas](specs/003-componentes-experimentacion/tasks.md#ronda-exploratoria) completada.
 
 ## Por dónde empezar
 
@@ -73,7 +73,7 @@ seed = 42
 - `temporal` usa solo `folds` y `strategy`. Valida sobre los últimos meses de entrenamiento con los meses anteriores disponibles. Un cliente puede aparecer en meses distintos.
 - Con validación interna, `run` evalúa solo pliegues de entrenamiento. Para volver al contraste externo, dejar únicamente `strategy = "none"` en este bloque. Los grupos internos de WoE se configuran aparte en cada receta.
 
-Tras confirmar las condiciones de la evaluación real, se pueden pasar varias recetas en una ejecución para compartir la selección.
+Para una comparación exploratoria se pueden pasar varias recetas en una ejecución para compartir la selección.
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/src/experiment.py run services/propensity/recipes/logistic.toml services/propensity/recipes/xgboost.toml --population services/propensity/population.toml
@@ -125,13 +125,53 @@ mkdir -p reports
 demo=$(mktemp -d "$PWD/reports/003-demo-XXXXXXXX") && uv run --locked --project services/propensity pytest services/propensity/tests/tracking/test_runs.py -q -W error --basetemp "$demo/pytest"
 ```
 
+### Repetir la ronda exploratoria
+
+El comando `batch` entrena [ocho recetas](services/propensity/src/evaluation/rounds.py) en serie. Comparte la selección en memoria y recalcula las transformaciones para medir los tiempos sin caché. Cada repetición crea ocho ejecuciones nuevas.
+
+LightGBM requiere `libgomp.so.1`. Si el sistema ya la tiene, omitir este bloque. En Ubuntu 22.04 amd64 se puede usar una copia local sin sudo. Ejecutar desde la raíz. Repetir el `export` en cada sesión que use LightGBM o ejecute las pruebas.
+
+```bash
+uv sync --locked --project services/propensity
+openmp="$PWD/services/propensity/.venv/openmp"
+mkdir -p "$openmp"
+(cd "$openmp" && apt-get download libgomp1 && dpkg-deb -x libgomp1_*.deb .)
+export LD_LIBRARY_PATH="$PWD/services/propensity/.venv/openmp/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+Conservar el [perfil de la ronda](services/propensity/population.toml) para reproducir el muestreo por cliente y la validación en noviembre.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --project services/propensity python services/propensity/src/experiment.py batch
+```
+
 ### Consultar experimentos reales
 
-Tras la primera ejecución real, detener la demostración y abrir la base independiente del servicio. Si aún no existe, el comando no inicia el servidor.
+Detener la demostración y abrir la base independiente del servicio. Si aún no existe, el comando no inicia el servidor.
 
 ```bash
 db=reports/003-experimentos/mlflow.db
 test -f "$db" && uv run --locked --project services/propensity mlflow server --host 127.0.0.1 --port 5000 --backend-store-uri "sqlite:///$db" --no-serve-artifacts
+```
+
+1. Abrir [MLflow local](http://127.0.0.1:5000) y seleccionar `propensity-003`.
+2. Filtrar por `tags.round = 'exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8'` y ordenar por `metrics.f1` de mayor a menor.
+3. Comparar `f1_half`, `f1`, `threshold`, `train_f1`, `f1_gap`, `roc_auc`, `average_precision` y `brier`. Un Brier menor indica menor error cuadrático de las probabilidades.
+4. Abrir la descripción de cada ejecución y sus artefactos. Descargar [comparison.csv](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) o abrir [curves.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) en el navegador. Cada ejecución contiene la misma comparación. En las logísticas WoE consultar también `woe.csv`.
+
+### Comparar brechas de generalización
+
+En MLflow, abrir **Artifacts → gaps** de cualquier ejecución de la ronda. Descargar [dashboard.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/gaps/dashboard.html) para explorar las cuatro gráficas en el navegador. La [tabla de brechas](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/gaps/comparison.csv) incluye los identificadores de las ocho ejecuciones.
+
+- `f1_gap` compara entrenamiento y validación al mismo corte seleccionado en noviembre. `f1_gap_half` usa 0,5. Las gráficas los muestran en puntos porcentuales.
+- `f1_gap_relative` divide la brecha al corte elegido entre el F1 de validación. Si este vale cero se omite la razón. Multiplicar por 100 para expresarla como porcentaje.
+- `roc_auc_gap` y `average_precision_gap` restan validación a entrenamiento. `brier_gap` resta entrenamiento a validación porque un error mayor es peor.
+- Una brecha positiva indica deterioro en validación. Puede reflejar sobreajuste o cambios en la población. El corte elegido en noviembre limita la interpretación de la brecha de F1.
+
+Las nuevas validaciones externas calculan estas métricas automáticamente. El comando `batch` también genera las gráficas. Para enriquecer la ronda inicial sin entrenar ni duplicar métricas, ejecutar desde la raíz.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/experiment.py gaps exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8
 ```
 
 ## Reportes locales

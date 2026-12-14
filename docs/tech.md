@@ -7,7 +7,7 @@
 - [Las plantillas HTML](../services/propensity/src/templates/) se versionan en `src/templates/`. Cada generador registra la huella de su plantilla junto a las del código.
 - [Código y pruebas por función](../README.md#código-y-pruebas) en `services/propensity/`. Los comandos están en la raíz de `src/`. Las pruebas comparten datos sintéticos mediante `tests/conftest.py`.
 - `shared/schema.py` centraliza columnas y claves. `shared/provenance.py` calcula las huellas con rutas relativas al servicio. Mover el código cambia el identificador de una nueva ejecución aunque los CSV coincidan.
-- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) y [experimentación local](../specs/003-componentes-experimentacion/plan.md). Evaluación real e inferencia de enero pendientes.
+- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) y [experimentación local](../specs/003-componentes-experimentacion/plan.md). Evaluación final e inferencia de enero pendientes.
 
 ## Datos para modelado
 
@@ -29,6 +29,10 @@
 - [Composición](../services/propensity/src/pipelines/build.py) con Pipeline y ColumnTransformer. La caché de ajuste en `data/transformed/` identifica cada paso por sus entradas, configuración, semilla, código y entorno. El manifiesto conserva esquema, huella y ejecución de origen.
 - [WoE](../services/propensity/src/transformations/features.py) aplica intervalos aprendidos sobre entrenamiento y admite tabla clásica, suavizada y por grupos de clientes. La estrategia, el suavizado y los grupos distinguen la codificación en caché. Los intervalos se reutilizan. El [informe agregado](../README.md#comparar-las-tablas-woe) distingue el mapa completo y los mapas por grupo.
 - [MLflow local](../services/propensity/src/tracking/local.py) conserva metadatos en SQLite y artefactos en `reports/003-experimentos/`. Los ensayos registran métricas agregadas y los candidatos guardan el pipeline de joblib junto al umbral. El registro de modelos apunta al directorio del candidato. Usar exclusivamente artefactos locales propios y conservar juntos base y archivos.
+- La [ronda exploratoria](../services/propensity/src/evaluation/rounds.py) compara ocho recetas en serie. LightGBM requiere OpenMP de Linux. CatBoost se ejecuta sin escribir archivos auxiliares. Random Forest usa scikit-learn.
+- El ajuste incluye las transformaciones sin caché. La inferencia mide el lote de validación completo con transformaciones. Los tiempos excluyen lectura, registro, recarga y cálculo de métricas.
+- El F1 de entrenamiento usa la matriz de ajuste y el corte de noviembre. La brecha es entrenamiento menos validación. La calibración agrupa por cuantiles con hasta diez grupos. Las curvas y tablas se guardan sin claves individuales.
+- [Brechas](../services/propensity/src/evaluation/gaps.py) sobre métricas agregadas. El comando `gaps` verifica recetas, población y protocolo antes de completar una ronda v1. Registra las métricas faltantes y guarda tabla, panel y huellas en `gaps/` sin cambiar la procedencia del entrenamiento.
 - El entorno bloqueado usa XGBoost para CPU. SQLAlchemy queda en la serie 2.0 por la advertencia de obsolescencia al iniciar MLflow con 2.1 y pruebas estrictas.
 
 ## Servicios propuestos

@@ -1,6 +1,6 @@
 # Plan — Feature 003
 
-**R01–R14 aprobados** · [R19–R22 aprobados](#selección-en-memoria) · [R15–R18 aplazados](#comparación-de-18-recetas) · [Especificación](spec.md)
+**R01–R14 aprobados** · [R19–R22 aprobados](#selección-en-memoria) · [R15–R18 aprobados](#comparación-de-ocho-recetas) · [Especificación](spec.md)
 
 ## Diseño propuesto
 
@@ -163,60 +163,33 @@ strategy = "none"
 - **R21.** Verificar aislamiento de clientes y orden temporal según el modo. Alterar etiquetas externas y comprobar que no cambian pliegues ni ajustes internos. Comprobar que el modo desactivado conserva el flujo actual.
 - **R22.** Repetir con dos recetas y distintas semillas de modelo. Confirmar la misma selección. Cambiar la población con igual cantidad de filas y verificar que una transformación anterior no se reutiliza. Revisar metadatos, ausencia de copias y compatibilidad de las doce recetas con la suite del servicio.
 
-## Comparación de 18 recetas
+## Comparación de ocho recetas
 
-**Aplazado** · [Requisitos R15–R18](spec.md#comparación-de-18-recetas). El protocolo temporal de esta sección queda como alternativa para una ronda posterior. No determina la estrategia de validación del perfil.
+**Ronda exploratoria aprobada** · Sustituye la propuesta de 18 recetas.
 
-### R15 · Seis recetas adicionales
+- R15 · Comparar constante positiva, logística base, logística WoE clásica y con ajuste cruzado por cliente, XGBoost, LightGBM, CatBoost y Random Forest. Los árboles reciben valores originales.
+- R16 · Registrar F1 a 0,5 y al umbral de máximo F1 de noviembre. Aplicar el mismo corte en entrenamiento. Comparar brecha, precisión, sensibilidad, ROC-AUC, AP, Brier y tiempos.
+- R17 · Compartir los 14 predictores de `cuotas-pagos:v1` y el perfil en memoria. Entrenar con 20 % de clientes de agosto a octubre, semilla 42. Validar en noviembre completo. Reservar diciembre y enero.
+- R18 · Reseñar cada ejecución en MLflow, comparar con la constante y recomendar la siguiente ronda. Sin validación cruzada externa, ajuste de hiperparámetros ni congelación.
 
-| Receta propuesta | Tratamiento | Referencia |
-| --- | --- | --- |
-| `random-forest:v1` | Originales | XGBoost |
-| `lightgbm:v1` | Originales | XGBoost |
-| `catboost:v1` | Originales numéricas | XGBoost |
-| `logistic-splines:v1` | Mediana, splines y escalamiento | Logística original y One-Hot |
-| `hist-gradient-boosting:v1` | Originales | XGBoost |
-| `extra-trees:v1` | Originales | Random Forest |
+Se admite provisionalmente la unidad cliente original, obligación actual y mes, la etiqueta original `var_rpta_alt` y la disponibilidad y maduración al corte. Falta confirmar estos supuestos. La etiqueta no acredita aceptación.
 
-- Incorporar LightGBM y CatBoost para CPU con uv. Verificar compatibilidad en Linux y fijar versiones en el manifiesto y bloqueo. Usar scikit-learn para las otras cuatro recetas.
-- Ampliar los contratos y el registro de estimadores. Rechazar nombres desconocidos en lugar de asignar XGBoost por defecto. Conservar la distinción entre cero y faltante. Evitar particiones internas aleatorias para validación.
-- Ajustar splines a montos, cambios y razones. Mantener conteos, frecuencias y antigüedad en una rama numérica. Contemplar columnas constantes y nudos repetidos. Registrar configuración efectiva, semilla y recursos de CPU.
+### Ejecución y verificación
 
-### R16 · Ejecución y comparación
+- Fijar las dependencias con uv, extender el contrato y probar las recetas sintéticas.
+- Medir el ajuste con transformación y la inferencia de validación en serie. Calcular las métricas de entrenamiento con la matriz usada al ajustar, incluido WoE cruzado.
+- Probar métricas conocidas y el lote sintético con recarga. Ejecutar el lote real y comprobar huellas, tabla comparativa, ROC, calibración y reseñas en MLflow.
 
-- Añadir `experiment.py batch` con una lista versionada de las 18 recetas. Validar antes del ajuste. Ejecutar en serie con un identificador de ronda en MLflow y conservar la vía individual `run`.
-- Verificar versión, periodos, claves y orden de evaluación. Detener el lote ante fallos de integridad o seguimiento. Aislar fallos de una receta, registrar la causa y marcar la ronda incompleta. Conservar los reintentos con nuevos identificadores.
-- Publicar tabla agregada y gráficos de F1 mensual, precisión frente a exhaustividad y calibración. Incluir F1 a 0,5, F1 al umbral elegido, precisión, exhaustividad, ROC-AUC, Average Precision, Brier, cobertura y tiempos de ajuste e inferencia. Incluir el preprocesamiento en la medición de inferencia.
-- Medir la brecha entre entrenamiento y validación al mismo umbral. Para WoE por grupos usar la matriz realmente entregada al estimador durante el ajuste. Identificar las métricas de entrenamiento como descriptivas.
+## Brechas de generalización
 
-### R17 · Protocolo temporal propuesto para el lote
+**R23–R24 aprobados** · Extender evaluación y MLflow sin dependencias adicionales.
 
-| Ajuste | Evaluación | Uso |
-| --- | --- | --- |
-| Agosto | Septiembre | Primera comparación |
-| Agosto y septiembre | Octubre | Segunda comparación y estabilidad |
-| Agosto a octubre | Noviembre | Contraste de finalistas y elección del umbral definitivo |
-| Versión congelada | Diciembre | Prueba independiente fuera del lote |
-
-- Separar por mes calendario. Reajustar imputación, escalamiento, nudos, intervalos y WoE en cada bloque. Incluir en la caché la huella de la población de ajuste y sus meses. Mantener la exclusión por cliente en WoE por grupos.
-- Reunir por receta los scores de septiembre y octubre obtenidos fuera del ajuste. Elegir un único umbral exploratorio por F1 conjunto. Mostrar el rendimiento mensual a ese umbral y a 0,5. Señalar que ambos meses participaron en la selección.
-- Comparar los finalistas en noviembre con su umbral exploratorio fijo. Elegir por F1 de la clase 1 con los desempates de la sección 5. Después ajustar el umbral definitivo del candidato en noviembre y congelarlo. Separar ambos resultados en MLflow.
-
-### R18 · Selección progresiva
-
-1. Ejecutar las configuraciones iniciales sin búsqueda de hiperparámetros. Conservar la referencia constante en cada mes.
-2. Antes de descartar familias, comparar una alternativa por familia en septiembre y octubre. Variar regularización en logística y complejidad de los árboles. Fijar las alternativas en TOML antes de ejecutar.
-3. Proponer hasta cuatro finalistas por F1 conjunto. Documentar diferencias mensuales, precisión, coste e interpretabilidad. Justificar excepciones al orden y señalar si ningún candidato supera la constante.
-4. Revisar el aporte de variables según la sección 5 antes de consultar noviembre. Decidir con la evidencia si se justifica una búsqueda con Optuna. Su incorporación y presupuesto quedan para una ronda posterior.
-
-### Verificación prevista
-
-- R15–R16. Probar las 18 recetas sintéticas, recargar modelos, conciliar métricas con casos conocidos y comprobar en MLflow fallos, reintentos y comparaciones incompatibles.
-- R17. Cambiar etiquetas de meses posteriores y verificar que se conservan transformaciones y scores anteriores. Confirmar que el lote inicial no carga filas de noviembre, diciembre ni enero.
-- R18. Probar empates, ausencia de mejora frente a la constante y reproducibilidad de la selección. Documentar la limitación de contar con solo dos meses de comparación exploratoria.
+- Calcular entrenamiento menos validación, invirtiendo Brier. Dividir la brecha de F1 por el F1 de validación para la relativa. Omitir la razón si el denominador es cero.
+- Validar integridad de ronda, población, estado y métricas antes de enriquecer. Publicar tabla y gráfico interactivo con cuatro paneles. Evitar duplicados al repetir.
+- Probar signos, denominador cero, comparación y repetición. Contrastar las ocho ejecuciones con las métricas originales y verificar los artefactos.
 
 ## Decisiones pendientes
 
-- Confirmar unidad, interpretación de la respuesta, disponibilidad histórica y maduración de etiquetas antes de evaluar rendimiento real. Las pruebas sintéticas pueden avanzar independientemente.
+- Confirmar unidad, interpretación de la respuesta, disponibilidad histórica y maduración de etiquetas antes de evaluar diciembre. Las pruebas sintéticas pueden avanzar independientemente.
 - Acordar el F1 mínimo de negocio. Mantener separado ese criterio del umbral de clasificación aprendido en noviembre.
 - Fijar en las recetas los grupos de ajuste, suavizado y parámetros de cada ensayo antes de ejecutarlo. Documentar las tolerancias numéricas de reproducción según el entorno verificado.

@@ -13,6 +13,8 @@ dependencies = [
     "joblib==1.6.0",
     "numpy==2.5.5",
     "sqlalchemy<2.1",
+    "lightgbm==4.7.0",
+    "catboost==1.2.10",
 ]
 
 [tool.uv]
