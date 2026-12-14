@@ -78,10 +78,12 @@ def verify_reference(original, repeated, expected_params, actual_params):
         raise ValueError("No se pudo reproducir EXP-011. Revisar datos, parámetros y resultados.")
 
 
-class ProfileRound(Round):
+class PairedRound(Round):
+    """Selección compartida, comparación por cliente y publicación de artefactos."""
+
     def __init__(self, tracker, audit, reference):
         super().__init__(tracker)
-        self.id = "perfiles-v1-" + uuid4().hex
+        self.id = self.prefix + uuid4().hex
         self.audit = audit
         self.reference = reference
         self.scores = []
@@ -93,14 +95,9 @@ class ProfileRound(Round):
         for name, value in (("round", self.id), ("experiment_code", self.codes[-1]),
                             ("source_reference", self.reference)):
             client.set_tag(run, name, value)
-        client.log_param(run, "profile_audit", self.audit["audit"])
+        client.log_param(run, self.section + "_audit", self.audit["audit"])
         client.set_tag(run, "feature", "004")
-        client.log_dict(run, self.audit, "profile/audit.json")
-        branch = config["branches"].get("perfil", {})
-        if branch:
-            policy = branch.get("woe", {}).get("missing_strategy", "native")
-            client.log_param(run, "profile_policy", "availability" if branch["columns"] == [AVAILABLE] else policy)
-            client.log_param(run, "profile_fields", ",".join(branch["columns"]))
+        client.log_dict(run, self.audit, self.section + "/audit.json")
 
     def curves(self, run, y, scores):
         super().curves(run, y, scores)
@@ -112,10 +109,9 @@ class ProfileRound(Round):
         if any(r.info.status != "FINISHED" or any(
                 r.data.params[k] != records[0].data.params[k] for k in
                 ("version", "protocol", "train_hash", "evaluation_hash", "model", "seed")) for r in records):
-            raise ValueError("Ronda de perfiles incompatible.")
+            raise ValueError("Ronda incompatible.")
         X, target, keys = population.validation
         ids = clients(keys).to_numpy()
-        has = X[AVAILABLE].to_numpy(dtype=bool)
         y = target.to_numpy()
         cuts = [r.data.metrics["threshold"] for r in records]
         predictions = [s >= cut for s, cut in zip(self.scores, cuts, strict=True)]
@@ -123,7 +119,7 @@ class ProfileRound(Round):
         rows = []
         for i, record in enumerate(records):
             data = record.data
-            values = by_profile(ids, has, y, self.scores[i], cuts[i], self.scores[0], cuts[0])
+            values = self.subgroups(X, ids, y, i, cuts)
             values.update(delta_f1=data.metrics["f1"] - records[0].data.metrics["f1"],
                           delta_low=float(intervals[i, 0]), delta_high=float(intervals[i, 1]))
             rows.append(dict(code=self.codes[i], run=self.runs[i], recipe=data.params["recipe"],
@@ -149,10 +145,28 @@ class ProfileRound(Round):
             client.log_text(row.run, csv, "comparison.csv")
             client.log_text(row.run, html, "curves.html")
             client.log_dict(row.run, dict(seed=42, repetitions=1000, unit="cliente",
-                                          fixed_thresholds=True, omissions=omission), "profile/protocol.json")
+                                          fixed_thresholds=True, omissions=omission), self.section + "/protocol.json")
         publish_gaps(self.tracker, records, table)
         return dict(round_id=self.id, audit=self.audit["audit"], omissions=omission,
                     results=table[["code", "run", "f1", "delta_f1", "delta_low", "delta_high"]].to_dict("records"))
+
+
+class ProfileRound(PairedRound):
+    prefix = "perfiles-v1-"
+    section = "profile"
+
+    def start(self, run, config):
+        super().start(run, config)
+        client = self.tracker.client
+        branch = config["branches"].get("perfil", {})
+        if branch:
+            policy = branch.get("woe", {}).get("missing_strategy", "native")
+            client.log_param(run, "profile_policy", "availability" if branch["columns"] == [AVAILABLE] else policy)
+            client.log_param(run, "profile_fields", ",".join(branch["columns"]))
+
+    def subgroups(self, X, ids, y, i, cuts):
+        return by_profile(ids, X[AVAILABLE].to_numpy(dtype=bool), y, self.scores[i],
+                          cuts[i], self.scores[0], cuts[0])
 
 
 def execute(tracker, runner, inputs, reference=REFERENCE):

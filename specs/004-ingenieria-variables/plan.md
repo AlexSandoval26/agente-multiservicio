@@ -111,7 +111,7 @@ uv run --locked --project services/propensity python services/propensity/src/exp
 
 ## Incremento 4.2 · Comportamiento histórico de pago
 
-**Propuesta pendiente de aprobación** · [R11–R15 y requisitos comunes](spec.md#requisitos-y-aceptación). La [ronda de perfiles](tasks.md#comparación-de-noviembre) mantiene EXP-011 como referencia. El objetivo inmediato es distinguir si cubrir la cuota aporta información adicional frente a registrar cualquier pago positivo.
+**Completado** · [R11–R15 y requisitos comunes](spec.md#requisitos-y-aceptación). La [ronda de perfiles](tasks.md#comparación-de-noviembre) mantiene EXP-011 como referencia. El objetivo inmediato es distinguir si cubrir la cuota aporta información adicional frente a registrar cualquier pago positivo.
 
 ### Diseño propuesto
 
@@ -152,7 +152,7 @@ EXP-022 cambia la definición y el denominador. Comparar también con EXP-023 pa
 ### Tecnologías y ejecución local
 
 - Dentro de `services/propensity/`, reutilizar `src/preparation/`, contratos de recetas, selección en memoria, evaluación y MLflow. Reflejar pruebas en `tests/`. Usar el entorno uv bloqueado y el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), sin dependencias nuevas.
-- Proponer `payment-audit` y `payment-round` en `src/experiment.py`. La auditoría podrá ejecutarse sola. La ronda comprobará su vigencia, reproducirá la referencia y procesará las variantes elegibles en serie. Estos comandos aún no están implementados.
+- Usar `payment-audit` y `payment-round` en `src/experiment.py`. La auditoría puede ejecutarse sola. La ronda la recalcula, reproduce la referencia y procesa las variantes elegibles en serie. [Comandos](../../README.md#comportamiento-histórico-de-pago).
 - Mantener la misma muestra por cliente del 20 % con semilla 42, agosto–octubre de 2023 y noviembre completo. Fijar versión, parámetros y regla de umbral. Calcular las señales en memoria una vez y reutilizarlas. Evitar una copia del dataset por receta.
 - Registrar en `propensity-003` una ronda diferenciada por etiqueta. La interfaz local es opcional y se controla como en la [guía de MLflow](../../README.md#consultar-experimentos-reales).
 
@@ -171,6 +171,6 @@ EXP-022 cambia la definición y el denominador. Comparar también con EXP-023 pa
 - Conservar la procedencia de la 004.1 antes de cambiar el código. Detener la comparación si cambia la población, aparece fuga temporal o falla la referencia. Guardar fallos sin sobrescribir ejecuciones. Excluir datos individuales de MLflow.
 - No ajustar hiperparámetros, congelar modelos, evaluar diciembre ni producir el archivo de enero en esta ronda. La meta externa sigue siendo F1 ≥ 0,715.
 
-### Decisión pendiente
+### Resultado
 
-Aprobar la implementación del incremento 4.2, la auditoría y hasta diez ejecuciones reales, incluida la referencia. Quedan condicionadas a los controles de calidad y disponibilidad descritos.
+Se completaron las diez ejecuciones. [Evidencia y decisión](tasks.md#comparación-de-pagos).

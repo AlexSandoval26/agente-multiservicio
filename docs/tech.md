@@ -47,6 +47,15 @@
 - El informe de WoE registra valores observados y aplicados en entrenamiento y en cada grupo. El umbral de cada modelo es común a ambos grupos de cobertura. Las diferencias de F1 se estiman con 1.000 remuestreos pareados de clientes de noviembre, semilla 42 y cortes fijos.
 - Estas recetas se generan en `profile-round`. Para repetirlas se requiere la base local de MLflow con EXP-011 y sus artefactos. El candidato serializado recibe las columnas ya enriquecidas. La preparación histórica no se ejecuta dentro del estimador.
 
+## Comportamiento histórico de pago
+
+- [Preparación](../services/propensity/src/preparation/payment_behavior.py) · `payment-behavior:v1` recorre el histórico en bloques. Incluye todas las obligaciones históricas de los clientes de la selección, incluso las que no aparecen entre las filas objetivo. Se conservan los seis meses calendario anteriores a cada predicción.
+- Se reutiliza el control de fechas de la 002. Se omiten pares cliente-obligación ambiguos en un mismo mes. Para calcular cobertura se requiere cuota positiva y pago no negativo observado. El pago completo alcanza o supera la cuota, el parcial es positivo e inferior. Los meses sin soporte no entran en el denominador.
+- La racha se cuenta desde el último mes y se interrumpe ante un hueco. Se registra si la ventana o el hueco impiden saber cuándo empezó. La regularidad se mide por la desviación absoluta mediana de los cocientes con al menos dos meses. El cambio compara el último cociente con la mediana de los cinco meses anteriores disponibles.
+- El cálculo de otras obligaciones resta del total mensual de cada cliente la contribución de la obligación actual. El denominador cuenta pares obligación-mes válidos. La auditoría distingue ausencia de otras obligaciones observadas de ausencia de montos comparables.
+- [Auditoría](../services/propensity/src/evaluation/payment_audit.py) · Comprueba la huella del archivo de la 002 y registra concordancia de importes, cobertura, asociación, correlaciones y deriva en `reports/004-pagos/<huella>/audit.json`. Los porcentajes del archivo se contrastan con el cociente por cien admitiendo el redondeo al entero. Las marcas y ajustes solo se usan para diagnóstico.
+- [Ronda](../services/propensity/src/evaluation/payment_round.py) · Registra cada cambio de columnas en MLflow. Comparte con la ronda de perfiles la verificación de EXP-011, los intervalos pareados y la publicación de curvas y brechas. Los grupos de cobertura usan seis, uno a cinco o cero meses comparables, siempre al umbral de la receta. Los datos enriquecidos se calculan fuera del estimador, en memoria.
+
 ## Servicios propuestos
 
 - `services/propensity/`: preparación, entrenamiento, evaluación y scoring.

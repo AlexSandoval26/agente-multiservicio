@@ -65,6 +65,12 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - [Seis ejecuciones](../specs/004-ingenieria-variables/tasks.md) reprodujeron EXP-011 y contrastaron los dos predictores, tres políticas WoE y la disponibilidad por sí sola. Conservamos las nueve variables de EXP-011. EXP-015 quedó por debajo y no activó las retiradas individuales.
 - Las mediciones siguen siendo exploratorias. Los intervalos mantienen los cortes elegidos en noviembre. La unidad monetaria común y la publicación al cierre requieren confirmación. El objetivo de F1 ≥ 0,715 se verifica externamente en enero.
 
+### 004 · Comportamiento de pago
+
+- Reprodujimos EXP-011 y ejecutamos [nueve contrastes individuales](../specs/004-ingenieria-variables/tasks.md#comparación-de-pagos). El F1 de noviembre pasó de 0,670444 a 0,673505 al añadir la proporción de cuotas cubiertas de otras obligaciones del cliente.
+- EXP-028 mejora la precisión y reduce la sensibilidad. La brecha de F1 aumenta. La variable está disponible en el 54,88 % de filas. Antes de adoptar esta candidata conviene distinguir la presencia de otras obligaciones de su comportamiento de pago.
+- La publicación de los históricos al cierre sigue siendo un supuesto. No se evaluó diciembre ni se generaron predicciones de enero.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

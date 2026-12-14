@@ -59,5 +59,55 @@ OPENBLAS_NUM_THREADS=1 uv run --locked --project services/propensity python serv
 
 - **T04 · R06** · Conservar EXP-011 con nueve variables. Ningún ensayo de perfil mejoró su F1. EXP-017 muestra una ligera mejora de ROC-AUC y precisión promedio, pero la diferencia de F1 incluye cero en el intervalo y la disponibilidad depende del mes.
 - No se activaron EXP-018 y EXP-019 porque EXP-015 no superó la referencia. La comparación mide el aporte conjunto. Queda sin determinar qué ocurriría con cada señal por separado.
-- No se congelaron candidatos ni se evaluó diciembre. El F1 OOT de enero requiere calificación externa. La [especificación](spec.md#siguientes-incrementos-por-planear) conserva las propuestas posteriores.
+- No se congelaron candidatos ni se evaluó diciembre. El F1 OOT de enero requiere calificación externa. La [especificación](spec.md#segundo-incremento-completado--comportamiento-de-pago) recoge el contraste posterior.
 - La copia verificada del código de la selección 003 se guardó en `reports/003-experimentos/seleccion-v1-d3d65bf3c91640d786346eb6f9a95127-source.zip`. La reproducción de EXP-011 usó su receta y parámetros guardados y entrenó una nueva instancia.
+
+## Incremento 4.2 · Comportamiento histórico de pago
+
+- [x] T05 · R01–R04, R12. Conciliar la fuente, la granularidad de pagos y los denominadores.
+- [x] T06 · R13–R14. Probar dinámica, exclusión de la obligación objetivo y cortes temporales.
+- [x] T07 · R05–R06, R11, R15. Reproducir EXP-011 y comparar los contrastes elegibles en MLflow.
+- [x] T08 · R15. Conciliar resultados, documentar incertidumbre y decidir qué conservar.
+
+### Auditoría y validación
+
+- **T05 · R01–R04 y R12** · [Auditoría](../../services/propensity/src/evaluation/payment_audit.py) sobre los clientes de la muestra y de noviembre. La fuente coincide con la huella de `cuotas-pagos:v1`. Se inspeccionaron 1.549.308 registros de febrero a octubre, con 47 pagos excluidos por fechas posteriores al corte y dos filas de clave mensual ambigua.
+- De 296.269 combinaciones de cliente y mes con varios pagos observados, 252.263 presentan importes diferentes. En esos casos 768.733 de 769.173 porcentajes comparables concuerdan con el importe dividido por la cuota, admitiendo redondeo a unidades porcentuales. Se acepta la atribución por obligación como supuesto exploratorio.
+- Las marcas no equivalen a una clasificación exacta por montos. Solo 39.033 de 247.627 registros comparables con marca `IGUAL` tienen montos idénticos. Hubo 35.768 registros comparables con indicador de ajuste distinto de `NO`. No se usaron ajustes, marcas ni porcentajes como predictores. Las tasas describen cobertura aritmética de la cuota.
+- **T06 · R13–R14** · [Pruebas de comportamiento](../../services/propensity/tests/preparation/test_payment_behavior.py). Se verificaron meses incompletos, sobrepagos, cuotas inválidas, interrupciones de racha, exclusión de la obligación objetivo y aislamiento de meses actuales y futuros.
+- En noviembre hubo 98.596 filas con seis meses comparables, 18.106 con historia parcial y 444 sin soporte. Para otras obligaciones se obtuvo señal en 64.284 filas. En 52.617 no se observaron otras obligaciones y en 245 hubo otras sin montos comparables.
+- **T07 · R05 y R11** · [Pruebas de ronda](../../services/propensity/tests/evaluation/test_payment_round.py). Pasaron 161 pruebas con el entorno de LightGBM y `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error`.
+- Se preservó la versión de código anterior comprobando sus huellas frente a las de la ronda de perfiles en `reports/003-experimentos/perfiles-v1-cd63c3160a4c47af9d39107adf9a349e-source.zip`.
+
+### Comparación de pagos
+
+- **T07–T08 · R05, R06, R11 y R15** · [Ronda y comandos](../../README.md#comportamiento-histórico-de-pago) · [Auditoría local](../../reports/004-pagos/94f14b9ffb1a00ba42da7057bb6a4fa37904572750cc71e06bf12bd1bfdabf22/audit.json) · [Tabla completa](../../reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/comparison.csv).
+- Mismas 70.696 filas de entrenamiento y 117.146 de noviembre. La referencia coincide en huellas de selección, parámetros del estimador, matriz de confusión, corte y F1. Las diez recargas reprodujeron los scores de validación.
+- Diferencias en escala F1 frente a EXP-011. Intervalos percentiles del 95 % con 1.000 remuestreos pareados por cliente, semilla 42. Mantienen los cortes elegidos en noviembre y no corrigen la selección entre recetas.
+
+| Ensayo | Cambio | F1 validación | Brecha F1 | Diferencia | Intervalo |
+| --- | --- | ---: | ---: | ---: | ---: |
+| EXP-011 | Referencia | 0.670444 | 0.006165 | 0.000000 | Referencia |
+| EXP-020 | Sin cuota reciente | 0.669202 | 0.005707 | -0.001243 | [-0.002113, -0.000388] |
+| EXP-021 | Sin pago relativo reciente | 0.669619 | 0.007375 | -0.000825 | [-0.001710, +0.000054] |
+| EXP-022 | Sustituir frecuencia positiva por cobertura | 0.669033 | 0.007870 | -0.001411 | [-0.002382, -0.000452] |
+| EXP-023 | Añadir cobertura | 0.669947 | 0.006171 | -0.000497 | [-0.001254, +0.000261] |
+| EXP-024 | Pagos parciales | 0.670757 | 0.005716 | 0.000313 | [-0.000398, +0.001016] |
+| EXP-025 | Racha | 0.670440 | 0.008393 | -0.000005 | [-0.000841, +0.000835] |
+| EXP-026 | Dispersión | 0.670790 | 0.008215 | 0.000346 | [-0.000692, +0.001337] |
+| EXP-027 | Cambio reciente | 0.669717 | 0.006615 | -0.000727 | [-0.001660, +0.000206] |
+| EXP-028 | Otras obligaciones | 0.673505 | 0.012058 | 0.003060 | [+0.001209, +0.004781] |
+
+[Conciliación de MLflow](../../services/propensity/tests/evaluation/check_payment_round.py) desde la raíz. Verifica las diez recetas resueltas, las huellas de los candidatos, la auditoría, los totales por grupo y el F1 desde la matriz de confusión.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_payment_round.py pagos-v1-1746540111c3425eb6d53a49caf3ef32
+```
+
+### Decisión del incremento 4.2
+
+- Mantener EXP-011 como control y priorizar EXP-028 con diez predictores para confirmación. La mejora de 0,306 puntos porcentuales es la única positiva cuyo intervalo excluye cero. El ROC-AUC sube de 0,66541 a 0,67251. La brecha de F1 aumenta de 0,62 a 1,21 puntos porcentuales.
+- El corte pasa de 0,31164 a 0,32415. La precisión pasa de 52,43 % a 53,51 % y la sensibilidad de 92,97 % a 90,86 %. El porcentaje clasificado positivo baja de 86,69 % a 83,02 %.
+- Al retirar cuota reciente disminuye el F1. La retirada del pago relativo tiene un efecto incierto. Sustituir la frecuencia de pago positivo por cobertura reduce el F1. Conservar ambas frecuencias en EXP-023 mejora 0,000914 frente a EXP-022, sin superar EXP-011.
+- La cobertura de otras obligaciones existe en el 54,88 % de las filas. Falta aislar el efecto de disponibilidad, cantidad de obligaciones y comportamiento. El análisis por historia completa, parcial y ausente corresponde a la obligación objetivo.
+- Sin combinaciones adicionales ni congelación. Diciembre y enero se mantienen reservados. No hay una medición OOT local.

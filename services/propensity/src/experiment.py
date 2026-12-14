@@ -12,10 +12,12 @@ from catalog.datasets import ROOT, resolve, separate
 from contracts.recipe import load, validate
 from evaluation.gaps import gaps
 from evaluation.metrics import evaluate, performance
+from evaluation.payment_audit import audit_payments
+from evaluation.payment_round import execute_payments
 from evaluation.profile_audit import audit
 from evaluation.profile_round import execute as execute_profiles
 from evaluation.rounds import Round, enrich
-from evaluation.selection import SelectionRound
+from evaluation.selection import RECENCY, RECENT, SelectionRound, history
 from pipelines.build import build, grouped, origins
 from pipelines.cache import digest, memory_cache
 from preparation.datasets import SPLITS
@@ -46,8 +48,9 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
             prefix = f"fold_{number}/" if internal else ""
             fit_hash = (population.info["folds"][number - 1]["train"]["sha256"]
                         if internal else population.info["train_hash"])
-            if "profile_audit" in population.info:
-                fit_hash = digest([fit_hash, population.info["profile_audit"]])
+            for audit_key in ("profile_audit", "payment_audit"):
+                if audit_key in population.info:
+                    fit_hash = digest([fit_hash, population.info[audit_key]])
             model = build(recipe, data, directory, run, selection=fit_hash, fold=prefix)
             train_x, train_y = grouped(*fit)
             start = perf_counter()
@@ -137,6 +140,8 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("batch")
     sub.add_parser("selection")
+    sub.add_parser("payment-audit")
+    sub.add_parser("payment-round")
     sub.add_parser("profile-audit")
     sub.add_parser("profile-round")
     sub.add_parser("gaps").add_argument("round_id")
@@ -154,7 +159,12 @@ def main():
     sub.add_parser("freeze").add_argument("run_id")
     sub.add_parser("final").add_argument("version", type=int)
     args = parser.parse_args()
-    if args.action == "profile-audit":
+    if args.action in ("payment-audit", "payment-round"):
+        inputs = audit_payments(history(6) + [RECENCY] + RECENT)
+        result = inputs[0]
+        if args.action == "payment-round":
+            result = execute_payments(Tracker(ROOT / "reports/003-experimentos"), run_recipe, inputs)
+    elif args.action == "profile-audit":
         result = audit()[0]
     elif args.action == "catalog":
         result = resolve(args.dataset).summary()

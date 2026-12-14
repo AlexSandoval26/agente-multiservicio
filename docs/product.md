@@ -25,6 +25,7 @@
 - Comparar las [brechas de generalización](../README.md#comparar-brechas-de-generalización) de las recetas en validación externa. La selección del umbral y la comparación usan noviembre. La estimación independiente sigue pendiente.
 - Favorecer un conjunto reducido de variables interpretables. Ante resultados equivalentes, preferir históricos estables con cobertura suficiente. [EXP-011](../specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas) es la referencia exploratoria.
 - El primer incremento de la [004](../specs/004-ingenieria-variables/plan.md) evalúa antigüedad y egresos sobre ingresos, conservando clientes sin perfil. Los atributos sociodemográficos están excluidos de estos ensayos. La publicación al cierre y la unidad monetaria común son supuestos exploratorios.
+- El [segundo incremento de la 004](../specs/004-ingenieria-variables/plan.md#incremento-42--comportamiento-histórico-de-pago) compara cobertura de cuota, regularidad, cambios recientes y comportamiento de otras obligaciones. El pago mensual permite contrastar importes, sin acreditar puntualidad ni mora contractual.
 - Datos: usar exclusivamente la información suministrada para desarrollar el modelo.
 - Etapas: preparación, entrenamiento, evaluación e inferencia de un mes no visto.
 - MLOps: versionamiento, despliegue continuo y monitoreo.

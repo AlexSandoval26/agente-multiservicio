@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · EXP-011 queda como referencia de nueve variables. [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) en curso. [Primer contraste de perfiles](#perfil-histórico-y-woe) completado. Objetivo externo de F1 ≥ 0,715 en enero.
+**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. EXP-028 queda como candidata frente a EXP-011. Objetivo externo de F1 ≥ 0,715 en enero.
 
 ## Por dónde empezar
 
@@ -158,6 +158,19 @@ test -f "$db" && uv run --locked --project services/propensity mlflow server --h
 2. Filtrar por `tags.round = 'exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8'` y ordenar por `metrics.f1` de mayor a menor.
 3. Comparar `f1_half`, `f1`, `threshold`, `train_f1`, `f1_gap`, `roc_auc`, `average_precision` y `brier`. Un Brier menor indica menor error cuadrático de las probabilidades.
 4. Abrir la descripción de cada ejecución y sus artefactos. Descargar [comparison.csv](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) o abrir [curves.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) en el navegador. Cada ejecución contiene la misma comparación. En las logísticas WoE consultar también `woe.csv`.
+
+### Comportamiento histórico de pago
+
+En `propensity-003`, filtrar por `tags.round = 'pagos-v1-1746540111c3425eb6d53a49caf3ef32'`. Consultar la [decisión](specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-42), [tabla](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/comparison.csv), [curvas](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/curves.html) y [brechas](reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/gaps/dashboard.html).
+
+- Comparar `f1`, `delta_f1`, `delta_low`, `delta_high` y `f1_gap`. Los límites son diferencias frente a EXP-011. Las métricas `complete_f1`, `partial_f1` y `absent_f1` agrupan por meses comparables de la obligación objetivo.
+- Revisar `payment/audit.json` para calidad y cobertura, `payment/protocol.json` para el remuestreo y `recipe.json` para verificar las columnas.
+- Desde la raíz, usar el [entorno de LightGBM](#repetir-la-ronda-exploratoria). El primer comando solo audita. El segundo repite la auditoría y entrena una ronda nueva. Requiere los datos y el registro local original de EXP-011.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/experiment.py payment-audit
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --project services/propensity python services/propensity/src/experiment.py payment-round
+```
 
 ### Perfil histórico y WoE
 

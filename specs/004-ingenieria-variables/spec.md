@@ -1,6 +1,6 @@
 # Feature 004 — Ingeniería y selección de variables históricas
 
-- **Estado** · Primer incremento completado. [Segundo incremento en revisión](plan.md#incremento-42--comportamiento-histórico-de-pago). [Plan](plan.md) · [Tareas y evidencia](tasks.md).
+- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Plan](plan.md) · [Tareas y evidencia](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -29,9 +29,9 @@ La historia actual se calcula por cliente y obligación actual. Falta medir la i
 - Comparar contra EXP-011, faltantes nativos, WoE observado y WoE regularizado. Medir el efecto en clientes con y sin perfil y el riesgo de que el modelo aprenda la disponibilidad.
 - Mantener las nueve variables de referencia sin cambios durante el contraste. Antes de recomendar nuevas variables, medir si podemos reducir el bloque añadido.
 
-### Siguientes incrementos por planear
+### Segundo incremento completado · Comportamiento de pago
 
-El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) propone los siguientes contrastes en una ronda de LightGBM. Su ejecución requiere aprobación.
+El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) contrastó las siguientes señales con LightGBM. [Resultados](tasks.md#comparación-de-pagos).
 
 - Retirar por separado cuota reciente y pago relativo. La 003 midió su retirada conjunta.
 - Comparar frecuencia de pago positivo con cobertura total y parcial de cuotas usando montos del mismo periodo. Probar persistencia y regularidad por separado.
