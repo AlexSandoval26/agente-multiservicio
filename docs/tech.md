@@ -121,7 +121,7 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 
 ## Diseño inicial del agente · 008
 
-- [Especificación en revisión](../specs/008-agente-conversacional/spec.md). Primero se definirá y validará el dataset sintético con expectativas por turno y conversación.
+- [Especificación en curso](../specs/008-agente-conversacional/spec.md). El [primer incremento](../specs/008-agente-conversacional/tasks.md) implementa el dataset sintético versionado y la comparación inicial de recorridos con eventos de control.
 - Propuesta de integración · Gradio llama a la API FastAPI del agente. El backend ejecuta el flujo y consulta cobranza mediante MCP por Streamable HTTP.
 - La 007 aporta listados y scores. Deuda, elegibilidad, simulaciones, acuerdos y transferencia requieren contratos propios y respuestas sintéticas identificadas para el prototipo.
 - Propuesta de ejecución · Python 3.12, LangGraph para etapas y transiciones y Pydantic para contratos. La integración LLM acordada usa LiteLLM con OpenRouter. Dependencias y versiones se concretarán en el plan, con uv y bloqueo propio del servicio.
@@ -132,7 +132,7 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - Cada evento identificará conversación, turno, ejecución, etapa, intento, estado, fecha, transición y evidencia. El evaluador contrastará orden y resultados con el caso esperado.
 - Propuesta de trazas · MLflow para llamadas, duración, consumo disponible y evaluaciones vinculadas a versiones de grafo, prompt, modelo y dataset.
 - Las expectativas del dataset estarán reservadas al evaluador. El agente recibirá únicamente contexto autorizado y respuestas de servicios.
-- Configuración acordada · `.env` local excluido de Git y accesible desde el backend. Se propone `.env.example` con valores vacíos al implementar. Filtrar secretos de registros, prompts y respuestas.
+- Configuración local · El [archivo de ejemplo](../services/conversational-agent/.env.example) reserva `OPENROUTER_API_KEY` y `AGENT_LLM_MODEL`. Copiarlo a `.env` para las pruebas con OpenRouter. Git ignora el `.env` local. La carga desde el backend se implementará con el agente.
 - El plan concretará orden de turnos, recuperación, idempotencia, persistencia de eventos y comportamiento ante fallos de almacenamiento.
 
 ## Ejecución local

@@ -1,8 +1,8 @@
 # Feature 008 — Agente conversacional y evaluación por escenarios
 
-- Estado · Borrador para revisión.
+- Estado · En curso.
 - Componente · Sistema agéntico.
-- Etapa actual · Especificación inicial. El plan y las tareas se derivarán progresivamente con las plantillas del repositorio.
+- Primer incremento · Dataset y validación inicial. [Plan](plan.md) · [Tareas y evidencia](tasks.md).
 
 ## Objetivo
 
@@ -133,6 +133,5 @@
 
 ## Siguiente revisión
 
-- Revisar esta especificación y resolver las decisiones necesarias para el primer incremento del dataset.
-- Revisar el [borrador del plan del dataset](plan.md) y derivar las tareas con `specs/templates/tasks.md`.
-- La aprobación del plan precede a la generación del dataset y a la implementación, conforme a [AGENTS.md](../../AGENTS.md).
+- Revisar el dataset y resolver los criterios pendientes de negocio.
+- Revisar el [plan del primer flujo del agente](plan.md#segundo-incremento--primer-flujo-del-agente), centrado en E05 y la primera prueba con Gemma 4. [AGENTS.md](../../AGENTS.md)

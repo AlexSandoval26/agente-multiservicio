@@ -134,3 +134,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - **Identificación.** Se conservó la clave de cliente, obligación original y obligación actual porque ambos números pueden repetirse. La consulta exacta recibe un único `obligacion_id`. Si el agente conoce uno de los números, puede buscarlo directamente. Ante varias coincidencias recibe `409 obligacion_ambigua` y las referencias candidatas para aclarar la elección. [Pruebas de los dos tipos de búsqueda](../specs/007-consulta-obligaciones-propension/tasks.md#t05--r09--consulta-por-número)
 - **Monitoreo acordado.** El historial permite saber qué se consultó, por qué interfaz, qué estado devolvió y qué resultado recibió el consumidor. Al cambiar el lote se puede reconstruir la respuesta anterior. Los fallos de SQLite quedan en el registro técnico. [Pruebas del historial y reproducción](../specs/007-consulta-obligaciones-propension/tasks.md#reproducción)
 - **Pendientes.** Quedaron para otro incremento el flujo conversacional, la plataforma de despliegue y la actualización automática de resultados al registrar un modelo.
+
+## 008 · Dataset y validación inicial
+
+- Se generó un JSON reproducible con 17 conversaciones sintéticas en siete familias. El contrato registra expectativas y criterios pendientes por turno.
+- Pasaron nueve pruebas del dataset y del comparador con eventos de control. La [evidencia y los comandos](../specs/008-agente-conversacional/tasks.md) quedan vinculados a R01–R04.
+- El siguiente incremento integrará el agente con el contrato de evaluación y deberá obtener evidencia de conversaciones ejecutadas.

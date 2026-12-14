@@ -12,3 +12,6 @@
 **/__pycache__/
 **/.pytest_cache/
 *.py[cod]
+
+# Credenciales locales del agente.
+/services/conversational-agent/.env
