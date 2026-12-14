@@ -1,0 +1,143 @@
+"""Consultar el catálogo, validar, experimentar y evaluar versiones congeladas."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from catalog.datasets import ROOT, resolve, separate
+from contracts.recipe import load, validate
+from evaluation.metrics import evaluate
+from pipelines.build import build, grouped, origins
+from pipelines.cache import memory_cache
+from preparation.datasets import SPLITS
+from sampling.population import select
+from shared.schema import PERIOD, TARGET
+from tracking.local import Tracker
+from transformations.woe_report import report as woe_report
+
+
+def run_recipe(tracker, path, cache, lookup, profile, population=None):
+    cv = profile.get("cross_validation") if profile else None
+    internal = isinstance(cv, dict) and cv.get("strategy") != "none"
+    with tracker.start("internal" if internal else "validation") as run:
+        cfg = load(path)
+        data = lookup(cfg["dataset"]) if population is None else population.dataset
+        if cfg["dataset"] != data.name:
+            raise ValueError("La receta y la población deben usar el mismo dataset.")
+        recipe = validate(cfg, data.columns)
+        if population is None:
+            population = select(data, profile)
+        tracker.details(run, recipe, data, population)
+        directory = cache if population.persistent else None
+        predictions = []
+        for number, (fit, valid) in enumerate(population.pairs(), 1):
+            prefix = f"fold_{number}/" if internal else ""
+            fit_hash = (population.info["folds"][number - 1]["train"]["sha256"]
+                        if internal else population.info["train_hash"])
+            model = build(recipe, data, directory, run, selection=fit_hash, fold=prefix)
+            model.fit(*grouped(*fit))
+            tracker.woe(run, woe_report(model), prefix)
+            params = model["model"].get_params()
+            tracker.client.log_dict(run, {k: str(v) for k, v in params.items()}, prefix + "estimator.json")
+            tracker.client.log_dict(run, {"steps": origins(model)}, prefix + "steps.json")
+            X, y, _ = valid
+            scores = model.predict_proba(X)[:, 1]
+            predictions.append((y.to_numpy(), scores, X["meses_pago_observado_6m"].to_numpy()))
+
+        targets, probabilities, coverage = (np.concatenate(values) for values in zip(*predictions))
+        report, curve = evaluate(targets, probabilities, coverage)
+        tracker.results(run, report, curve)
+        if internal:
+            for number, values in enumerate(predictions, 1):
+                metrics, _ = evaluate(*values, threshold=report["threshold"])
+                tracker.client.log_dict(run, metrics, f"fold_{number}/metrics.json")
+                tracker.client.log_metric(run, "fold_f1", metrics["f1"], step=number)
+        else:
+            loaded = tracker.save(run, model, data, report["threshold"])
+            if not np.array_equal(loaded.predict_proba(X)[:, 1], scores):
+                raise ValueError("La recarga no reproduce los scores.")
+        return dict(run=run, **report), population
+
+
+def train_many(tracker, paths, cache, lookup=resolve, profile=None):
+    population = None
+    results = []
+    with memory_cache(enabled=cache is not None and len(paths) > 1):
+        for path in paths:
+            result, population = run_recipe(tracker, path, cache, lookup, profile, population)
+            results.append(result)
+    return results
+
+
+def train(tracker, path, cache, lookup=resolve, profile=None):
+    return train_many(tracker, [path], cache, lookup, profile)[0]
+
+
+def final(tracker, version, lookup=resolve):
+    with tracker.start("test") as run:
+        model, info = tracker.frozen(version)
+        data = lookup(info["dataset"])
+        if info["version"] != data.directory.name:
+            raise ValueError("La versión de datos cambió.")
+        tracker.client.log_param(run, "model_version", version)
+        frame = pd.read_csv(data.directory / "test.csv", dtype={"ID": "string", PERIOD: "string"})
+        if (list(frame) != ["ID", PERIOD, *data.columns, TARGET]
+                or set(frame[PERIOD]) != set(SPLITS["test"])
+                or frame.duplicated(["ID", PERIOD]).any()):
+            raise ValueError("Partición de prueba inválida.")
+        X, y, _ = separate(frame, data.columns)
+        scores = model.predict_proba(X)[:, 1]
+        report, curve = evaluate(y, scores, X["meses_pago_observado_6m"], info["threshold"])
+        tracker.results(run, report, curve)
+        return dict(run=run, **report)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("catalog").add_argument("dataset")
+    sub.add_parser("preview").add_argument("population", type=Path)
+    for action in ("validate", "run"):
+        command = sub.add_parser(action)
+        command.add_argument("recipe", type=Path, nargs="+" if action == "run" else None)
+        command.add_argument("--population", type=Path)
+        if action == "run":
+            command.add_argument("--no-cache", action="store_true")
+    compare = sub.add_parser("compare")
+    compare.add_argument("run_id")
+    compare.add_argument("reference")
+    sub.add_parser("freeze").add_argument("run_id")
+    sub.add_parser("final").add_argument("version", type=int)
+    args = parser.parse_args()
+    if args.action == "catalog":
+        result = resolve(args.dataset).summary()
+    elif args.action == "preview":
+        profile = load(args.population)
+        result = select(resolve(profile["dataset"]), profile).info
+    elif args.action == "validate":
+        cfg = load(args.recipe)
+        data = resolve(cfg["dataset"])
+        result = validate(cfg, data.columns).config
+        if args.population:
+            result = dict(recipe=result, population=select(data, load(args.population)).info)
+    else:
+        tracker = Tracker(ROOT / "reports/003-experimentos")
+        if args.action == "run":
+            profile = load(args.population) if args.population else None
+            cache = None if args.no_cache else ROOT / "data/transformed"
+            runs = train_many(tracker, args.recipe, cache, profile=profile)
+            result = runs[0] if len(runs) == 1 else runs
+        elif args.action == "compare":
+            result = tracker.compare(args.run_id, args.reference)
+        elif args.action == "freeze":
+            result = {"version": tracker.freeze(args.run_id)}
+        else:
+            result = final(tracker, args.version)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 # Plan — Feature 003
 
-**Borrador para aprobación** · [Especificación revisada](spec.md) · [Diseño vigente](../../docs/tech.md)
+**R01–R14 aprobados** · [R19–R22 aprobados](#selección-en-memoria) · [R15–R18 aplazados](#comparación-de-18-recetas) · [Especificación](spec.md)
 
 ## Diseño propuesto
 
@@ -60,7 +60,7 @@ Definir interfaces Python con `Protocol` y estructuras tipadas con `dataclass`. 
 
 ## Ejecución local
 
-Comandos previstos desde la raíz, una vez implementados. El catálogo funciona de forma independiente. El entrenamiento requiere almacenamiento local disponible. La interfaz es opcional y se detiene con Ctrl+C.
+Comandos desde la raíz. Usar `run` con datos reales tras confirmar las condiciones del protocolo. El catálogo funciona de forma independiente. El entrenamiento requiere almacenamiento local disponible. La interfaz es opcional y se detiene con Ctrl+C.
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/src/experiment.py catalog cuotas-pagos:v1
@@ -70,7 +70,13 @@ uv run --locked --project services/propensity mlflow server --host 127.0.0.1 --p
 uv run --locked --project services/propensity pytest services/propensity/tests -q -W error
 ```
 
-La consulta muestra la versión y su esquema. La validación muestra los pasos compatibles. La ejecución devuelve el identificador de MLflow. Reservar un comando separado de evaluación final que solo admita una versión congelada.
+La consulta muestra la versión y su esquema. La validación muestra los pasos compatibles. La ejecución devuelve el identificador de MLflow. Añadir `--no-cache` para repetir el cálculo completo.
+
+Con el mismo comando `experiment.py`, usar las siguientes operaciones.
+
+- `compare <run_id> <referencia_id>` enlaza dos validaciones. Solo calcula la diferencia de F1 si coinciden las versiones de datos. Completar las notas de la ejecución en MLflow con la interpretación y decisión.
+- `freeze <run_id>` registra el candidato validado y devuelve su versión.
+- `final <version>` abre diciembre con el modelo y umbral congelados. Reservarlo para la evaluación final.
 
 ## Validación
 
@@ -90,6 +96,124 @@ Vincular pruebas y ejecuciones con requisitos en las tareas tras aprobar el plan
 - Ejecución local sin despliegue. Registrar tiempos, fallos y reutilización por paso. Si MLflow no está disponible, detener el entrenamiento antes de producir resultados sin seguimiento.
 - Publicar resultados completos mediante escritura temporal y cambio de nombre. Ante corrupción de un intermedio, recalcular desde entradas verificadas. Ante datos fuente alterados, detener la ejecución.
 - Conservar las versiones previas. Para reproducir una ejecución, recuperar su receta, datos, código y entorno. Para revertir la selección, recuperar la versión anterior del modelo con su umbral.
+
+## Ampliación WoE aprobada
+
+- **R13** · Mantener `bins:v1` y la receta actual por grupos. Añadir a logística y XGBoost dos variantes de tabla completa, clásica sin suavizado y suavizada con 0,5. Configurar la estrategia en los contratos y distinguirla en la caché y en MLflow.
+- Las tablas completas usan las etiquetas de las propias filas de entrenamiento. Identificar ese riesgo en sus reseñas. Mantener la variante por grupos como referencia protegida frente a esa dependencia.
+- Ajustar mapas con agosto–octubre. Aplicarlos a noviembre sin recalcularlos. Reservar diciembre para el comando final con versión congelada. No sumar noviembre al ajuste.
+- **R14** · Publicar `woe.csv` con variable, mapa, intervalo, conteo, frecuencia, clases, tasa, WoE aplicado, contribución al IV y estado. Incluir los cortes exactos y documentar cero, faltantes y valores nuevos. Separar el IV descriptivo sin suavizar de cualquier estimación suavizada.
+- Para el clásico, registrar como inviable un intervalo observado con una sola clase. Para niveles sin observaciones, aplicar WoE neutro y marcar ausencia de soporte. Conservar la causa en la reseña.
+- **Verificación** · Contrastar el mapa clásico finito contra la tabla de entrenamiento de la Spec 002. Probar separación, categorías nuevas y ausencia de etiquetas de destino. Comprobar que cambiar de estrategia reutiliza los cortes e invalida la codificación. Verificar la tabla y la reseña en MLflow con datos sintéticos.
+
+## Selección en memoria
+
+**Plan aprobado · [R19–R22](spec.md#selección-en-memoria).** Implementar primero la selección compartida en `services/propensity/` y verificarla con casos sintéticos. Quedan fuera de este incremento los modelos adicionales, la comparación real y la optimización.
+
+### Configuración compartida
+
+Proponer un perfil TOML independiente de la receta. Ejemplo ilustrativo para seleccionar el 20 % de los clientes de entrenamiento con validación interna desactivada.
+
+```toml
+dataset = "cuotas-pagos:v1"
+
+[split]
+train = ["202308", "202309", "202310"]
+validation = ["202311"]
+test = ["202312"]
+oot = ["202401"]
+
+[sampling.train]
+strategy = "grouped"
+group_by = "cliente"
+fraction = 0.20
+seed = 42
+
+[sampling.validation]
+strategy = "full"
+
+[sampling.test]
+strategy = "full"
+
+[cross_validation]
+strategy = "none"
+```
+
+- Añadir `--population <perfil.toml>` a `experiment.py validate` y `run`. Rechazar discrepancias entre el dataset del perfil y el de la receta. Sin perfil, conservar las particiones completas y el comportamiento actual de las doce recetas.
+- Añadir `experiment.py preview <perfil.toml>` para mostrar conteos, cobertura y distribución de clases por mes antes y después de seleccionar, sin entrenar ni escribir muestras. Mostrar solo los periodos declarados para prueba e inferencia.
+- Usar las dependencias actuales. Definir contratos en `src/contracts/`, componentes en `src/sampling/` y pruebas equivalentes. Mantener la configuración en la raíz del servicio y las recetas independientes del perfil.
+
+### Componentes y límites
+
+1. **DataSplitter · R19.** Resolver el catálogo y verificar las huellas. Seleccionar meses disponibles de desarrollo por su periodo, conservando la separación cronológica. Consultar solo las particiones necesarias. Diciembre y enero mantienen sus roles reservados aunque se edite el perfil. El comando final conserva diciembre completo.
+2. **Sampler · R20.** Ofrecer población completa, aleatoria por fila, estratificada por clase, agrupada por cliente y estratificada por grupos. Aplicar la fracción a la unidad declarada. Ordenar las claves antes del sorteo y devolver posiciones en el orden original. En grupos estratificados aproximar la proporción de clases seleccionando clientes enteros y reportar las desviaciones. Rechazar fracciones inválidas y selecciones vacías.
+3. **CrossValidator · R21.** Admitir desactivado, K-Fold, estratificado, agrupado, estratificado por grupos y temporal expansivo. Exigir configuración explícita para activarlo. Distinguir separación por clientes de separación por tiempo. Validar número de grupos, clases y meses. Para cada pliegue, ajustar los pasos solo en su parte de entrenamiento, incluido el ajuste interno de WoE por cliente.
+4. **Ejecución · R21.** Separar la validación interna de la externa. En modo interno, evaluar únicamente los pliegues de entrenamiento y registrar sus resultados por separado. El contraste externo vuelve a ajustar la receta en la población de entrenamiento elegida y aplica el mapa aprendido al periodo externo. No usar las etiquetas externas para construir pliegues internos.
+
+### Trazabilidad y caché · R22
+
+- Reproducir la selección desde la versión del dataset, el perfil resuelto, la versión del selector y las semillas de muestreo y partición, independientes de la semilla del estimador. Compartir índices entre recetas de una misma ejecución.
+- Registrar en MLflow el perfil, conteos, fracciones efectivas y SHA-256 de claves ordenadas por rol y pliegue. Omitir identificadores, índices y filas individuales. No crear `data/samples/` ni cambiar `data/prepared/`.
+- Incluir la huella de la población de ajuste y el pliegue en la clave de cada transformación. Impedir que la caché persistente guarde matrices de muestras o pliegues. Reutilizar esos resultados solo en memoria. Mantener la caché existente para las particiones completas.
+- Comparar métricas como equivalentes solo si coinciden la versión de datos, las filas de evaluación y el protocolo. Señalar diferencias de entrenamiento y distinguir validación interna, externa y prueba.
+
+### Comprobaciones previstas
+
+- **R19–R20.** Probar periodos no contiguos, solapamientos, reservas, clientes con varias obligaciones y clases mixtas. Conciliar filas y clientes con la población de origen. Verificar que la vista previa no modifica archivos.
+- **R21.** Verificar aislamiento de clientes y orden temporal según el modo. Alterar etiquetas externas y comprobar que no cambian pliegues ni ajustes internos. Comprobar que el modo desactivado conserva el flujo actual.
+- **R22.** Repetir con dos recetas y distintas semillas de modelo. Confirmar la misma selección. Cambiar la población con igual cantidad de filas y verificar que una transformación anterior no se reutiliza. Revisar metadatos, ausencia de copias y compatibilidad de las doce recetas con la suite del servicio.
+
+## Comparación de 18 recetas
+
+**Aplazado** · [Requisitos R15–R18](spec.md#comparación-de-18-recetas). El protocolo temporal de esta sección queda como alternativa para una ronda posterior. No determina la estrategia de validación del perfil.
+
+### R15 · Seis recetas adicionales
+
+| Receta propuesta | Tratamiento | Referencia |
+| --- | --- | --- |
+| `random-forest:v1` | Originales | XGBoost |
+| `lightgbm:v1` | Originales | XGBoost |
+| `catboost:v1` | Originales numéricas | XGBoost |
+| `logistic-splines:v1` | Mediana, splines y escalamiento | Logística original y One-Hot |
+| `hist-gradient-boosting:v1` | Originales | XGBoost |
+| `extra-trees:v1` | Originales | Random Forest |
+
+- Incorporar LightGBM y CatBoost para CPU con uv. Verificar compatibilidad en Linux y fijar versiones en el manifiesto y bloqueo. Usar scikit-learn para las otras cuatro recetas.
+- Ampliar los contratos y el registro de estimadores. Rechazar nombres desconocidos en lugar de asignar XGBoost por defecto. Conservar la distinción entre cero y faltante. Evitar particiones internas aleatorias para validación.
+- Ajustar splines a montos, cambios y razones. Mantener conteos, frecuencias y antigüedad en una rama numérica. Contemplar columnas constantes y nudos repetidos. Registrar configuración efectiva, semilla y recursos de CPU.
+
+### R16 · Ejecución y comparación
+
+- Añadir `experiment.py batch` con una lista versionada de las 18 recetas. Validar antes del ajuste. Ejecutar en serie con un identificador de ronda en MLflow y conservar la vía individual `run`.
+- Verificar versión, periodos, claves y orden de evaluación. Detener el lote ante fallos de integridad o seguimiento. Aislar fallos de una receta, registrar la causa y marcar la ronda incompleta. Conservar los reintentos con nuevos identificadores.
+- Publicar tabla agregada y gráficos de F1 mensual, precisión frente a exhaustividad y calibración. Incluir F1 a 0,5, F1 al umbral elegido, precisión, exhaustividad, ROC-AUC, Average Precision, Brier, cobertura y tiempos de ajuste e inferencia. Incluir el preprocesamiento en la medición de inferencia.
+- Medir la brecha entre entrenamiento y validación al mismo umbral. Para WoE por grupos usar la matriz realmente entregada al estimador durante el ajuste. Identificar las métricas de entrenamiento como descriptivas.
+
+### R17 · Protocolo temporal propuesto para el lote
+
+| Ajuste | Evaluación | Uso |
+| --- | --- | --- |
+| Agosto | Septiembre | Primera comparación |
+| Agosto y septiembre | Octubre | Segunda comparación y estabilidad |
+| Agosto a octubre | Noviembre | Contraste de finalistas y elección del umbral definitivo |
+| Versión congelada | Diciembre | Prueba independiente fuera del lote |
+
+- Separar por mes calendario. Reajustar imputación, escalamiento, nudos, intervalos y WoE en cada bloque. Incluir en la caché la huella de la población de ajuste y sus meses. Mantener la exclusión por cliente en WoE por grupos.
+- Reunir por receta los scores de septiembre y octubre obtenidos fuera del ajuste. Elegir un único umbral exploratorio por F1 conjunto. Mostrar el rendimiento mensual a ese umbral y a 0,5. Señalar que ambos meses participaron en la selección.
+- Comparar los finalistas en noviembre con su umbral exploratorio fijo. Elegir por F1 de la clase 1 con los desempates de la sección 5. Después ajustar el umbral definitivo del candidato en noviembre y congelarlo. Separar ambos resultados en MLflow.
+
+### R18 · Selección progresiva
+
+1. Ejecutar las configuraciones iniciales sin búsqueda de hiperparámetros. Conservar la referencia constante en cada mes.
+2. Antes de descartar familias, comparar una alternativa por familia en septiembre y octubre. Variar regularización en logística y complejidad de los árboles. Fijar las alternativas en TOML antes de ejecutar.
+3. Proponer hasta cuatro finalistas por F1 conjunto. Documentar diferencias mensuales, precisión, coste e interpretabilidad. Justificar excepciones al orden y señalar si ningún candidato supera la constante.
+4. Revisar el aporte de variables según la sección 5 antes de consultar noviembre. Decidir con la evidencia si se justifica una búsqueda con Optuna. Su incorporación y presupuesto quedan para una ronda posterior.
+
+### Verificación prevista
+
+- R15–R16. Probar las 18 recetas sintéticas, recargar modelos, conciliar métricas con casos conocidos y comprobar en MLflow fallos, reintentos y comparaciones incompatibles.
+- R17. Cambiar etiquetas de meses posteriores y verificar que se conservan transformaciones y scores anteriores. Confirmar que el lote inicial no carga filas de noviembre, diciembre ni enero.
+- R18. Probar empates, ausencia de mejora frente a la constante y reproducibilidad de la selección. Documentar la limitación de contar con solo dos meses de comparación exploratoria.
 
 ## Decisiones pendientes
 

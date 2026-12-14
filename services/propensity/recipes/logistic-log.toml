@@ -1,0 +1,10 @@
+recipe = "logistic-log:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Evaluar logaritmos en montos no negativos."
+reference = "logistic:v1"
+model = "logistic:v1"
+seed = 42
+
+[branches.base]
+columns = "*"
+steps = ["log:v1", "median:v1", "scale:v1"]

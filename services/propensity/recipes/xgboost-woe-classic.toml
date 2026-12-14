@@ -1,0 +1,12 @@
+recipe = "xgboost-woe-classic:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Comparar la tabla clásica de entrenamiento con WoE por grupos."
+reference = "xgboost-woe:v1"
+model = "xgboost:v1"
+seed = 42
+strategy = "classic"
+alpha = 0.0
+
+[branches.base]
+columns = "*"
+steps = ["bins:v1", "woe:v1"]

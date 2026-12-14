@@ -1,0 +1,22 @@
+dataset = "cuotas-pagos:v1"
+
+[split]
+train = ["202308", "202309", "202310"]
+validation = ["202311"]
+test = ["202312"]
+oot = ["202401"]
+
+[sampling.train]
+strategy = "grouped"
+group_by = "cliente"
+fraction = 0.20
+seed = 42
+
+[sampling.validation]
+strategy = "full"
+
+[sampling.test]
+strategy = "full"
+
+[cross_validation]
+strategy = "none"

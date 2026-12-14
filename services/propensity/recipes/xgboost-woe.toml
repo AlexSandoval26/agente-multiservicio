@@ -1,0 +1,13 @@
+recipe = "xgboost-woe:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Comparar WoE con indicadores en árboles."
+reference = "xgboost-onehot:v1"
+model = "xgboost:v1"
+seed = 42
+strategy = "cross_fit"
+alpha = 0.5
+folds = 5
+
+[branches.base]
+columns = "*"
+steps = ["bins:v1", "woe:v1"]

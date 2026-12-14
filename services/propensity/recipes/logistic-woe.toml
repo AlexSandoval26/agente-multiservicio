@@ -1,0 +1,13 @@
+recipe = "logistic-woe:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Medir el aporte de WoE con los mismos cortes."
+reference = "logistic-onehot:v1"
+model = "logistic:v1"
+seed = 42
+strategy = "cross_fit"
+alpha = 0.5
+folds = 5
+
+[branches.base]
+columns = "*"
+steps = ["bins:v1", "woe:v1"]

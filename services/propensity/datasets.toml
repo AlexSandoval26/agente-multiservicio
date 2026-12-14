@@ -1,0 +1,4 @@
+# Publicar versiones nuevas sin cambiar el destino de las existentes.
+["cuotas-pagos:v1"]
+description = "Cuotas y pagos de los seis meses previos. 14 predictores de la Spec 002."
+version = "d8f20f55fbd577e7ee95ba3b94a597c8c1a1ba4fda5bfe8c779e6b693a193fa9"

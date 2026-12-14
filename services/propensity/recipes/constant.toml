@@ -1,0 +1,10 @@
+recipe = "constant:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Medir la referencia de predecir siempre 1."
+reference = "población completa"
+model = "constant:v1"
+seed = 42
+
+[branches.base]
+columns = "*"
+steps = ["identity:v1"]

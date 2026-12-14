@@ -1,6 +1,6 @@
 # Producto y alcance
 
-[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. Entrenamiento y agente pendientes.
+[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. [Experimentación reproducible](../specs/003-componentes-experimentacion/spec.md) en curso. Evaluación real y agente pendientes.
 
 ## Objetivo
 
@@ -15,11 +15,12 @@
 - Objetivo: aceptación de alguna opción preaprobada durante el siguiente mes de gestión.
 - Objetivo de negocio binario de aceptación. Confirmar cómo interpretar el interés sin aceptación y la oferta desconocida en la etiqueta suministrada.
 - Se conserva la etiqueta histórica y se versionan cuatro particiones temporales. Enero de 2024 queda reservado para inferencia sin etiqueta.
+- Las recetas comparten una [selección en memoria](../README.md#seleccionar-la-población-en-memoria) reproducible. Cambiar muestras o pliegues conserva la versión de datos. La validación interna es opcional y se limita al entrenamiento.
 - Se conservan las obligaciones sin historial. Queda pendiente confirmar la disponibilidad efectiva de datos y etiquetas al corte.
 - Antes de entrenar, evaluar variación mensual, estabilidad, asociación con la etiqueta y redundancia de las variables. Reservar diciembre para evaluación final.
 - Salida: score por obligación y mes, versión del modelo y clasificación con umbral documentado.
 - Uso: complementar la priorización por lotes existente y aportar contexto al agente.
-- Métrica principal: F1; mínimo y protocolo pendientes.
+- Métrica principal de los experimentos: F1 de la clase 1. Mínimo de negocio pendiente. El [protocolo temporal](../specs/003-componentes-experimentacion/spec.md#protocolo-temporal-propuesto) depende de la disponibilidad al corte.
 - Datos: usar exclusivamente la información suministrada para desarrollar el modelo.
 - Etapas: preparación, entrenamiento, evaluación e inferencia de un mes no visto.
 - MLOps: versionamiento, despliegue continuo y monitoreo.

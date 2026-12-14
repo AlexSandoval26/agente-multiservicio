@@ -1,0 +1,10 @@
+recipe = "xgboost-onehot:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Medir el efecto de agrupar valores antes de entrenar árboles."
+reference = "xgboost:v1"
+model = "xgboost:v1"
+seed = 42
+
+[branches.base]
+columns = "*"
+steps = ["bins:v1", "onehot:v1"]

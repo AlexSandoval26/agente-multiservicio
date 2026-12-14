@@ -1,0 +1,10 @@
+recipe = "logistic-onehot:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Comparar intervalos con valores continuos."
+reference = "logistic:v1"
+model = "logistic:v1"
+seed = 42
+
+[branches.base]
+columns = "*"
+steps = ["bins:v1", "onehot:v1"]

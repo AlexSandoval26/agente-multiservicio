@@ -2,17 +2,19 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 002 · Preparación de datos e ingeniería de variables](specs/002-preparacion-datos/spec.md) completada.** Disponibles las particiones y la validación estadística de los 14 predictores. El entrenamiento queda pendiente.
+**[Spec 003 · Componentes y experimentación](specs/003-componentes-experimentacion/spec.md) en curso.** Doce recetas probadas con datos sintéticos. La comparación sobre datos reales sigue pendiente.
 
 ## Por dónde empezar
 
+- [Seleccionar la población en memoria](#seleccionar-la-población-en-memoria)
+- [Revisar resultados en MLflow](#revisar-resultados-en-mlflow)
 - [Recomendaciones y predicción de enero](docs/recomendaciones.md)
 - [Producto y reglas](docs/product.md) · [Diseño técnico](docs/tech.md) · [Proceso y resultados](docs/process.md)
 - [Instrucciones del repositorio](AGENTS.md) · [Plantillas para nuevas especificaciones](specs/templates/)
 
 ## Código y pruebas
 
-Los cuatro comandos del servicio permanecen en [`src/`](services/propensity/src/). Cada carpeta funcional tiene su equivalente en [`tests/`](services/propensity/tests/). Las [plantillas HTML](services/propensity/src/templates/) se guardan juntas en `src/templates/`.
+Los comandos del servicio permanecen en [`src/`](services/propensity/src/). Cada carpeta funcional tiene su equivalente en [`tests/`](services/propensity/tests/). Las [plantillas HTML](services/propensity/src/templates/) se guardan juntas en `src/templates/`.
 
 | Función | Código | Pruebas |
 | --- | --- | --- |
@@ -20,6 +22,117 @@ Los cuatro comandos del servicio permanecen en [`src/`](services/propensity/src/
 | Preparación de datos | [preparation](services/propensity/src/preparation/) | [preparation](services/propensity/tests/preparation/) |
 | Validación estadística | [validation](services/propensity/src/validation/) | [validation](services/propensity/tests/validation/) |
 | Claves, rutas y huellas | [shared](services/propensity/src/shared/) | [shared](services/propensity/tests/shared/) |
+
+## Consultar datos y recetas
+
+Desde la raíz, consultar la versión validada y comprobar una receta sin ajustar modelos.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/experiment.py catalog cuotas-pagos:v1
+uv run --locked --project services/propensity python services/propensity/src/experiment.py validate services/propensity/recipes/logistic-woe.toml
+```
+
+- El [catálogo](services/propensity/datasets.toml) conserva las rutas de la Spec 002. Una nueva preparación puede generar otra huella al cambiar código o dependencias. No reasignar una versión publicada.
+- Las [recetas](services/propensity/recipes/) declaran ramas por columnas. Usar `columns = "*"` para todos los predictores o una lista explícita por rama. Los pasos se aplican en orden. Cada rama debe usar columnas distintas.
+- [Comandos de ejecución y MLflow](specs/003-componentes-experimentacion/plan.md#ejecución-local) · [Pruebas, resultados y pendientes](specs/003-componentes-experimentacion/tasks.md).
+
+## Seleccionar la población en memoria
+
+El [perfil de ejemplo](services/propensity/population.toml) toma el 20 % de los **clientes** de agosto a octubre y conserva sus obligaciones. Usa noviembre completo y deja la validación cruzada desactivada. Sin `--population`, las recetas siguen usando las particiones completas.
+
+Desde la raíz, revisar la selección y validar una receta sin entrenar. La vista previa muestra filas, clientes, clases, pagos observados y fracciones efectivas por mes.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/experiment.py preview services/propensity/population.toml
+uv run --locked --project services/propensity python services/propensity/src/experiment.py validate services/propensity/recipes/logistic.toml --population services/propensity/population.toml
+```
+
+En `[split]`, asignar meses de desarrollo en orden y sin solaparlos. Diciembre completo queda reservado para `final` y enero para inferencia. En `[sampling.train]` y `[sampling.validation]`, elegir una estrategia por partición.
+
+| `strategy` | Unidad | Otros campos |
+| --- | --- | --- |
+| `full` | Todas las filas | Ninguno |
+| `random` o `stratified` | Filas al azar o por clase | `fraction`, `seed` |
+| `grouped` o `stratified_grouped` | Clientes completos al azar o por composición de clases | `fraction`, `seed`, `group_by = "cliente"` |
+
+La cantidad se redondea al entero más cercano. Revisar `row_fraction`, `client_fraction` y `rate_change` en la vista previa. Las muestras pequeñas pueden dejar categorías de WoE clásico con una sola clase.
+
+### Validación interna opcional
+
+Para separar clientes entre pliegues, reemplazar el bloque `[cross_validation]` del perfil por este ejemplo.
+
+```toml
+[cross_validation]
+strategy = "stratified_group_kfold"
+group_by = "cliente"
+folds = 3
+seed = 42
+```
+
+- `group_kfold` y `stratified_group_kfold` separan clientes. Pueden mezclar meses. Para `kfold` o `stratified_kfold` quitar `group_by`.
+- `temporal` usa solo `folds` y `strategy`. Valida sobre los últimos meses de entrenamiento con los meses anteriores disponibles. Un cliente puede aparecer en meses distintos.
+- Con validación interna, `run` evalúa solo pliegues de entrenamiento. Para volver al contraste externo, dejar únicamente `strategy = "none"` en este bloque. Los grupos internos de WoE se configuran aparte en cada receta.
+
+Tras confirmar las condiciones de la evaluación real, se pueden pasar varias recetas en una ejecución para compartir la selección.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/experiment.py run services/propensity/recipes/logistic.toml services/propensity/recipes/xgboost.toml --population services/propensity/population.toml
+```
+
+En MLflow, filtrar por `tags.stage = 'internal'` o `tags.stage = 'validation'`. Abrir `population.json` para ver el perfil y las huellas. En validación interna, consultar `fold_1/metrics.json` y los demás pliegues. Solo la validación externa permite congelar un modelo.
+
+## Revisar resultados en MLflow
+
+Desde la raíz del repositorio, abrir la demostración sintética más reciente. La interfaz se ejecuta en [127.0.0.1:5000](http://127.0.0.1:5000). Detenerla con Ctrl+C.
+
+```bash
+demo=$(find reports -maxdepth 1 -type d -name '003-demo-*' -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)
+db="$demo/pytest/test_lifecycle0/tracking/mlflow.db"
+test -f "$db" && uv run --locked --project services/propensity mlflow server --host 127.0.0.1 --port 5000 --backend-store-uri "sqlite:///$db" --no-serve-artifacts
+```
+
+1. En **Experiments**, abrir `propensity-003`. La demostración contiene ocho validaciones completadas, un fallo intencional y una evaluación final sintética.
+2. Filtrar con `tags.stage = 'validation' AND attributes.status = 'FINISHED'`. Seleccionar las tres estrategias de un mismo modelo y pulsar **Compare**. Las dos ejecuciones de `logistic-woe:v1` prueban la repetición con y sin caché.
+3. Confirmar que coincidan `version` y `predictors`. Revisar `f1` al umbral elegido, `threshold`, `f1_half` al umbral 0,5, `precision` y `recall`. Consultar `observed_rows` y `missing_rows` antes de interpretar los resultados por historial.
+4. Abrir **Artifacts** en cada ejecución. Revisar `recipe.json` para los pasos configurados, `steps.json` para su origen y reutilización, y `candidate/metadata.json` para el umbral y las huellas. La etiqueta `reference_run` enlaza la comparación guardada. En **Notes** se puede completar la reseña.
+5. Mantener las ejecuciones de `test` fuera de la selección. Las métricas de la demostración solo comprueban el flujo técnico.
+
+### Comparar las tablas WoE
+
+En **Parameters**, revisar `strategy`. Cada receta de logística tiene una equivalente con prefijo `xgboost`.
+
+| Receta | Estrategia | Codificación de entrenamiento |
+| --- | --- | --- |
+| `logistic-woe-classic:v1` | `classic` | Mapa completo sin suavizar. Una categoría observada con una sola clase detiene la ejecución. |
+| `logistic-woe-smoothed:v1` | `smoothed` | Mapa completo con 0,5 añadido por clase en las categorías observadas. |
+| `logistic-woe:v1` | `cross_fit` | Cinco grupos por cliente. Cada grupo se codifica con los demás y suavizado de 0,5. |
+
+Las dos tablas completas incluyen la propia etiqueta de entrenamiento. Usarlas como controles experimentales por el riesgo de sobreajuste.
+
+Abrir **Artifacts → woe.csv** y filtrar por `variable` y `map`.
+
+- `train` contiene el mapa completo que se aplica a validación y, tras congelar el modelo, a prueba. Los mapas `fold_1` a `fold_5` corresponden al entrenamiento por grupos. No sumar mapas entre sí.
+- `interval` identifica el nivel o los límites exactos. Cero y ausencia tienen categorías propias. Los valores discretos nuevos caen en «Otros». Los extremos continuos usan los intervalos abiertos hacia infinito.
+- `count`, `frequency`, `zeros`, `ones` y `rate` describen la población del mapa. `woe` es el valor que reemplaza la categoría.
+- `iv_raw` y `iv_applied` son aportes al IV descriptivo y al IV con el tratamiento elegido. Con «separación», el IV descriptivo es infinito y la celda queda vacía. Con «sin soporte», el peso aplicado es cero y la categoría no aporta al IV.
+
+### Reproducir la demostración
+
+Los resultados locales quedan fuera de Git. Si falta la base, ejecutar la prueba en una carpeta nueva y repetir el comando anterior. Usar siempre una carpeta nueva porque pytest limpia su directorio temporal.
+
+```bash
+mkdir -p reports
+demo=$(mktemp -d "$PWD/reports/003-demo-XXXXXXXX") && uv run --locked --project services/propensity pytest services/propensity/tests/tracking/test_runs.py -q -W error --basetemp "$demo/pytest"
+```
+
+### Consultar experimentos reales
+
+Tras la primera ejecución real, detener la demostración y abrir la base independiente del servicio. Si aún no existe, el comando no inicia el servidor.
+
+```bash
+db=reports/003-experimentos/mlflow.db
+test -f "$db" && uv run --locked --project services/propensity mlflow server --host 127.0.0.1 --port 5000 --backend-store-uri "sqlite:///$db" --no-serve-artifacts
+```
 
 ## Reportes locales
 

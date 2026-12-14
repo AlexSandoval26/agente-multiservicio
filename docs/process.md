@@ -36,6 +36,14 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - La frecuencia de pagos positivos en seis meses alcanzó el mayor IV en cada mes analizado. Las cuotas medias de tres y seis meses comparten información. Conviene comparar su aporte individual.
 - Conservamos todos los predictores. La [matriz de recomendaciones y las pruebas](../specs/002-preparacion-datos/tasks.md#validación-estadística) orientan los experimentos sin anticipar su rendimiento.
 
+## 003 · Componentes y seguimiento en curso
+
+- Vinculamos `cuotas-pagos:v1` a la publicación validada. Las tres carpetas locales contienen CSV idénticos según `cmp`, con manifiestos distintos. Conservamos su procedencia.
+- Probamos las ocho recetas con datos sintéticos. Comprobamos la reutilización de intervalos entre One-Hot y WoE y la reproducción de scores tras recargar el modelo.
+- Verificamos el historial de MLflow tras reiniciar. La [evidencia](../specs/003-componentes-experimentacion/tasks.md) distingue las pruebas técnicas de la comparación predictiva pendiente.
+- Ampliamos la matriz a doce recetas. Contrastamos el WoE clásico con la tabla de entrenamiento de la Spec 002 y publicamos los mapas en las ejecuciones sintéticas. Las variantes de tabla completa pueden sobreajustar al incluir la etiqueta de cada fila.
+- Separamos el perfil de población de las recetas. Con el ejemplo de muestreo por cliente, la [vista previa](../specs/003-componentes-experimentacion/tasks.md#selección-en-memoria) conservó el 20,16 % de las filas de entrenamiento. La proporción de etiqueta 1 pasó de 48,04 % a 48,16 %. Esta comparación describe la muestra y no mide el rendimiento del modelo.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.

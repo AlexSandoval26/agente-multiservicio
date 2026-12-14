@@ -1,0 +1,10 @@
+recipe = "xgboost:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Medir el aporte de árboles sobre valores originales."
+reference = "logistic:v1"
+model = "xgboost:v1"
+seed = 42
+
+[branches.base]
+columns = "*"
+steps = ["identity:v1"]

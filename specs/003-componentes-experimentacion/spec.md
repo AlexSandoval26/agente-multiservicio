@@ -1,6 +1,6 @@
 # Feature 003 — Componentes reutilizables y experimentación reproducible
 
-- **Estado** · Especificación revisada y aprobada. [Plan técnico](plan.md) pendiente de aprobación.
+- **Estado** · En curso. R01–R14 y [R19–R22](plan.md#selección-en-memoria) implementados para pruebas. Comparación real pendiente. [Tareas vigentes](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -17,7 +17,7 @@ Permitir que el equipo de modelado combine componentes en recetas, cambie una et
 
 ## Entradas y salidas
 
-- **Datos** · Versión validada de las cuatro particiones y los 14 predictores del manifiesto. Se propone el nombre `cuotas-pagos:v1`. La carpeta `preliminar/` queda excluida.
+- **Datos** · Versión validada de las cuatro particiones y los 14 predictores del manifiesto. Referencia `cuotas-pagos:v1`. La carpeta `preliminar/` queda excluida.
 - **Unidad** · Cliente, obligación original, obligación actual y mes de gestión. Conservar las filas sin historial. Reservar ID y periodo para trazabilidad.
 - **Respuesta** · Predecir `var_rpta_alt` del siguiente mes de gestión. Mantener la etiqueta histórica mientras se aclara su interpretación como aceptación.
 - **Receta** · Nombre, versión, datos, componentes y sus versiones, conexiones, columnas, parámetros y semillas aplicables.
@@ -40,7 +40,7 @@ Permitir que el equipo de modelado combine componentes en recetas, cambie una et
 | --- | --- | --- | --- |
 | R05 · Ajuste | Una transformación que aprende parámetros | Se ajusta y aplica a otra partición | Solo aprende del entrenamiento autorizado. Guarda el estado y el esquema de salida. Aplica ese estado sin exigir la etiqueta de destino. |
 | R06 · Categorización | Ceros, faltantes, extremos y valores nuevos | Se aplican los intervalos aprendidos | Se distinguen cero y ausencia. Cada valor recibe el tratamiento declarado. Los mismos intervalos pueden alimentar One-Hot o WoE. |
-| R07 · WoE | Una codificación que usa la respuesta | Se generan valores de entrenamiento y validación | Se evita que la propia etiqueta determine la codificación de la fila. Se documentan el ajuste, el suavizado y los casos sin soporte. Cambiar las etiquetas de validación conserva las transformaciones y los scores. |
+| R07 · WoE por grupos | Una codificación que usa la respuesta | Se generan valores de entrenamiento y validación | Se evita que la propia etiqueta determine la codificación de la fila. Se documentan el ajuste, el suavizado y los casos sin soporte. Cambiar las etiquetas de validación conserva las transformaciones y los scores. |
 | R08 · Reutilización | Un resultado intermedio determinista | Otra receta solicita el mismo paso | Se verifica su integridad y la coincidencia de entradas, población de ajuste, código, entorno, parámetros y semilla. Un cambio invalida el paso y sus dependientes. Se identifica el origen de cada resultado reutilizado. |
 
 ### Seguimiento y selección
@@ -83,9 +83,41 @@ Para los candidatos seleccionados, contrastar los 14 predictores con los 11 reco
 - Dos recetas que compartan la categorización y cambien la codificación. Comparar la ejecución con reutilización frente al cálculo completo.
 - Repetición de una receta y recarga del modelo. Vincular cada comprobación con su requisito y los identificadores de ejecución.
 
+## Ampliación WoE aprobada
+
+Conservar la categorización previa y comparar tres formas de asignar el WoE por categoría. La variante por grupos mantiene R07. Las dos variantes de tabla completa son controles experimentales que tienen una excepción aprobada al aislamiento de la propia etiqueta dentro de entrenamiento.
+
+| Requisito | Dado | Cuando | Entonces |
+| --- | --- | --- | --- |
+| R13 · Variantes | Los mismos intervalos y filas de entrenamiento | Se elige WoE clásico, suavizado o por grupos | Cada receta identifica su estrategia. Solo entrenamiento define los cortes y mapas. Validación y prueba reciben el mapa completo de entrenamiento sin aportar etiquetas. |
+| R14 · Tabla | Una ejecución WoE | Se revisan sus artefactos en MLflow | Se distinguen el mapa completo y, cuando corresponda, los mapas por grupo. Se pueden verificar límites, frecuencias, clases, tasa, WoE, IV y tratamiento de ausencias sin datos individuales. |
+
+## Selección en memoria
+
+**R19–R22 · Antes de experimentar.** Compartir una configuración de población entre recetas. Cambiar periodos, fracción, semilla o validación interna conserva la versión publicada de los datos. Los índices de la selección viven en memoria durante la ejecución.
+
+| Requisito | Dado | Cuando | Entonces |
+| --- | --- | --- | --- |
+| R19 · Particiones | Un dataset verificado y un perfil de población | Se asignan meses a cada uso | Se rechazan periodos ausentes, repetidos, solapados o fuera de orden. Solo la evaluación final puede leer filas de diciembre. Enero se reserva para inferencia. |
+| R20 · Muestreo | Una partición habilitada | Se aplica una estrategia con semilla propia | Se conservan alineadas claves, variables y etiquetas. En muestreo por cliente se incluyen todas sus obligaciones y meses de la partición. Se informa la fracción efectiva de clientes y filas. |
+| R21 · Validación interna | Una selección de entrenamiento | Se activa o desactiva la validación cruzada | Los pliegues se generan exclusivamente dentro de entrenamiento. Cada ajuste aprende sus transformaciones de nuevo. En modos agrupados ningún cliente aparece en ambos lados de un pliegue. |
+| R22 · Reproducción | Dos recetas con el mismo perfil y datos | Se repite la selección | Coinciden las filas ordenadas y los pliegues aunque cambie el estimador. Se registran configuración, huellas y agregados. No se generan CSV, listas persistentes de índices ni versiones adicionales de datos. |
+
+## Comparación de 18 recetas
+
+**Propuesta R15–R18 aplazada** · Revisar la matriz y el protocolo después de R19–R22. Conservar `cuotas-pagos:v1`, los 14 predictores y las mismas filas de evaluación en la ronda inicial.
+
+| Requisito | Dado | Cuando | Entonces |
+| --- | --- | --- | --- |
+| R15 · Recetas | Las doce recetas actuales | Se añaden cinco estimadores y logística con splines | Las 18 recetas se pueden validar y ejecutar individualmente o en lote. Cada intento queda registrado. |
+| R16 · Comparación | Una ronda en MLflow | Se consultan resultados y fallos | Se distinguen el efecto del umbral, la discriminación, la calidad de las probabilidades, la cobertura y los tiempos. Cada resultado enlaza su ejecución. |
+| R17 · Estabilidad | Meses sucesivos disponibles al corte | Se evalúa una receta por mes | Cada ajuste usa solo meses anteriores. Se identifica la población de cada transformación. Diciembre y enero permanecen aislados. |
+| R18 · Selección | Resultados iniciales y ajuste exploratorio | Se eligen finalistas | Se documentan las diferencias frente a la constante, la estabilidad y los motivos de selección o descarte antes de consultar noviembre. |
+
+El [protocolo de la nueva ronda](plan.md#comparación-de-18-recetas) propone limitar el uso de noviembre a los finalistas. Los resultados históricos del protocolo individual se conservan por separado.
+
 ## Preguntas pendientes
 
 - ¿Cómo interpretar el interés sin aceptación y la oferta desconocida? ¿Cuál es la unidad definitiva de negocio?
 - ¿Cuándo se publican los históricos y maduran las etiquetas?
 - ¿Qué F1 mínimo se exige y cómo resolver empates entre candidatos y umbrales?
-- ¿Qué formato de receta, estrategia de ajuste de WoE y criterios de reproducibilidad se adoptarán en el plan técnico?

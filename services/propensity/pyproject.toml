@@ -7,6 +7,12 @@ dependencies = [
     "pandas==3.1.2",
     "openpyxl==3.1.5",
     "plotly[express]==7.2.0",
+    "scikit-learn==1.10.0",
+    "xgboost-cpu==3.4.1",
+    "mlflow==3.18.1",
+    "joblib==1.6.0",
+    "numpy==2.5.5",
+    "sqlalchemy<2.1",
 ]
 
 [tool.uv]

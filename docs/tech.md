@@ -7,7 +7,7 @@
 - [Las plantillas HTML](../services/propensity/src/templates/) se versionan en `src/templates/`. Cada generador registra la huella de su plantilla junto a las del código.
 - [Código y pruebas por función](../README.md#código-y-pruebas) en `services/propensity/`. Los comandos están en la raíz de `src/`. Las pruebas comparten datos sintéticos mediante `tests/conftest.py`.
 - `shared/schema.py` centraliza columnas y claves. `shared/provenance.py` calcula las huellas con rutas relativas al servicio. Mover el código cambia el identificador de una nueva ejecución aunque los CSV coincidan.
-- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) a partir de los originales. Entrenamiento e inferencia pendientes.
+- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) y [experimentación local](../specs/003-componentes-experimentacion/plan.md). Evaluación real e inferencia de enero pendientes.
 
 ## Datos para modelado
 
@@ -18,6 +18,18 @@
 - `validate_features.py` ejecuta `validation/analysis.py` y `validation/feature_stats.py` para verificar la versión y calcular estadísticas mensuales e intervalos de entrenamiento. Publica [métricas e informe interactivo](../specs/002-preparacion-datos/plan.md#validación-estadística-de-variables) en `reports/002-validacion/<version>/`.
 - El análisis contrasta noviembre, omite las filas de diciembre y separa el diagnóstico de enero de las recomendaciones.
 - Ajustar las transformaciones aprendidas únicamente en entrenamiento. Reservar diciembre para la evaluación final y enero para inferencia.
+
+## Componentes y experimentos
+
+- [Perfil de población](../services/propensity/population.toml) independiente de las recetas. [DataSplitter, Sampler y CrossValidator](../services/propensity/src/sampling/) operan sobre posiciones en memoria. El muestreo estratificado por cliente distribuye cuotas proporcionales entre grupos de igual número de filas y positivos. El reparto por restos mayores conserva la cantidad de clientes solicitada y aproxima la proporción de clases.
+- Las recetas de una invocación comparten posiciones. La caché de transformaciones para muestras y pliegues se limita a esa ejecución. Para particiones completas se conserva la caché en disco. La clave incluye la versión, las filas ordenadas de ajuste y el pliegue.
+- MLflow almacena el perfil resuelto, conteos y huellas en `population.json`. La comparación calcula diferencias de F1 solo entre ejecuciones de la misma etapa con versión, evaluación y protocolo coincidentes. Las diferencias de entrenamiento se indican por separado.
+- En validación interna cada pliegue ajusta su pipeline, incluido WoE, exclusivamente con sus filas de entrenamiento. Se elige un umbral exploratorio común sobre las predicciones de los pliegues excluidos. Las métricas por pliegue usan ese umbral. No se registra un candidato congelable en esta etapa.
+- [Catálogo](../services/propensity/datasets.toml) y [recetas TOML](../services/propensity/recipes/) en la raíz del servicio. Los [contratos](../services/propensity/src/contracts/recipe.py) permiten ramas secuenciales independientes que se unen antes del estimador. El formato impide ciclos.
+- [Composición](../services/propensity/src/pipelines/build.py) con Pipeline y ColumnTransformer. La caché de ajuste en `data/transformed/` identifica cada paso por sus entradas, configuración, semilla, código y entorno. El manifiesto conserva esquema, huella y ejecución de origen.
+- [WoE](../services/propensity/src/transformations/features.py) aplica intervalos aprendidos sobre entrenamiento y admite tabla clásica, suavizada y por grupos de clientes. La estrategia, el suavizado y los grupos distinguen la codificación en caché. Los intervalos se reutilizan. El [informe agregado](../README.md#comparar-las-tablas-woe) distingue el mapa completo y los mapas por grupo.
+- [MLflow local](../services/propensity/src/tracking/local.py) conserva metadatos en SQLite y artefactos en `reports/003-experimentos/`. Los ensayos registran métricas agregadas y los candidatos guardan el pipeline de joblib junto al umbral. El registro de modelos apunta al directorio del candidato. Usar exclusivamente artefactos locales propios y conservar juntos base y archivos.
+- El entorno bloqueado usa XGBoost para CPU. SQLAlchemy queda en la serie 2.0 por la advertencia de obsolescencia al iniciar MLflow con 2.1 y pruebas estrictas.
 
 ## Servicios propuestos
 
@@ -66,7 +78,7 @@
 ## Candidatas de observabilidad
 
 - [OpenTelemetry](https://opentelemetry.io/docs/concepts/signals/): instrumentación.
-- [MLflow Tracing](https://mlflow.org/docs/latest/genai/tracing/): trazas del agente; evaluar MLflow también para experimentación y registro.
+- [MLflow Tracing](https://mlflow.org/docs/latest/genai/tracing/): trazas del agente. El seguimiento local de experimentos ya usa MLflow.
 - [Prompt Registry](https://mlflow.org/docs/latest/genai/prompt-registry/): versiones de prompts.
 - Adopción pendiente de verificar integración, persistencia y coste con el stack elegido.
 

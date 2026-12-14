@@ -1,0 +1,12 @@
+recipe = "logistic-woe-smoothed:v1"
+dataset = "cuotas-pagos:v1"
+hypothesis = "Medir el efecto de suavizar la tabla completa de entrenamiento."
+reference = "logistic-woe-classic:v1"
+model = "logistic:v1"
+seed = 42
+strategy = "smoothed"
+alpha = 0.5
+
+[branches.base]
+columns = "*"
+steps = ["bins:v1", "woe:v1"]
