@@ -1,0 +1,251 @@
+"""Cerrar la 005. Comando versionado por separado del código de ajuste congelado."""
+import fcntl
+import hashlib
+import json
+from contextlib import contextmanager
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+import numpy as np
+import pandas as pd
+
+from catalog.datasets import ROOT, resolve
+from evaluation.metrics import evaluate
+from evaluation.optimization import read, save
+from pipelines.cache import digest
+from preparation.datasets import SPLITS, read_targets
+from preparation.optimization import FIELDS, previous
+from preparation.payment_behavior import OTHER, behavior, read_payments
+from preparation.remaining import ids, read_source
+from sampling.population import key_digest
+from sampling.selection import clients
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import PERIOD, TARGET
+from tracking.local import EXPERIMENTS, REGISTRY, Tracker
+from validation.analysis import read_split
+
+RUN = "feac5d7256f14bbe9852ce899d50b68a"
+BASE = ROOT / "reports/005-optimizacion"
+OUTPUT = BASE / "final"
+RAW = ROOT / "data/raw"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+@contextmanager
+def exclusive(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / ".lock").open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def sources(data):
+    paths = {}
+    for role, info in data.manifest["inputs"].items():
+        path = RAW / info["file"]
+        require(fingerprint(path, RAW) == info, f"Cambió la fuente {role}.")
+        paths[role] = path
+    return paths
+
+
+def enrich(frames, paths, columns):
+    """Compartir lectura de históricos. Cada obligación conserva su corte M−1."""
+    keys = pd.concat([f[["ID", PERIOD]] for f in frames], ignore_index=True)
+    periods = pd.PeriodIndex(keys[PERIOD].unique(), freq="M")
+    start = (periods.min() - 6).strftime("%Y%m")
+    stop = periods.max().strftime("%Y%m")
+    history, _ = read_payments(paths["history"], pd.Index(clients(keys).unique()), start, stop, 90000)
+    extra = [behavior(keys, history)[[OTHER]]]
+    del history
+    months = (periods - 1).strftime("%Y%m").tolist()
+    for role, numeric, categories in [("development", ["dias_mora_fin"], FIELDS["development"][1:]),
+                                      ("history", [], FIELDS["history"] + ["marca_pago"])]:
+        raw, _ = read_source(paths[role], role, pd.Index(ids(keys, role).unique()), months, numeric, categories)
+        extra.append(previous(keys, raw, role))
+    base = pd.concat([f[columns] for f in frames], ignore_index=True)
+    require(all(v.index.equals(base.index) for v in extra), "Cruce desalineado.")
+    matrix = pd.concat([base, *extra], axis=1, verify_integrity=True)
+    cuts = np.cumsum([0] + [len(f) for f in frames])
+    return [matrix.iloc[a:b].reset_index(drop=True) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]
+
+
+def predict(model, x):
+    p = model.predict_proba(x)[:, 1]
+    require(len(p) == len(x) and np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all(),
+            "Probabilidades inválidas.")
+    return p
+
+
+def replay(data, model, paths, reference):
+    frame = read_split(data.directory, data.manifest, "validation")
+    require(key_digest(frame) == reference["keys"] and len(frame) == reference["rows"], "Cambió noviembre.")
+    x, = enrich([frame], paths, data.columns)
+    scores = predict(model, x)
+    require(hashlib.sha256(scores.tobytes()).hexdigest() == reference["scores"],
+            "Las probabilidades de noviembre no coinciden.")
+
+
+def version(tracker):
+    versions = tracker.client.search_model_versions(f"name = '{REGISTRY}'")
+    existing = [v for v in versions if v.run_id == RUN]
+    require(len(existing) <= 1, "Hay versiones duplicadas.")
+    if existing:
+        return str(existing[0].version)
+    require(not versions, "Ya existe otra versión del modelo.")
+    return str(tracker.freeze(RUN))
+
+
+def test_frame(data):
+    frame = pd.read_csv(data.directory / "test.csv", dtype={"ID": "string", PERIOD: "string"})
+    require(list(frame) == ["ID", PERIOD, *data.columns, TARGET]
+            and set(frame[PERIOD]) == set(SPLITS["test"])
+            and len(frame) == data.manifest["outputs"]["test"]["rows"]
+            and frame.ID.is_unique and frame.ID.notna().all() and set(frame[TARGET]) == {0, 1},
+            "Partición de diciembre inválida.")
+    return frame
+
+
+def submission(ids_expected, scores, threshold, path):
+    require(ids_expected.is_unique and ids_expected.str.fullmatch(r"[^#]+#[^#]+#[^#]+").fillna(False).all(),
+            "IDs inválidos.")
+    require(len(scores) == len(ids_expected) and np.isfinite(scores).all()
+            and ((scores >= 0) & (scores <= 1)).all(), "Puntuación inválida.")
+    labels = (scores >= threshold).astype(int)
+    result = pd.DataFrame({"ID": ids_expected, TARGET: labels, "Prob_uno": scores})
+    tmp = path.with_suffix(".tmp")
+    result.to_csv(tmp, encoding="utf-8", index=False, float_format="%.5f", lineterminator="\n")
+    check = pd.read_csv(tmp, dtype="string", keep_default_na=False, encoding="utf-8")
+    p = check.Prob_uno.astype(float).to_numpy()
+    require(list(check) == ["ID", TARGET, "Prob_uno"] and check.ID.tolist() == ids_expected.tolist()
+            and check.Prob_uno.str.fullmatch(r"[01]\.\d{5}").all()
+            and ((p >= 0) & (p <= 1)).all() and np.isfinite(scores).all()
+            and np.allclose(p, scores, atol=.000005000001, rtol=0)
+            and np.array_equal(check[TARGET].astype(int), labels)
+            and np.array_equal(p >= threshold, labels), "Falló la validación del CSV.")
+    require(not path.exists() or path.read_bytes() == tmp.read_bytes(), "Existe una entrega distinta.")
+    tmp.replace(path)
+    return dict(**fingerprint(path, path.parent), rows=len(result), positive=int(labels.sum()))
+
+
+def evaluate_once(folder, identity, compute):
+    """Recuperar el resultado antes de publicar o reintentar el registro en MLflow."""
+    path = folder / "evaluation.json"
+    if not path.exists():
+        report, curve = compute()
+        save(path, dict(identity=identity, metrics=report, curve=curve))
+    result = read(path)
+    require(result["identity"] == identity, "Diciembre ya se evaluó con otra versión.")
+    return result
+
+
+def publish(tracker, result):
+    identity = result["identity"]
+    client = tracker.client
+    runs = client.search_runs([tracker.experiment], "tags.stage = 'test'")
+    require(len(runs) <= 1, "Prueba duplicada.")
+    if runs:
+        record = runs[0]
+        run = record.info.run_id
+        require(record.data.tags.get("identity") == digest(identity), "Otra prueba registrada.")
+        if record.info.status == "FINISHED":
+            require(record.data.metrics == result["metrics"], "Métricas inconsistentes.")
+            return run
+    else:
+        run = client.create_run(tracker.experiment, tags={"stage": "test", "identity": digest(identity),
+                                "mlflow.runName": "EXP-125 · diciembre 2023", "feature": "005"}).info.run_id
+    for key, value in identity.items():
+        client.log_param(run, key, value)
+    existing = client.get_run(run).data.metrics
+    for key, value in result["metrics"].items():
+        if key in existing:
+            require(existing[key] == value, "Métrica de diciembre incompatible.")
+        else:
+            client.log_metric(run, key, value)
+    client.log_dict(run, result["curve"], "precision-recall.json")
+    client.log_dict(run, read(OUTPUT / "freeze.json"), "freeze.json")
+    client.set_terminated(run)
+    return run
+
+
+def close():
+    tracker = Tracker(ROOT / "reports/003-experimentos", EXPERIMENTS["delivery"])
+    record, folder = tracker.candidate(RUN)
+    model, info = tracker.load(RUN)
+    reference = read(BASE / "november.json")
+    require(reference["run"] == RUN and reference["candidate"] == digest(info)
+            and record.data.params["evaluation_hash"] == reference["keys"]
+            and read(folder.parent / "decision.json")["selected"] == [RUN], "Selección incompatible.")
+    data = resolve(info["dataset"])
+    require(info["version"] == data.directory.name, "Cambió el conjunto preparado.")
+    paths = sources(data)
+    threshold = info["threshold"]
+    code = fingerprint(Path(__file__).resolve(), SERVICE)
+    freeze = OUTPUT / "freeze.json"
+    if not freeze.exists():
+        print("Reconstruyendo noviembre", flush=True)
+        replay(data, model, paths, reference)
+        archive = OUTPUT / "source.zip"
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
+            for name, expected in read(folder.parent / "code.json").items():
+                require(fingerprint(SERVICE / name, SERVICE)["sha256"] == expected, "Código alterado.")
+                bundle.write(SERVICE / name, name)
+            for name in ("src/finalize", "tests/evaluation/check_final_reference.py",
+                         "population.toml", "datasets.toml", "experiments.toml", "optimization.toml"):
+                bundle.write(SERVICE / name, name)
+        number = version(tracker)
+        save(freeze, dict(model_version=number, candidate=info, reference=reference, inference=code,
+                          archive=fingerprint(archive, OUTPUT),
+                          sources=data.manifest["inputs"], recipe=read(folder.parent / "recipe.json")))
+    frozen = read(freeze)
+    require(frozen["candidate"] == info and frozen["reference"] == reference
+            and frozen["inference"] == code and frozen["sources"] == data.manifest["inputs"]
+            and frozen["archive"] == fingerprint(OUTPUT / "source.zip", OUTPUT),
+            "Cambió la versión congelada.")
+    number = frozen["model_version"]
+    model, metadata = tracker.frozen(number)
+    require(metadata == info, "Modelo incompatible.")
+    identity = dict(model_version=number, source_run=RUN, threshold=threshold,
+                    test_hash=data.manifest["outputs"]["test"]["sha256"], candidate=digest(info))
+    print("Modelo congelado", number, flush=True)
+    january = read_split(data.directory, data.manifest, "oot")
+    template = read_targets(paths["oot"], SPLITS["oot"], paths["template"])
+    require(template.ID.tolist() == january.ID.tolist(), "Orden de enero incompatible.")
+    csv = OUTPUT / "resultado_prueba.csv"
+    receipt = OUTPUT / "delivery.json"
+    january_x = None
+
+    def compute():
+        nonlocal january_x
+        previous_runs = tracker.client.search_runs(
+            [e.experiment_id for e in tracker.client.search_experiments()], "tags.stage = 'test'")
+        require(not previous_runs, "Ya existe una prueba en MLflow. Recuperar su evidencia.")
+        december = test_frame(data)
+        print("Reconstruyendo históricos de diciembre y enero", flush=True)
+        x, january_x = enrich([december, january], paths, data.columns)
+        scores = predict(model, x)
+        return evaluate(december[TARGET].to_numpy(), scores, x["meses_pago_observado_6m"].to_numpy(), threshold)
+
+    result = evaluate_once(OUTPUT, identity, compute)
+    run = publish(tracker, result)
+    if receipt.exists():
+        manifest = read(receipt)
+        require(manifest["test_run"] == run and manifest["sha256"] == fingerprint(csv, OUTPUT)["sha256"],
+                "La entrega ya publicada cambió.")
+    else:
+        if january_x is None:
+            january_x, = enrich([january], paths, data.columns)
+        scores = predict(model, january_x)
+        manifest = submission(template.ID, scores, threshold, csv)
+        manifest.update(test_run=run, **identity)
+        save(receipt, manifest)
+    tracker.client.log_dict(run, manifest, "delivery.json")
+    print(json.dumps(dict(delivery=manifest, metrics=result["metrics"]), indent=2))
+
+
+if __name__ == "__main__":
+    with exclusive(OUTPUT):
+        close()

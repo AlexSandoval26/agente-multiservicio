@@ -6,7 +6,9 @@
 - [x] T02 · R04–R05. Comparar nueve referencias, ajustar hasta doce variantes y conciliar el presupuesto en MLflow.
 - [x] T03 · R06. Revisar las tasas por obligación y la dirección de las predicciones.
 - [x] T04 · R07. Reentrenar los controles y finalistas con toda la población y reproducir la decisión.
-- [ ] T05 · R08–R09. Tras revisión separada, reconstruir noviembre, congelar y evaluar diciembre una sola vez.
+- [x] T05 · R08–R09. Reconstruir noviembre, congelar y evaluar diciembre una sola vez.
+- [x] T06 · R10. Generar y conciliar el archivo de predicción de enero.
+- [x] T07 · R11. Revisar el umbral, reajustar y conciliar la segunda entrega de enero.
 
 ## Evidencia
 
@@ -75,3 +77,61 @@ uv run --locked --project services/propensity python -W error services/propensit
 
 - Revisar la candidata, la disponibilidad de las fuentes, la maduración de la etiqueta y la tolerancia de negocio antes de T05.
 - Diciembre permanece reservado. La meta F1 ≥ 0,715 corresponde al OOT de enero y requiere calificación externa.
+
+## Segundo incremento · Cierre y entrega
+
+### T05 · R08–R09
+
+- La ejecución seleccionada conserva el ajuste de agosto a octubre y el umbral 0,3466357493298842 de noviembre. Se mantuvieron los mapas WoE originales y los 14 predictores.
+- MLflow almacenaba la curva de precisión y sensibilidad y las métricas agregadas de noviembre. El [verificador de referencia](../../services/propensity/tests/evaluation/check_final_reference.py) las reprodujo con el modelo original. La [inferencia](../../services/propensity/src/finalize) reprodujo exactamente la huella de las 117.146 probabilidades en el mismo orden.
+- El registro local conserva la versión 1 de `propensity-003`. [Manifiesto](../../reports/005-optimizacion/final/freeze.json) y [código archivado](../../reports/005-optimizacion/final/source.zip).
+- Comandos de cierre desde la raíz con el entorno de LightGBM. El segundo conserva el registro de diciembre y recupera la entrega existente en reintentos.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_final_reference.py
+uv run --locked --project services/propensity python services/propensity/src/finalize
+```
+
+- [Evaluación única de diciembre en MLflow](http://127.0.0.1:5000/#/experiments/13/runs/a7e9dd3e662e4895bc1e7e17cad4410f) sobre 100.466 obligaciones. F1 0,673257, precisión 0,555854, sensibilidad 0,853532 y ROC-AUC 0,719236. El F1 bajó 0,020200 frente a noviembre al mismo corte.
+- La matriz registró 40.151 verdaderos positivos, 32.082 falsos positivos, 21.343 verdaderos negativos y 6.890 falsos negativos. El grupo sin pagos observables tuvo 115 filas y F1 0,275862. Conviene revisar ese grupo antes de aplicar el modelo operativamente.
+
+### T06 · R10
+
+- [Archivo de enero](../../reports/005-optimizacion/final/resultado_prueba.csv) y [resumen con huella](../../reports/005-optimizacion/final/delivery.json). Las 112.549 combinaciones son únicas, con 81.130 predicciones positivas y 31.419 negativas.
+- El [verificador independiente](../../services/propensity/tests/evaluation/check_delivery.py) cotejó todas las claves originales, el orden de la plantilla, la codificación UTF-8, las tres columnas, la clase y los cinco decimales. Verificó también la única prueba registrada, las métricas y el modelo congelado.
+- Pasaron 187 pruebas, incluidas [concurrencia, recuperación y formato](../../services/propensity/tests/evaluation/test_delivery.py).
+
+```bash
+uv run --locked --project services/propensity pytest services/propensity/tests -q -W error
+uv run --locked --project services/propensity python -W error services/propensity/tests/evaluation/check_delivery.py
+```
+
+## Cierre de la 005
+
+Entrega local terminada sin envío externo. La meta F1 ≥ 0,715 queda pendiente de la calificación de enero. Se mantiene la limitación de uso operativo por disponibilidad y maduración de las fuentes y por la inclusión de interés en la etiqueta.
+
+## T07 · R11 · Reajuste para enero
+
+- El [comando](../../services/propensity/src/refit) verificó las fuentes originales, las 568.251 etiquetas binarias y su correspondencia con los eventos. Se asume que las respuestas suministradas son definitivas para el concurso. No hay confirmación del momento de maduración operativa.
+- [Diagnóstico del umbral](http://127.0.0.1:5000/#/experiments/14/runs/26013a0fa9954cb2a99bb6e1e9059ff6). Cada mes se puntuó con el historial anterior. Se mantuvo el corte de v1, 0,3466357493298842, para aislar el reajuste.
+
+| Mes puntuado | Entrenamiento | F1 al corte original | Mejor corte retrospectivo | F1 retrospectivo |
+| --- | --- | ---: | ---: | ---: |
+| Noviembre | Agosto–octubre | 0,693456 | 0,346636 | 0,693456 |
+| Diciembre | Agosto–noviembre | 0,672992 | 0,339167 | 0,673541 |
+
+- La reconstrucción de noviembre coincide con la huella de v1. En diciembre el ajuste auxiliar quedó ligeramente por debajo del F1 de v1 de 0,673257. El mejor corte retrospectivo aportaría 0,000549 al ajuste auxiliar. Diciembre ya se había observado.
+- [Registro v2](http://127.0.0.1:5000/#/experiments/14/runs/4e0a6907ba9845378034abfdefe72726). Se recalcularon los intervalos y mapas WoE de agosto a diciembre con exclusión por cliente y se ajustó LightGBM con los mismos parámetros. La versión 2 carece de prueba independiente local.
+- [CSV v2](../../reports/005-optimizacion/refit-v2/resultado_prueba.csv) y [comparación](../../reports/005-optimizacion/refit-v2/delivery.json). Sobre 112.549 filas, 2.187 pasan a positivo y 2.714 a negativo. La diferencia absoluta media de probabilidad fue 0,020357. Se conservaron v1 y su evaluación.
+- Pasaron 191 pruebas con avisos tratados como errores. Se ejecutaron ambos verificadores de entrega. El [verificador v2](../../services/propensity/tests/evaluation/check_refit.py) revisa las huellas, los dos modelos, mapas y parámetros, la alineación de ID y el formato de cada fila.
+
+Comandos desde la raíz con el entorno LightGBM de la 005. Las dos primeras líneas de Python corresponden a la generación. Para verificar las entregas existentes bastan las dos últimas.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+uv run --locked --project services/propensity python services/propensity/src/refit --prepare
+uv run --locked --project services/propensity python services/propensity/src/refit
+uv run --locked --project services/propensity python -W error services/propensity/tests/evaluation/check_delivery.py
+uv run --locked --project services/propensity python -W error services/propensity/tests/evaluation/check_refit.py
+```

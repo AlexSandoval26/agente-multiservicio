@@ -99,8 +99,19 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - Se confirmaron cinco configuraciones con agosto–octubre completos. La [decisión y evidencia](../specs/005-optimizacion-seleccion-modelo/tasks.md) identifican EXP-125 ajustada por su menor brecha entre las competitivas. EXP-125 base consiguió el máximo F1 y menor coste de inferencia.
 - Se conciliaron 26 intentos y pasaron 184 pruebas. La revisión de negocio respalda recurrencia, pagos y mora. Persisten diferencias por oferta y segmento. Diciembre sigue reservado.
 
+### 005 · Cierre y predicción de enero
+
+- El recorrido de inferencia reprodujo exactamente las probabilidades reconstruidas de noviembre. Se registró EXP-125 ajustada como versión 1, sin reentrenar ni cambiar el umbral.
+- El [cierre](../specs/005-optimizacion-seleccion-modelo/tasks.md#segundo-incremento--cierre-y-entrega) dejó una sola evaluación de diciembre con F1 de 0,673257 frente a 0,693456 en noviembre. Se conciliaron las 112.549 predicciones de enero y pasaron 187 pruebas.
+- La entrega quedó local y fuera de Git. Siguen pendientes la calificación externa y las comprobaciones operativas de fuentes y etiqueta.
+
+### 005 · Reajuste de enero
+
+- Con la entrega original intacta, se incorporaron noviembre y diciembre al entrenamiento de v2. Se conservó el umbral tras revisar los dos meses fuera de sus respectivos ajustes. [Evidencia y comandos](../specs/005-optimizacion-seleccion-modelo/tasks.md#t07--r11--reajuste-para-enero).
+- Se verificaron ambos CSV y pasaron 191 pruebas. Cambiaron 4.901 clases en enero. La dirección de la variación de F1 queda pendiente de la calificación externa.
+
 ## Próximos incrementos
 
-- Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.
+- Incorporar la calificación externa cuando esté disponible y definir el monitoreo.
 - Validar el prototipo conversacional y su integración con casos sintéticos. Revisar el alcance multiagente.
 - Documentar operación, costes, riesgos y posibles datos adicionales por separado. Verificar al exportar el límite de 15 páginas de texto, sin anexos, imágenes ni tablas.

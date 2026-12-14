@@ -1,6 +1,6 @@
 # Plan — Feature 005 · Optimización y selección final del modelo
 
-- **Estado** · Primer incremento aprobado. Segundo incremento pendiente de revisión. [Especificación y requisitos](spec.md).
+- **Estado** · Segundo incremento y entrega local aprobados. [Especificación y requisitos](spec.md).
 - **Decisión** · Autorizar primero la comparación, el ajuste y la confirmación en noviembre. Revisar la candidata y la evidencia de negocio antes de congelar y consumir la prueba de diciembre.
 
 ## Diseño
@@ -55,6 +55,13 @@ El [comando final actual](../../services/propensity/src/experiment.py) lee las c
 
 Con la versión aprobada y congelada, evaluar diciembre una vez al umbral fijado. Guardar un registro único de la prueba por proyecto y partición, con bloqueo de concurrencia y recuperación de resultados ante reintentos. Reservar enero para la entrega externa.
 
+### Entrega local aprobada
+
+- Reproducir la ejecución `feac5d7256f14bbe9852ce899d50b68a` sin reajustar. Contrastar la huella de probabilidades y el orden de noviembre entre el recorrido original y la inferencia.
+- Congelar EXP-125 ajustada, su umbral, los mapas y las huellas de fuentes y código. Verificar la recarga. Registrar diciembre una vez en el experimento `12-final-evaluation`.
+- Reconstruir enero con los históricos disponibles hasta diciembre. Generar `resultado_prueba.csv` con encabezado `ID,var_rpta_alt,Prob_uno` y conservarlo localmente fuera de Git.
+- Verificar los ID de texto con la concatenación original separada por `#`, el orden de plantilla, unicidad, umbral, probabilidad y formato al releer el archivo.
+
 ## Tecnologías y dependencias
 
 - Reutilizar Linux, uv, el entorno bloqueado de [propensity](../../services/propensity/pyproject.toml), los tres estimadores, las [opciones admitidas](../../services/propensity/src/contracts/recipe.py) y MLflow local.
@@ -72,7 +79,7 @@ uv run --locked --project services/propensity python services/propensity/src/exp
 uv run --locked --project services/propensity python services/propensity/src/experiment.py optimize --stage confirmation --from-round ID_AJUSTE
 ```
 
-Cada salida incluirá identificador de ronda, huellas, ejecuciones, comparación, descarte y decisión. La congelación y la prueba final usarán los comandos independientes `freeze` y `final` tras la revisión del segundo incremento.
+Cada salida incluirá identificador de ronda, huellas, ejecuciones, comparación, descarte y decisión. La receta enriquecida usa el comando de cierre `src/finalize`. Los comandos originales siguen disponibles para recetas preparadas.
 
 ## Validación
 
@@ -87,6 +94,7 @@ Cada salida incluirá identificador de ronda, huellas, ejecuciones, comparación
 | R07 | Probar empates, mejora incierta, inversión entre muestra y población completa y ausencia de candidatas elegibles. Reproducir la decisión desde los registros. |
 | R08 | En el segundo incremento, recargar y reconstruir noviembre desde las fuentes. Detectar cambios de esquema, código o modelo antes de abrir diciembre. |
 | R09 | Simular fallos y llamadas concurrentes con datos sintéticos. Verificar una única evaluación real y el umbral congelado tras la autorización de cierre. |
+| R10 | Releer el CSV y contrastarlo fila a fila con la plantilla y las predicciones. |
 
 ## Operación
 
@@ -95,4 +103,11 @@ Cada salida incluirá identificador de ronda, huellas, ejecuciones, comparación
 
 ## Decisiones pendientes
 
-- Revisar la evidencia de los finalistas y resolver las dudas sobre disponibilidad, interpretación de la etiqueta y tolerancia de negocio antes del segundo incremento.
+- Confirmar disponibilidad, interpretación de la etiqueta y tolerancia de negocio antes de un uso operativo.
+
+## Ampliación aprobada · Reajuste para enero
+
+- Preservar v1 y su evaluación. Usar la misma receta, los 14 predictores y la semilla 42. Leer las respuestas entregadas como definitivas para el concurso y comprobar su coherencia con el tipo de evento.
+- Reconstruir los predictores con corte por mes. Revisar el umbral de v1 en noviembre con ajuste hasta octubre y en diciembre con un ajuste auxiliar hasta noviembre. Contrastar con el mejor corte retrospectivo de cada mes. Conservar el umbral original para aislar el efecto del reajuste.
+- Recalcular intervalos y WoE con cinco grupos por cliente y ajustar LightGBM sobre agosto–diciembre. Registrar el modelo en MLflow con etapa `refit`. Diciembre deja de ser una prueba independiente para v2.
+- Puntuar enero con la versión recargada. Conciliar ambas entregas por ID, medir cambios de clase y probabilidades, y validar el formato de R10. Mantener ambos CSV locales sin envío externo.

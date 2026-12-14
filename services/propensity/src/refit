@@ -1,0 +1,253 @@
+"""Reajuste final de la receta congelada para la calificación externa."""
+import argparse
+import hashlib
+import json
+from runpy import run_path
+from time import perf_counter
+
+import numpy as np
+import pandas as pd
+
+from catalog.datasets import ROOT, resolve
+from contracts.recipe import validate
+from evaluation.metrics import evaluate, performance
+from evaluation.optimization import read, save
+from pipelines.build import build, grouped, origins
+from pipelines.cache import digest
+from preparation.acceptance import classify
+from preparation.datasets import SPLITS, read_targets
+from sampling.population import key_digest
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import PERIOD, TARGET, EVENT
+from tracking.local import EXPERIMENTS, REGISTRY, Tracker
+from transformations.woe_report import report as woe_report
+from validation.analysis import read_split
+
+v1 = run_path(str(SERVICE / "src/finalize"))
+require = v1["require"]
+BASE = v1["OUTPUT"]
+OUT = BASE.parent / "refit-v2"
+CACHE = OUT / "temporary"
+ROLES = ("train", "validation", "test", "oot")
+
+
+def verify_inputs():
+    freeze = read(BASE / "freeze.json")
+    receipt = read(BASE / "delivery.json")
+    require(fingerprint(BASE / receipt["file"], BASE)["sha256"] == receipt["sha256"]
+            and fingerprint(SERVICE / "src/finalize", SERVICE) == freeze["inference"],
+            "Cambió la entrega de referencia.")
+    data = resolve(freeze["candidate"]["dataset"])
+    require(data.directory.name == freeze["candidate"]["version"]
+            and data.manifest["inputs"] == freeze["sources"], "Datos incompatibles.")
+    return data, v1["sources"](data), freeze
+
+
+def prepare():
+    data, paths, freeze = verify_inputs()
+    CACHE.mkdir(exist_ok=True, mode=0o700)
+    events = pd.read_csv(paths["development"], usecols=[PERIOD, EVENT, TARGET], dtype="string")
+    checked = classify(events)
+    require(checked[TARGET].isin(["0", "1"]).all(), "Etiquetas incompletas.")
+    print(checked.groupby(PERIOD)[TARGET].value_counts(), flush=True)
+    del checked, events
+    columns = [col for branch in freeze["recipe"]["branches"].values() for col in branch["columns"]]
+    for roles in [("train",), ("validation", "test", "oot")]:
+        print("Reconstruyendo", roles, flush=True)
+        frames = [v1["test_frame"](data) if role == "test" else read_split(data.directory, data.manifest, role)
+                  for role in roles]
+        matrices = v1["enrich"](frames, paths, data.columns)
+        for role, frame, matrix in zip(roles, frames, matrices, strict=True):
+            keys = ["ID", PERIOD] + ([] if role == "oot" else [TARGET])
+            result = pd.concat([frame[keys], matrix[columns]], axis=1, verify_integrity=True)
+            path = CACHE / (role + ".parquet")
+            result.to_parquet(path, index=False)
+            save(path.with_suffix(".json"), dict(file=fingerprint(path, CACHE), rows=len(result),
+                 keys=key_digest(result), version=data.directory.name, recipe=digest(freeze["recipe"])))
+        del frames, matrices, frame, matrix, result
+
+
+def load_frame(role, data, freeze):
+    path = CACHE / (role + ".parquet")
+    meta = read(path.with_suffix(".json"))
+    require(meta["file"] == fingerprint(path, CACHE) and meta["version"] == data.directory.name
+            and meta["recipe"] == digest(freeze["recipe"]), "Matriz temporal incompatible.")
+    frame = pd.read_parquet(path)
+    require(key_digest(frame) == meta["keys"] and set(frame[PERIOD]) == set(SPLITS[role])
+            and len(frame) == data.manifest["outputs"][role]["rows"]
+            and not frame.duplicated([PERIOD, "ID"]).any(), "Claves o periodo incompatibles.")
+    if role == "oot":
+        require(TARGET not in frame, "Enero debe carecer de etiqueta.")
+    else:
+        require(frame[TARGET].astype(str).value_counts().to_dict() == data.manifest["outputs"][role]["labels"],
+                "Etiquetas incompatibles.")
+    return frame
+
+
+def predictors(frame):
+    return frame.drop(columns=["ID", PERIOD, TARGET], errors="ignore")
+
+
+def fit(tracker, run, data, config, frames, cutoff):
+    train = pd.concat(frames, ignore_index=True)
+    require(train[PERIOD].max() < cutoff and not train.duplicated([PERIOD, "ID"]).any(),
+            "Mes objetivo o claves duplicadas dentro del ajuste.")
+    x = predictors(train)
+    recipe = validate(config, list(x))
+    keys = key_digest(train)
+    model = build(recipe, data, None, run, selection=keys)
+    matrix, y = grouped(x, train[TARGET], train[["ID", PERIOD]])
+    start = perf_counter()
+    encoded = model["features"].fit_transform(matrix, y)
+    model["model"].fit(encoded, y)
+    client = tracker.client
+    client.log_metric(run, "fit_seconds", perf_counter() - start)
+    table = woe_report(model)
+    require(set(table["map"]) == {"train", *(f"fold_{i}" for i in range(1, 6))}
+            and table.loc[table.code.eq(0), "woe"].eq(0).all()
+            and table.loc[table["map"].eq("train")].groupby("variable")["count"].sum().eq(len(y)).all(),
+            "Mapas WoE inconsistentes.")
+    tracker.woe(run, table)
+    client.log_dict(run, config, "recipe.json")
+    client.log_dict(run, {"steps": origins(model)}, "steps.json")
+    client.log_dict(run, {k: str(v) for k, v in model["model"].get_params().items()}, "estimator.json")
+    client.log_dict(run, {"months": train.groupby(PERIOD).size().to_dict(), "keys": keys,
+                          "inputs": data.manifest["inputs"]}, "population.json")
+    client.log_artifact(run, str(SERVICE / "src/refit"), artifact_path="source")
+    client.log_artifact(run, str(SERVICE / "src/finalize"), artifact_path="source")
+    client.set_tag(run, "feature", "005")
+    client.set_tag(run, "source_reference", v1["RUN"])
+    client.set_tag(run, "mlflow.runName", f"EXP-125 · ajuste hasta {train[PERIOD].max()}")
+    for key, value in dict(recipe=config["recipe"], model=config["model"], seed=config["seed"],
+                           train_hash=keys, train_rows=len(train), predictors=x.shape[1],
+                           version=data.directory.name, cutoff=cutoff, recipe_sha256=digest(config),
+                           **config["params"]).items():
+        client.log_param(run, key, value)
+    return model
+
+
+def sensitivity(frame, scores, threshold):
+    y = frame[TARGET].to_numpy()
+    fixed = performance(y, scores, threshold)
+    optimal, _ = evaluate(y, scores, frame["meses_pago_observado_6m"].to_numpy())
+    return dict(rows=len(y), threshold=threshold, f1=fixed["f1"], precision=fixed["precision"],
+                recall=fixed["recall"], best_threshold=optimal["threshold"], best_f1=optimal["f1"],
+                difference=optimal["f1"] - fixed["f1"])
+
+
+def check_threshold(tracker, data, freeze, frames, original):
+    train, nov, dec = frames
+    threshold = freeze["candidate"]["threshold"]
+    scores = v1["predict"](original, predictors(nov))
+    require(hashlib.sha256(scores.tobytes()).hexdigest() == freeze["reference"]["scores"],
+            "Cambió la reconstrucción de noviembre.")
+    review = {"202311": sensitivity(nov, scores, threshold)}
+    with tracker.start("threshold_review") as run:
+        rolling = fit(tracker, run, data, freeze["recipe"], [train, nov], "202312")
+        scores = v1["predict"](rolling, predictors(dec))
+        review["202312"] = sensitivity(dec, scores, threshold)
+        tracker.client.log_dict(run, review, "threshold_review.json")
+        for month, values in review.items():
+            for name, value in values.items():
+                tracker.client.log_metric(run, f"m{month}_{name}", value)
+        tracker.client.set_tag(run, "scope", "Diagnóstico retrospectivo. Diciembre ya fue observado.")
+    return dict(run=run, monthly=review, decision="Mantener el umbral de v1 para aislar el reajuste.")
+
+
+def register(tracker, run):
+    record, folder = tracker.candidate(run)
+    require(record.info.status == "FINISHED" and record.data.tags["stage"] == "refit"
+            and record.data.params["cutoff"] == "202401", "Se requiere el reajuste completo.")
+    tracker.load(run)
+    versions = {str(item.version): item.run_id for item in
+                tracker.client.search_model_versions(f"name = '{REGISTRY}'")}
+    require(versions.get("1") == v1["RUN"], "Cambió la referencia registrada.")
+    if versions.get("2") == run:
+        return
+    require(set(versions) == {"1"}, "Ya existe otra versión del registro.")
+    item = tracker.client.create_model_version(REGISTRY, folder.as_uri(), run_id=run,
+             tags={"candidate": record.data.params["candidate"], "purpose": "refit-202401"})
+    require(str(item.version) == "2", "Versión inesperada.")
+
+
+def compare_delivery(previous, current):
+    old, new = [pd.read_csv(path, dtype={"ID": "string"}, keep_default_na=False)
+                for path in (previous, current)]
+    require(new.ID.is_unique and new.ID.equals(old.ID), "Entregas desalineadas.")
+    delta = new.Prob_uno - old.Prob_uno
+    return dict(rows=len(new), positive_v1=int(old[TARGET].sum()), positive_v2=int(new[TARGET].sum()),
+                to_one=int((new[TARGET] > old[TARGET]).sum()), to_zero=int((new[TARGET] < old[TARGET]).sum()),
+                mean_absolute_change=float(delta.abs().mean()), mean_change=float(delta.mean()))
+
+
+def refit():
+    data, paths, freeze = verify_inputs()
+    tracker = Tracker(ROOT / "reports/003-experimentos", EXPERIMENTS["refit"])
+    original, info = tracker.frozen(1)
+    require(info == freeze["candidate"], "Modelo inicial incompatible.")
+    script = fingerprint(SERVICE / "src/refit", SERVICE)
+    state = OUT / "fit.json"
+    if not state.exists():
+        print("Evaluando el umbral", flush=True)
+        frames = [load_frame(role, data, freeze) for role in ROLES[:-1]]
+        review = check_threshold(tracker, data, freeze, frames, original)
+        print(json.dumps(review), flush=True)
+        with tracker.start("refit") as run:
+            model = fit(tracker, run, data, freeze["recipe"], frames, "202401")
+            tracker.client.set_tag(run, "scope", "Agosto–diciembre. Sin validación independiente de v2.")
+            tracker.client.log_dict(run, review, "threshold_review.json")
+            tracker.client.log_param(run, "threshold", info["threshold"])
+            loaded = tracker.save(run, model, data, info["threshold"])
+            meta = read(tracker.candidate(run)[1] / "metadata.json")
+            x = predictors(frames[-1])
+            require(np.array_equal(v1["predict"](loaded, x), v1["predict"](model, x)),
+                    "La recarga cambió las probabilidades.")
+        del frames, model, loaded, x
+        save(state, dict(run=run, candidate=meta, script=script, review=review))
+    result = read(state)
+    require(result["script"] == script, "Cambió el comando de reajuste.")
+    run = result["run"]
+    register(tracker, run)
+    model, meta = tracker.frozen(2)
+    require(meta == result["candidate"] and meta["threshold"] == info["threshold"],
+            "Versión de entrega incompatible.")
+    csv = OUT / "resultado_prueba.csv"
+    receipt = OUT / "delivery.json"
+    if not receipt.exists():
+        january = load_frame("oot", data, freeze)
+        template = read_targets(paths["oot"], SPLITS["oot"], paths["template"])
+        require(template.ID.tolist() == january.ID.tolist(), "Orden OOT incompatible.")
+        scores = v1["predict"](model, predictors(january))
+        delivery = v1["submission"](template.ID, scores, meta["threshold"], csv)
+        delivery.update(model_version="2", source_run=run, threshold=meta["threshold"],
+                        candidate=digest(meta), comparison=compare_delivery(BASE / csv.name, csv))
+        save(receipt, delivery)
+    manifest = read(receipt)
+    require(manifest["source_run"] == run and manifest["sha256"] == fingerprint(csv, OUT)["sha256"],
+            "Cambió la entrega v2.")
+    tracker.client.log_dict(run, manifest, "delivery.json")
+    metrics = tracker.client.get_run(run).data.metrics
+    for key, value in manifest["comparison"].items():
+        if "oot_" + key not in metrics:
+            tracker.client.log_metric(run, "oot_" + key, value)
+    if CACHE.exists():
+        for role in ROLES:
+            for suffix in (".parquet", ".json"):
+                (CACHE / (role + suffix)).unlink(missing_ok=True)
+        CACHE.rmdir()
+    print(json.dumps(manifest, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--prepare", action="store_true")
+    args = parser.parse_args()
+    with v1["exclusive"](OUT):
+        if args.prepare:
+            prepare()
+        else:
+            refit()
+
+
+if __name__ == "__main__":
+    main()

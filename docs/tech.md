@@ -7,7 +7,7 @@
 - [Las plantillas HTML](../services/propensity/src/templates/) se versionan en `src/templates/`. Cada generador registra la huella de su plantilla junto a las del código.
 - [Código y pruebas por función](../README.md#código-y-pruebas) en `services/propensity/`. Los comandos están en la raíz de `src/`. Las pruebas comparten datos sintéticos mediante `tests/conftest.py`.
 - `shared/schema.py` centraliza columnas y claves. `shared/provenance.py` calcula las huellas con rutas relativas al servicio. Mover el código cambia el identificador de una nueva ejecución aunque los CSV coincidan.
-- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) y [experimentación local](../specs/003-componentes-experimentacion/plan.md). Evaluación final e inferencia de enero pendientes.
+- [Preparación por lotes](../specs/002-preparacion-datos/plan.md) y [experimentación local](../specs/003-componentes-experimentacion/plan.md). Evaluación de diciembre e inferencia local de enero con la receta de la 005.
 
 ## Datos para modelado
 
@@ -95,6 +95,21 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - [Comparación](../services/propensity/src/evaluation/optimization.py). Revisar en noviembre la dirección de la aceptación entre ofertas conocidas, la etiqueta y la probabilidad. Contrastar aceptación previa frente a rechazo, pagos en todos los meses observables frente a ninguno y mora de 1–14 días frente a más de 79. Una dirección inversa o sin soporte bloquea la receta para revisión. Son asociaciones descriptivas.
 - Cada comparación usa las mismas filas y cortes fijos en 1.000 remuestreos por cliente. Las tres familias de variables consumen las mismas dos fuentes. Aplicar los [desempates aprobados](../specs/005-optimizacion-seleccion-modelo/plan.md) dentro de cada escala.
 - Un bloqueo local serializa las rondas de búsqueda. Se guarda el estado por etapa con escritura atómica y huellas de código, configuración y población. MLflow conserva los intentos, incluidos fallos, que consumen presupuesto. Cada etapa admite un sucesor por ronda. La recuperación exige conservar las fuentes, los artefactos, el código y la base local.
+
+## Congelación y entrega de la 005
+
+- El registro usa las huellas de los módulos Python, el entorno y el modelo de la ejecución de entrenamiento. El [comando de cierre](../services/propensity/src/finalize) es un script Python independiente con su propia huella. Conserva los módulos de entrenamiento intactos y archiva código y configuración en `source.zip`.
+- La referencia reproduce los scores de noviembre con el recorrido original. Se comprueban los identificadores ordenados, todas las métricas de validación al corte elegido y la curva de precisión y sensibilidad frente a MLflow. El recorrido de inferencia compara los bytes de todas las probabilidades mediante SHA-256 antes de congelar.
+- El cierre verifica las fuentes y las particiones preparadas. Cada fila usa el mes previo para gestión, mora, segmento y producto, y seis meses previos para la cobertura de otras obligaciones. Diciembre y enero comparten la lectura de históricos. En v1 la etiqueta de diciembre solo se utiliza para evaluación.
+- Un bloqueo de archivo protege el cierre local. `evaluation.json` conserva el resultado de diciembre por modelo, umbral y partición antes de publicarlo en MLflow. Un reintento recupera ese resultado y comprueba las métricas existentes. Conservar el directorio completo, los artefactos y la base de MLflow.
+- Leer las claves de enero como texto. Componer el ID con cliente, obligación original y obligación actual separados por `#`. Ordenar según la plantilla, aplicar el umbral a la probabilidad sin redondear y comprobar la clase también con los cinco decimales publicados. La entrega se escribe mediante reemplazo atómico. MLflow recibe el resumen y la huella del CSV, sin identificadores individuales.
+
+## Reajuste para la entrega v2
+
+- [Comando de reajuste](../services/propensity/src/refit). Verificar la entrega v1, la receta, el código de inferencia y las fuentes. Reconstruir por bloques las matrices temporales de los 14 predictores. Se guardan localmente con huellas de claves, contenido, receta y versión. El comando las elimina al completar la entrega.
+- En `13-final-refit`, la etapa `threshold_review` reproduce noviembre con el modelo original y puntúa diciembre con un ajuste auxiliar de agosto a noviembre. Cada mes queda fuera del ajuste que lo puntúa. El mejor corte de cada mes es descriptivo. Diciembre ya se observó en la evaluación de v1.
+- La etapa `refit` aprende desde cero intervalos, mapas WoE y estimador con agosto a diciembre. Mantiene la semilla, las ramas, el tratamiento neutro de ausencias, los cinco pliegues agrupados por cliente y el umbral. Enero queda excluido del ajuste y de la revisión del umbral.
+- El registro distingue el reajuste de la evaluación independiente de v1. El resultado incluye el resumen de cambios por ID y diferencia entre probabilidades publicadas. Los dos CSV quedan fuera de Git y de MLflow.
 
 ## Servicios propuestos
 

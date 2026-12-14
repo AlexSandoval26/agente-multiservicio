@@ -81,9 +81,23 @@ uv run --locked --project services/propensity python services/propensity/src/exp
 
 En MLflow, filtrar por `tags.stage = 'internal'` o `tags.stage = 'validation'`. Abrir `population.json` para ver el perfil y las huellas. En validación interna, consultar `fold_1/metrics.json` y los demás pliegues. Solo la validación externa permite congelar un modelo.
 
+## Modelo final y predicciones de enero
+
+- [Entrega v2 de enero](reports/005-optimizacion/refit-v2/resultado_prueba.csv) con agosto–diciembre y [comparación con v1](reports/005-optimizacion/refit-v2/delivery.json). El experimento [13-final-refit](http://127.0.0.1:5000/#/experiments/14) conserva el diagnóstico y el reajuste. V2 requiere calificación externa.
+- La [entrega v1](reports/005-optimizacion/final/resultado_prueba.csv) y su [resumen](reports/005-optimizacion/final/delivery.json) están fuera de Git. Evitar publicar datos individuales.
+- En [MLflow local](http://127.0.0.1:5000) consultar **Models → propensity-003 → Version 1** y **Experiments → 12-final-evaluation**. Usar la base de [la ronda exploratoria](#repetir-la-ronda-exploratoria).
+- Para verificar una entrega existente sin volver a evaluar, configurar LightGBM y ejecutar desde la raíz.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_delivery.py
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_refit.py
+```
+
+- La [evidencia del cierre](specs/005-optimizacion-seleccion-modelo/tasks.md) documenta la reproducción de noviembre, la prueba reservada y la generación del archivo. La calificación de enero corresponde al evaluador externo.
+
 ## Selección del modelo · 005
 
-La [confirmación en MLflow](http://127.0.0.1:5000/#/experiments/12) seleccionó EXP-125 ajustada con F1 de noviembre de 0,693456 y brecha de +0,000592. La revisión previa a la congelación sigue pendiente.
+La [confirmación en MLflow](http://127.0.0.1:5000/#/experiments/12) seleccionó EXP-125 ajustada con F1 de noviembre de 0,693456 y brecha de +0,000592. La versión 1 conserva el umbral 0,3466357493298842.
 
 - Consultar el [plan](specs/005-optimizacion-seleccion-modelo/plan.md) y la [evidencia](specs/005-optimizacion-seleccion-modelo/tasks.md).
 - Abrir [MLflow local](http://127.0.0.1:5000) con la base de `reports/003-experimentos` indicada en [la ronda exploratoria](#repetir-la-ronda-exploratoria). Elegir `09-algorithm-comparison`, `10-hyperparameter-tuning` o `11-full-training`.

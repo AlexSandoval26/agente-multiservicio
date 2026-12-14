@@ -1,6 +1,6 @@
 # Feature 005 — Optimización y selección final del modelo
 
-- **Estado** · [Primer incremento aprobado](plan.md). [Tareas y evidencia](tasks.md).
+- **Estado** · [Entregas locales v1 y v2 verificadas](plan.md). [Tareas y evidencia](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -25,7 +25,8 @@ EXP-125 tiene el mayor F1 y EXP-124 la menor brecha. Los intervalos publicados c
 - Comparar primero configuraciones de referencia. Acotar el ajuste de hiperparámetros a las alternativas que justifiquen el coste. Acordar el presupuesto y la regla de avance antes de entrenar.
 - Confirmar los finalistas con el entrenamiento completo de agosto a octubre. Permitir conservar una receta de la 004 si el ajuste aporta una mejora incierta.
 - Seleccionar una receta y un umbral, verificar la reconstrucción de las variables históricas y congelar la versión antes de evaluar diciembre una sola vez. La evaluación final constituye un hito separado de la búsqueda.
-- Quedan fuera la ingeniería de nuevas variables, los ensambles, la redefinición de la etiqueta, la entrega de enero y el despliegue.
+- Quedan fuera la ingeniería de nuevas variables, los ensambles, la redefinición de la etiqueta, el envío externo y el despliegue.
+- Generar localmente la entrega de enero con el modelo y umbral congelados.
 
 ## Entradas y salidas
 
@@ -45,7 +46,9 @@ EXP-125 tiene el mayor F1 y EXP-124 la menor brecha. Los intervalos publicados c
 | R06 · Negocio | Una finalista | Se revisan sus predicciones | Se contrastan cobertura, exposición, aceptación explícita, etiqueta y probabilidad por grupo. Se explican o se descartan contradicciones relevantes antes de seleccionar. |
 | R07 · Selección | Finalistas sobre las mismas filas | Se elige una receta | Se documentan diferencias pareadas, brecha, estabilidad, complejidad y coste. Se justifica la elección frente al control más simple y la alternativa de menor brecha. |
 | R08 · Congelación | Receta y umbral elegidos | Se recarga el modelo desde las fuentes | Se reconstruye cada columna histórica y se reproducen las probabilidades de validación. La versión conserva código, datos, transformación y corte de decisión. |
-| R09 · Prueba final | Versión congelada | Se evalúa diciembre | Se registra el resultado con el umbral fijo y se preserva la trazabilidad de la única evaluación. Diciembre queda excluido del ajuste y la selección. |
+| R09 · Prueba final | Versión congelada | Se evalúa diciembre | Se registra el resultado con el umbral fijo y se preserva la trazabilidad de la única evaluación. Diciembre queda excluido del ajuste y la selección de v1. |
+| R10 · Entrega local | La plantilla y la muestra OOT coinciden por ID | Se puntúa enero con la versión congelada | Archivo UTF-8 con comas, encabezado exacto, una fila por ID en orden y probabilidades con cinco decimales. |
+| R11 · Reajuste | Se cerró v1 y se aprobó ampliar el entrenamiento | Se reajusta la misma receta con agosto–diciembre | Mantener v1, registrar v2 y comparar ambas entregas. Revisar el umbral con predicciones de meses excluidos de cada ajuste. |
 
 ## Evaluación
 
