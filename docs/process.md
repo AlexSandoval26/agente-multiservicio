@@ -128,8 +128,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 
 ## 007 · Consulta local de obligaciones y propensión
 
-Se aprobó publicar la entrega v1 de enero y autorizar un cliente por token de demostración. La importación concilió las claves y las predicciones con la entrega original. Las pruebas ejercitaron HTTP, MCP, cambio de lote e historial de errores. [Tareas, resultados y reproducción](../specs/007-consulta-obligaciones-propension/tasks.md).
-
-La revisión posterior de la 007 trasladó el acceso al perímetro de red y simplificó el score a un identificador de obligación. El listado sigue recibiendo el cliente. El historial conserva el formato de cada respuesta.
-
-La 007 incorporó consultas HTTP y MCP por número actual y original. Se verificaron coincidencias únicas, ausentes y ambiguas y su trazabilidad en el historial. [Evidencia T05](../specs/007-consulta-obligaciones-propension/tasks.md).
+- **Publicación.** Se eligió la entrega v1 por su trazabilidad y su evaluación independiente. Enero de 2024 define las obligaciones con score. La maestra de diciembre de 2023 aporta el producto observado. Las 195 obligaciones sin producto conservan su score. [Conciliación de la entrega](../specs/007-consulta-obligaciones-propension/tasks.md)
+- **Servicio.** FastAPI y MCP comparten un proceso local y consultan el último lote publicado en SQLite. La importación manual es atómica y se puede repetir. Esto permite atender consultas con el modelo y MLflow detenidos. [Diseño y operación](tech.md#consulta-local--007)
+- **Acceso.** La primera demostración vinculaba un token a un solo cliente. Se retiró esa configuración para permitir consultas por cliente desde la red habilitada. El servicio escucha en localhost. En un futuro despliegue, cualquier consumidor con acceso de red podrá consultar la cartera publicada.
+- **Identificación.** Se conservó la clave de cliente, obligación original y obligación actual porque ambos números pueden repetirse. La consulta exacta recibe un único `obligacion_id`. Si el agente conoce uno de los números, puede buscarlo directamente. Ante varias coincidencias recibe `409 obligacion_ambigua` y las referencias candidatas para aclarar la elección. [Pruebas de los dos tipos de búsqueda](../specs/007-consulta-obligaciones-propension/tasks.md#t05--r09--consulta-por-número)
+- **Monitoreo acordado.** El historial permite saber qué se consultó, por qué interfaz, qué estado devolvió y qué resultado recibió el consumidor. Al cambiar el lote se puede reconstruir la respuesta anterior. Los fallos de SQLite quedan en el registro técnico. [Pruebas del historial y reproducción](../specs/007-consulta-obligaciones-propension/tasks.md#reproducción)
+- **Pendientes.** Quedaron para otro incremento el flujo conversacional, la plataforma de despliegue y la actualización automática de resultados al registrar un modelo.
