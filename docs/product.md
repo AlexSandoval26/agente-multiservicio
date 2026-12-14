@@ -72,3 +72,9 @@
 - [Alcance](../specs/006-mejora-predictiva/spec.md) · Diagnosticar errores de v1 y contrastar dinámica de pagos, otras obligaciones, respuesta histórica, interacciones y exposición en dos etapas. Cerrar con una recomendación verificable.
 - Mantener la etiqueta suministrada, incluido el interés. La exposición desconocida refleja información incompleta. No permite afirmar que el cliente rechazó una alternativa.
 - Noviembre y diciembre ya fueron observados. Los contrastes son retrospectivos. El envío de enero, la sustitución del modelo y el despliegue quedan fuera del incremento.
+
+## Consulta local de obligaciones y propensión · 007
+
+- El agente puede listar las obligaciones puntuadas por cliente y consultar la propensión con un solo identificador de obligación.
+- La primera publicación usa enero de 2024 y el producto observado en diciembre de 2023. Una obligación con producto desconocido sigue disponible.
+- La respuesta identifica el periodo servido. El operador puede reconstruir una consulta por su identificador. [Contrato y aceptación](../specs/007-consulta-obligaciones-propension/spec.md).

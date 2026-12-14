@@ -131,7 +131,7 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - Empezar por consultas y simulaciones con datos de prueba.
 - Evaluar Streamable HTTP para comunicar servicios independientes.
 - Contratos: entradas, salidas, vigencia, errores y manejo de indisponibilidad.
-- Verificar autorización por cliente y obligación.
+- Las consultas de la 007 asumen acceso restringido por red. Definir el control de acceso para futuras operaciones de negocio al diseñar su despliegue.
 - Validar reglas antes de presentar o registrar una alternativa.
 
 ## Versionamiento
@@ -181,3 +181,11 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - Respuesta conocida de la misma clave en M−2 y M−3, cruce con cobertura de la cuota del mes siguiente y aceptación consecutiva en M−2 y M−1. Se excluyen del ajuste columnas sin observaciones en entrenamiento. Las fechas reales de disponibilidad requieren confirmación operativa.
 - [Comparación](../services/propensity/src/evaluation/challengers) · Ajustar WoE por cliente para cada escala y etiqueta. Compartir únicamente matrices de la misma población y objetivo. En dos etapas ajustar la segunda rama entre expuestos. Categorías nativas limitadas a niveles de entrenamiento.
 - Cada variante fija su corte en noviembre. La brecha utiliza las codificaciones cruzadas de entrenamiento. El tiempo de predicción cubre ambos meses sobre matrices preparadas. El tiempo de ajuste de dos etapas incluye ambas codificaciones. Los demás separan la codificación compartida.
+
+## Consulta local · 007
+
+- El [importador](../services/collections-mcp/src/importar.py) concilia periodo, claves, score y clase de la entrega. Publica el lote y sus resultados en una transacción SQLite. La consulta elige el periodo mayor y, ante una corrección del mismo mes, la publicación más reciente.
+- [FastAPI y MCP](../services/collections-mcp/src/app.py) comparten la función de consulta. El cliente se indica al listar. El score recibe un único identificador estable que codifica en Base64 URL la clave compuesta en texto. El código decodifica la referencia y busca por la clave indexada del lote.
+- El [registro local](../services/collections-mcp/src/consultas/registro.py) protege los parámetros mediante HMAC y conserva referencias ordenadas a filas inmutables. El operador puede reconstruir la respuesta después de cambiar el lote activo. Los fallos de SQLite se registran en JSONL.
+- SQLite genera y conserva una clave interna para el HMAC de auditoría. El formato del historial permite reconstruir los listados anteriores con su respuesta original.
+- [Comandos de importación, arranque y consulta del historial](../README.md#consultar-obligaciones-y-scores-en-local).

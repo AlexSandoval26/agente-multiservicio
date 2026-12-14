@@ -12,6 +12,35 @@ Estimar la aceptación de opciones de pago por obligación para el mes siguiente
 - [Producto y reglas](docs/product.md) · [Diseño técnico](docs/tech.md) · [Proceso y resultados](docs/process.md)
 - [Instrucciones del repositorio](AGENTS.md) · [Plantillas para nuevas especificaciones](specs/templates/)
 
+## Consultar obligaciones y scores en local
+
+El [servicio de consultas](services/collections-mcp/src/app.py) expone FastAPI y MCP en el mismo proceso. Desde la raíz del repositorio, instalar el entorno e importar la entrega v1. Se necesitan los archivos locales de la 005 y las fuentes de enero y diciembre. La importación comprueba las huellas y reutiliza una carga idéntica.
+
+```zsh
+uv sync --locked --project services/collections-mcp
+uv run --locked --project services/collections-mcp python services/collections-mcp/src/importar.py --periodo 2024-01
+```
+
+Desde la terminal de Linux (zsh), iniciar el servidor en localhost. Detenerlo con Ctrl+C.
+
+```zsh
+uv run --locked --project services/collections-mcp uvicorn app:app --app-dir services/collections-mcp/src --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+- Listar con `GET /clientes/{cliente}/obligaciones`. Cada elemento devuelve `numero`, producto, mes de observación y un `obligacion_id` que distingue incluso dos registros con el mismo número.
+- Consultar con `GET /obligaciones/{obligacion_id}/propension` usando el identificador tal como lo devolvió el listado.
+- Conectar el cliente MCP a `http://127.0.0.1:8000/mcp`. Usar `listar_obligaciones(cliente)` y `consultar_propension(obligacion_id)`.
+- El servicio confía en el acceso de red. Cualquier consumidor que pueda alcanzarlo puede consultar cualquier cliente. El arranque local escucha en `127.0.0.1`. La restricción de acceso de un futuro despliegue corresponde a la infraestructura.
+- Cada respuesta incluye `consulta`, el identificador para reconstruirla. Consultar por identificador o filtrar por fecha UTC, operación y estado. En HTTP el estado corresponde al código numérico y en MCP admite `exito` o `error`.
+- SQLite y el registro técnico de contingencia quedan en `reports/007-consultas/`. Se pueden configurar con `COBRANZA_DB` y `COBRANZA_LOG`. El historial es de uso local del operador.
+
+```zsh
+uv run --locked --project services/collections-mcp python services/collections-mcp/src/historial.py --id ID_DE_CONSULTA
+uv run --locked --project services/collections-mcp python services/collections-mcp/src/historial.py --operacion consultar_propension --estado 404
+```
+
+[Requisitos y evidencia de validación](specs/007-consulta-obligaciones-propension/tasks.md).
+
 ## Código y pruebas
 
 Los comandos del servicio permanecen en [`src/`](services/propensity/src/). Cada carpeta funcional tiene su equivalente en [`tests/`](services/propensity/tests/). Las [plantillas HTML](services/propensity/src/templates/) se guardan juntas en `src/templates/`.

@@ -125,3 +125,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - Tras autorizarse la feature completa, se reprodujo v1 y se revisó la concentración de errores con exposición desconocida. Se comprobó que todos los positivos tenían exposición conocida antes de probar dos etapas.
 - Se corrigieron el uso de etiquetas y meses en MLflow y tipos numéricos Arrow incompatibles con LightGBM. Los intentos fallidos quedaron separados de la ronda completada.
 - [Resultados y decisión](../specs/006-mejora-predictiva/tasks.md#t06--r06--decisión) · La combinación de 31 variables mejoró el F1 de ambos meses frente al control con menor sensibilidad en diciembre. Se conservan las entregas anteriores. La calificación externa y los retrasos de disponibilidad siguen pendientes.
+
+## 007 · Consulta local de obligaciones y propensión
+
+Se aprobó publicar la entrega v1 de enero y autorizar un cliente por token de demostración. La importación concilió las claves y las predicciones con la entrega original. Las pruebas ejercitaron HTTP, MCP, cambio de lote e historial de errores. [Tareas, resultados y reproducción](../specs/007-consulta-obligaciones-propension/tasks.md).
+
+La revisión posterior de la 007 trasladó el acceso al perímetro de red y simplificó el score a un identificador de obligación. El listado sigue recibiendo el cliente. El historial conserva el formato de cada respuesta.
