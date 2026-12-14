@@ -9,7 +9,7 @@
 - Leer los tres componentes de la clave como texto. Cruzar producto por cliente, obligación actual y mes anterior, siguiendo las [reglas históricas](../../services/propensity/src/preparation/remaining.py). Conservar la fila si el producto falta o el cruce es ambiguo.
 - Guardar lote, scores y consultas en tres tablas. Identificar la publicación por periodo y huellas de las fuentes, incluida la maestra. Validar y publicar en una transacción. Un reintento idéntico reutiliza el lote. Importar un mes anterior no desplaza al más reciente.
 - Listar con `GET /clientes/{cliente}/obligaciones`. Consultar mediante `GET /obligaciones/{obligacion_id}/propension`. El identificador estable representa la clave completa.
-- Registrar las operaciones como `listar_obligaciones` y `consultar_propension`. Montar MCP en `/mcp` y exponer solo esas operaciones. La importación se ejecuta por línea de comandos.
+- Registrar las cuatro operaciones de consulta descritas en el README. Montar MCP en `/mcp` y exponer solo esas operaciones. La importación se ejecuta por línea de comandos.
 - Ejecutar en localhost. En un eventual despliegue, el entorno limitará quién puede alcanzar el servicio.
 
 ## Tecnologías y dependencias
@@ -39,6 +39,10 @@ El proceso puede arrancar antes de la primera importación. La entrega existente
 | R08 | Ejecutar consultas sintéticas por HTTP y MCP, consultar el historial por identificador y por filtros y cotejar cada registro con la solicitud y la respuesta capturadas. Incluir lista vacía, score encontrado, referencia ausente, acceso denegado y fallo técnico. |
 
 Usar clientes sintéticos para probar las consultas. Conservar pruebas y evidencia agregada por requisito. Documentar el contrato y los comandos en el repositorio al cerrar el incremento.
+
+### Ampliación por número · R09
+
+Buscar por igualdad de texto mediante índices SQLite de lote y número. Contrastar por HTTP y MCP las tres cardinalidades para ambos tipos de número y reconstruir desde el historial las candidatas devueltas.
 
 ## Operación
 

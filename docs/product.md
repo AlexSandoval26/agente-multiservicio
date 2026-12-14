@@ -78,3 +78,5 @@
 - El agente puede listar las obligaciones puntuadas por cliente y consultar la propensión con un solo identificador de obligación.
 - La primera publicación usa enero de 2024 y el producto observado en diciembre de 2023. Una obligación con producto desconocido sigue disponible.
 - La respuesta identifica el periodo servido. El operador puede reconstruir una consulta por su identificador. [Contrato y aceptación](../specs/007-consulta-obligaciones-propension/spec.md).
+
+- Si conoce un número actual u original, el agente puede pedir la propensión directamente. Ante varias coincidencias recibe referencias para aclarar cuál desea el cliente.

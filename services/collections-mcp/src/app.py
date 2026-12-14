@@ -24,6 +24,7 @@ def crear_app():
     api = FastAPI(title="Consultas de cobranza", lifespan=lifespan)
     # Estos loggers incluyen la ruta con las claves del cliente en cada llamada.
     logging.getLogger("uvicorn.access").disabled = True
+    logging.getLogger("fastapi_mcp.server").setLevel(logging.CRITICAL)
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     def atender(req, **parametros):
@@ -42,12 +43,26 @@ def crear_app():
         """Consulta el score mensual usando el identificador obtenido al listar obligaciones."""
         return atender(request, obligacion_id=obligacion_id)
 
+    @api.get("/obligaciones/por-numero-actual/{numero}/propension",
+             operation_id="consultar_propension_por_numero_actual")
+    def por_actual(numero: str, request: Request):
+        """Busca por número actual en el último lote. Devuelve candidatas si hay ambigüedad."""
+        return atender(request, actual=numero)
+
+    @api.get("/obligaciones/por-numero-original/{numero}/propension",
+             operation_id="consultar_propension_por_numero_original")
+    def por_original(numero: str, request: Request):
+        """Busca por número original en el último lote. Devuelve candidatas si hay ambigüedad."""
+        return atender(request, original=numero)
+
     async def desde_mcp(scope, receive, send):
         await api(dict(scope, interfaz="mcp"), receive, send)
 
     interno = httpx.AsyncClient(transport=httpx.ASGITransport(app=desde_mcp), base_url="http://localhost")
     adaptador = FastApiMCP(api, http_client=interno, headers=[],
-                           include_operations=["listar_obligaciones", "consultar_propension"])
+                           include_operations=["listar_obligaciones", "consultar_propension",
+                                               "consultar_propension_por_numero_actual",
+                                               "consultar_propension_por_numero_original"])
     adaptador.mount_http()
     return api
 

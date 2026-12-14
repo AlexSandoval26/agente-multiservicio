@@ -131,3 +131,5 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 Se aprobó publicar la entrega v1 de enero y autorizar un cliente por token de demostración. La importación concilió las claves y las predicciones con la entrega original. Las pruebas ejercitaron HTTP, MCP, cambio de lote e historial de errores. [Tareas, resultados y reproducción](../specs/007-consulta-obligaciones-propension/tasks.md).
 
 La revisión posterior de la 007 trasladó el acceso al perímetro de red y simplificó el score a un identificador de obligación. El listado sigue recibiendo el cliente. El historial conserva el formato de cada respuesta.
+
+La 007 incorporó consultas HTTP y MCP por número actual y original. Se verificaron coincidencias únicas, ausentes y ambiguas y su trazabilidad en el historial. [Evidencia T05](../specs/007-consulta-obligaciones-propension/tasks.md).

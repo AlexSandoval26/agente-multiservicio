@@ -29,7 +29,9 @@ uv run --locked --project services/collections-mcp uvicorn app:app --app-dir ser
 
 - Listar con `GET /clientes/{cliente}/obligaciones`. Cada elemento devuelve `numero`, producto, mes de observación y un `obligacion_id` que distingue incluso dos registros con el mismo número.
 - Consultar con `GET /obligaciones/{obligacion_id}/propension` usando el identificador tal como lo devolvió el listado.
-- Conectar el cliente MCP a `http://127.0.0.1:8000/mcp`. Usar `listar_obligaciones(cliente)` y `consultar_propension(obligacion_id)`.
+- Si se conoce el número actual, usar `GET /obligaciones/por-numero-actual/{numero}/propension`. Para el original, usar `GET /obligaciones/por-numero-original/{numero}/propension`. Enviar el número como texto, incluidos sus ceros iniciales.
+- Ambas búsquedas consultan el último lote. Una coincidencia devuelve el score (200), ninguna devuelve `sin_score_para_el_periodo` (404) y varias devuelven `obligacion_ambigua` (409) con las candidatas. Cada candidata incluye cliente, original, actual y la referencia para la consulta exacta.
+- Conectar el cliente MCP a `http://127.0.0.1:8000/mcp`. Usar `listar_obligaciones(cliente)` y `consultar_propension(obligacion_id)`. Las herramientas por número son `consultar_propension_por_numero_actual(numero)` y `consultar_propension_por_numero_original(numero)`.
 - El servicio confía en el acceso de red. Cualquier consumidor que pueda alcanzarlo puede consultar cualquier cliente. El arranque local escucha en `127.0.0.1`. La restricción de acceso de un futuro despliegue corresponde a la infraestructura.
 - Cada respuesta incluye `consulta`, el identificador para reconstruirla. Consultar por identificador o filtrar por fecha UTC, operación y estado. En HTTP el estado corresponde al código numérico y en MCP admite `exito` o `error`.
 - SQLite y el registro técnico de contingencia quedan en `reports/007-consultas/`. Se pueden configurar con `COBRANZA_DB` y `COBRANZA_LOG`. El historial es de uso local del operador.

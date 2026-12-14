@@ -8,6 +8,7 @@ from mcp.client.streamable_http import streamable_http_client
 from app import crear_app
 from carga.lotes import publicar
 from consultas.registro import historial
+from shared.base import conexion
 
 
 def test_http_mcp_e_historial(entrega, entorno, caplog):
@@ -41,8 +42,12 @@ async def recorrido(entrega, entorno):
         async with streamable_http_client("http://localhost/mcp", http_client=client) as (reader, writer, _):
             async with ClientSession(reader, writer) as sesion:
                 await sesion.initialize()
+                with conexion(db) as cx:
+                    cx.execute("INSERT INTO scores(lote,cliente,original,actual,score,clase) "
+                               "VALUES (1,'otro-demo','segunda','02',0.2,0)")
                 assert {t.name for t in (await sesion.list_tools()).tools} == {
-                    "listar_obligaciones", "consultar_propension"}
+                    "listar_obligaciones", "consultar_propension",
+                    "consultar_propension_por_numero_actual", "consultar_propension_por_numero_original"}
                 for herramienta, args, codigo in [
                     ("listar_obligaciones", {"cliente": "cliente-demo"}, 200),
                     ("listar_obligaciones", {"cliente": "otro-demo"}, 200),
@@ -54,13 +59,36 @@ async def recorrido(entrega, entorno):
                     texto = result.content[0].text
                     body = json.loads(texto[texto.index("{"):])
                     llamadas.append((body, codigo))
+                for campo, numero, codigo in [
+                    ("actual", "01", 200), ("actual", "1", 404), ("actual", "02", 409),
+                    ("original", "segunda", 200), ("original", "01", 404), ("original", "origen", 409),
+                ]:
+                    http = await client.get(f"/obligaciones/por-numero-{campo}/{numero}/propension")
+                    mcp = await sesion.call_tool(f"consultar_propension_por_numero_{campo}", {"numero": numero})
+                    assert http.status_code == codigo and mcp.isError == (codigo >= 400)
+                    texto = mcp.content[0].text
+                    respuesta = json.loads(texto[texto.index("{"):])
+                    llamadas.append((respuesta, codigo))
+                    esperado = http.json()
+                    assert historial(db, log, {"id": esperado["consulta"]})[0]["respuesta"] == esperado
+                    assert dict(respuesta, consulta=None) == dict(esperado, consulta=None)
+                    if codigo == 409:
+                        candidatas = respuesta["candidatas"]
+                        assert respuesta["codigo"] == "obligacion_ambigua" and "score" not in respuesta
+                        assert len(candidatas) == (2 if campo == "actual" else 4)
+                        assert len({c["obligacion_id"] for c in candidatas}) == len(candidatas)
+                        assert all(c[campo] == numero for c in candidatas)
+                    elif codigo == 200:
+                        assert respuesta["score"] == (0.777 if campo == "actual" else 0.2)
+                    else:
+                        assert respuesta["codigo"] == "sin_score_para_el_periodo"
         publicar(db, *entrega("2024-02", ()))
         vacia = (await client.get(base)).json()
         assert vacia["obligaciones"] == [] and vacia["periodo"] == "2024-02"
         anterior = await client.get(ruta_score)
         assert anterior.status_code == 404 and anterior.json()["periodo"] == "2024-02"
         with_db = historial(db, log, {})
-        assert len(with_db) == 11
+        assert len(with_db) == 23
         for body, codigo in llamadas:
             item, = historial(db, log, {"id": body["consulta"]})
             assert item["interfaz"] == "mcp" and item["codigo_http"] == codigo

@@ -44,6 +44,8 @@ def preparar(path):
                 producto TEXT, score REAL NOT NULL, clase INTEGER NOT NULL,
                 UNIQUE(lote, cliente, original, actual)
             );
+            CREATE INDEX IF NOT EXISTS scores_actual ON scores(lote, actual);
+            CREATE INDEX IF NOT EXISTS scores_original ON scores(lote, original);
             CREATE TABLE IF NOT EXISTS consultas (
                 id TEXT PRIMARY KEY, fecha TEXT NOT NULL, interfaz TEXT NOT NULL,
                 operacion TEXT NOT NULL, parametros TEXT NOT NULL, estado TEXT NOT NULL,

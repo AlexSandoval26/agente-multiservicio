@@ -48,13 +48,18 @@ def respuesta(db, item):
     if item["lote"] is not None:
         lote = db.execute("SELECT * FROM lotes WHERE id=?", (item["lote"],)).fetchone()
         base["periodo"] = lote["periodo"]
-    if item["codigo_http"] >= 400:
+    if item["codigo_http"] >= 400 and item["resultado"] != "obligacion_ambigua":
         return dict(base, codigo=item["resultado"])
     filas = db.execute("""
         SELECT s.* FROM json_each(?) AS j JOIN scores AS s ON s.id=j.value
         ORDER BY j.key
     """, (json.dumps(item["filas"]),)).fetchall()
-    if item["operacion"] == "consultar_propension":
+    if item["resultado"] == "obligacion_ambigua":
+        candidatas = [dict(obligacion_id=identificar(r["cliente"], r["original"], r["actual"]),
+                           cliente=r["cliente"], original=r["original"], actual=r["actual"])
+                      for r in filas]
+        return dict(base, codigo=item["resultado"], candidatas=candidatas)
+    if item["resultado"] == "score_encontrado":
         return dict(base, score=filas[0]["score"], clase=filas[0]["clase"], version=lote["version"])
     obligaciones = []
     for fila in filas:

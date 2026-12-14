@@ -189,3 +189,5 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - El [registro local](../services/collections-mcp/src/consultas/registro.py) protege los parámetros mediante HMAC y conserva referencias ordenadas a filas inmutables. El operador puede reconstruir la respuesta después de cambiar el lote activo. Los fallos de SQLite se registran en JSONL.
 - SQLite genera y conserva una clave interna para el HMAC de auditoría. El formato del historial permite reconstruir los listados anteriores con su respuesta original.
 - [Comandos de importación, arranque y consulta del historial](../README.md#consultar-obligaciones-y-scores-en-local).
+
+- Las búsquedas por número actual y original usan índices independientes sobre el lote y la columna buscada. Una coincidencia devuelve el score. El historial de una respuesta ambigua conserva las filas candidatas en el orden entregado.
