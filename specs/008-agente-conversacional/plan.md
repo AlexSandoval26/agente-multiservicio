@@ -137,11 +137,37 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 
 ## Incremento posterior · Priorización y sondeo proactivo
 
-- Estado · Diseño registrado. Requiere plan de implementación y aprobación propios.
-- Alcance · Aplicar R15 con un perfil sintético de varias obligaciones y conservar la ruta reactiva. Reusar el contrato de decisión y los controles de evaluación del tercer incremento.
-- Entradas · Apertura de sesión en Gradio o encargo del gestor. Cargar el lote vigente, el score por obligación y el contexto disponible al corte. Consultar historial de exposición y restricciones antes del filtro.
-- Decisión · Aplicar el corte configurable y las restricciones por obligación. Priorizar el score más alto entre las obligaciones comparables que permiten sondeo. La revisión del gestor devuelve una recomendación. La sesión proactiva en Gradio puede abrir el chat una vez con el mensaje del agente.
-- Datos de prueba · Usar enero como población de referencia y diciembre como contexto histórico, con fuentes y fechas explícitas. Representar en simulación la elegibilidad vigente y la exposición verificable. Incluir una opción histórica de diciembre sin confirmación para enero.
-- Validación · Probar una obligación con score mayor descartada por restricción, otra que pasa el filtro, ausencia de score comparable, empate y abstención total. Comprobar los tres valores de frontera del corte, la apertura repetida, el ingreso reactivo tras abstención y la derivación con o sin confirmación.
-- Verificar la apertura con una opción vigente y con un antecedente histórico. Ante interés y autorización, comprobar que el gestor recibe la obligación, la opción, el contexto y la evidencia, y que la respuesta al cliente distingue recepción de aprobación. Ante rechazo, comprobar que el chat proactivo queda cerrado.
-- Pendientes · Valor operativo del corte, desempate, autorización para contactos reales y contrato del gestor. La prueba puede usar valores sintéticos y marcar el empate como pendiente de resolución.
+- Estado · Borrador para aprobación.
+- Alcance · Extender `collections-mcp` con contexto y elegibilidad para R15. Reusar las decisiones E02–E03 y los controles de evaluación del tercer incremento antes de conectar el sondeo proactivo.
+
+### Diseño propuesto
+
+1. **Preparar contexto al corte.** Crear `services/propensity/src/preparar_contexto_cobranza.py` para tomar las claves del lote de enero y proyectar el contexto histórico. Reusar la lectura por bloques y la alineación histórica de `preparation/remaining.py`, junto con la selección de perfil de `preparation/profiles.py`. Incluir cuota, pagos, mora, saldo al corte y perfil financiero disponible. Retener solo los campos necesarios y conservar fuente, fecha, faltantes y motivo de ambigüedad. Exportar un artefacto local con versión, periodo y manifiesto de huellas y cobertura.
+2. **Publicar en la SQLite de cobranza.** Crear `services/collections-mcp/src/importar_contexto.py` usando el patrón de publicación de la 007. Guardar el contexto versionado, vinculado a las claves y al lote del score. Cargar elegibilidad de demostración desde una fuente sintética explícita y con vigencia propia. Verificar huellas, claves y referencias antes de activar la carga en una transacción. La repetición de una publicación idéntica reutiliza su versión. La carga inicial se ensaya en una base aislada. Las correcciones conservan la versión que sustenta consultas anteriores.
+3. **Ampliar HTTP y MCP con dos lecturas.** `GET /clientes/{cliente}/contexto-cobranza?periodo=...` expone `consultar_contexto_cobranza`. En una llamada devuelve las obligaciones puntuadas, score y versión, datos históricos disponibles, referencias y fechas de corte. `GET /obligaciones/{obligacion_id}/elegibilidad?fecha=...` expone `consultar_elegibilidad`. Devuelve opciones y condiciones vigentes, restricción confirmada o autorización sin verificar. Reusar el registro de consultas y conservar el identificador de evidencia. El backend del agente comprueba que la obligación corresponde a la sesión antes de consultar elegibilidad.
+4. **Integrar un cliente MCP en el agente.** Al abrir un perfil sintético en Gradio, registrar un identificador de apertura, consultar las obligaciones del cliente y aplicar el filtro de sondeo por obligación. Priorizar el score comparable más alto entre las que permiten sondeo. El empate sin criterio produce una revisión pendiente. El gestor que pide una revisión recibe una recomendación interna. En Gradio, la misma política puede abrir un chat una sola vez y deja disponible la ruta reactiva si se abstiene.
+5. **Resolver el sondeo.** Usar la exposición verificable para mencionar antecedentes concretos. Ofrecer condiciones solo con respaldo de elegibilidad vigente. Ante aceptación del traslado, enviar al gestor simulado la obligación, la opción, el contexto pertinente y las referencias de evidencia. Comunicar recepción solo con comprobante. Ante rechazo, registrar la decisión y cerrar el chat proactivo.
+
+### Tecnologías y dependencias
+
+- Mantener los tres servicios independientes. `propensity` produce el artefacto de datos. `collections-mcp` publica y sirve consultas. `conversational-agent` consume el contrato, decide y evalúa. Cada servicio conserva su entorno uv.
+- Reusar SQLite, FastAPI, MCP sobre Streamable HTTP y LangGraph. La integración de la demo se inicia con perfiles, score y elegibilidad sintéticos. La preparación histórica se verifica localmente con resultados agregados. Los identificadores y datos de la carga histórica quedan fuera de Git, del proveedor LLM y de las conversaciones de prueba.
+
+### Ejecución local
+
+- Desde la raíz, ejecutar primero el preparador, publicar el lote de scores y cargar su contexto en una SQLite de prueba. El script de preparación conserva la cobertura agregada por fuente y el importador devuelve la versión publicada.
+- Iniciar `collections-mcp` y luego el agente para la demostración integrada. Documentar los comandos exactos, las rutas y las opciones de configuración al implementar. Reusar `evaluate_agent.py` para reproducir los casos y cruzar decisión, ejecución, respuesta y consultas MCP.
+
+### Validación
+
+| Requisito | Comprobación | Evidencia prevista |
+| --- | --- | --- |
+| R03–R05, R07 y R10 | Conciliar claves y cobertura por fuente. Probar cortes estrictamente anteriores al periodo de gestión, valores ausentes, coincidencias ambiguas, reintento y carga fallida. | Informe agregado y referencias de versión. La publicación anterior sigue consultable después de un fallo. |
+| R05–R06 y R13–R14 | Probar ambas lecturas por HTTP y MCP. Verificar una oferta de diciembre sin confirmación en enero, una opción vigente, una restricción confirmada y una consulta indisponible. | Resultado, fuente, fecha y registro de consulta. Las cuatro consultas de la 007 mantienen sus contratos. |
+| R08–R09 y R15 | Probar tres valores de frontera del corte, score mayor bloqueado, score ausente, empate, abstención total y apertura repetida. Enviar una consulta reactiva después de abstenerse. | Motivo por obligación, selección o abstención, y como máximo un mensaje de apertura por evento. |
+| R11, R13–R15 | Abrir el chat con opción vigente o antecedente histórico. Probar autorización de traslado con comprobante, fallo del gestor y rechazo. | El gestor simulado recibe contexto y evidencia. La respuesta distingue traslado de aprobación. El rechazo cierra el chat proactivo. |
+
+### Operación y decisiones pendientes
+
+- Conservar la versión de la política, identificadores de lote y contexto, datos observados, referencias de consultas y resultado por turno. Exponer solo las referencias y los campos autorizados para el consumidor local.
+- El corte operativo, el desempate de negocio, la fuente real de elegibilidad y el canal de transferencia real siguen pendientes. Los controles sintéticos usan un corte configurable y dejan los empates sin criterio para revisión.
