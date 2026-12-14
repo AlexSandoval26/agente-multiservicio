@@ -59,9 +59,11 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - [Seis validaciones](../specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas) reprodujeron la referencia de LightGBM y contrastaron subconjuntos sobre las mismas filas. EXP-011 mantiene una ventana de seis meses, recencia y cuatro señales recientes.
 - Conservamos EXP-011 como referencia de nueve variables. Falta verificar estabilidad fuera de noviembre. La congelación real y la prueba en diciembre quedan para el cierre del modelo.
 
-## 004 · Especificación en revisión
+## 004 · Perfil histórico y WoE
 
-- [Ingeniería de variables](../specs/004-ingenieria-variables/spec.md). Primero aislar aportes y revisar la disponibilidad al corte. El objetivo de F1 ≥ 0,715 se mide externamente en enero.
+- Conservamos las huellas y el código de la ronda anterior. El cruce de perfiles históricos amplió la cobertura de noviembre del 23,85 % al 66,16 %. La cobertura del ratio fue del 62,98 %. La fuente empieza en julio y la longitud disponible cambia por mes.
+- [Seis ejecuciones](../specs/004-ingenieria-variables/tasks.md) reprodujeron EXP-011 y contrastaron los dos predictores, tres políticas WoE y la disponibilidad por sí sola. Conservamos las nueve variables de EXP-011. EXP-015 quedó por debajo y no activó las retiradas individuales.
+- Las mediciones siguen siendo exploratorias. Los intervalos mantienen los cortes elegidos en noviembre. La unidad monetaria común y la publicación al cierre requieren confirmación. El objetivo de F1 ≥ 0,715 se verifica externamente en enero.
 
 ## Próximos incrementos
 

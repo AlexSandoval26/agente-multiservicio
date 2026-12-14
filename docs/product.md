@@ -1,6 +1,6 @@
 # Producto y alcance
 
-[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. [Experimentación reproducible](../specs/003-componentes-experimentacion/spec.md) cerrada en su alcance técnico. [Ingeniería de variables](../specs/004-ingenieria-variables/spec.md) en revisión. Evaluación final y agente pendientes.
+[EDA](../specs/001-datos-etiqueta/spec.md), [preparación y validación estadística](../specs/002-preparacion-datos/spec.md) completados. [Experimentación reproducible](../specs/003-componentes-experimentacion/spec.md) cerrada en su alcance técnico. [Ingeniería de variables](../specs/004-ingenieria-variables/spec.md) en curso. Evaluación final y agente pendientes.
 
 ## Objetivo
 
@@ -24,6 +24,7 @@
 - La [ronda exploratoria](../specs/003-componentes-experimentacion/spec.md#comparación-de-ocho-recetas) compara ocho recetas sobre una muestra por cliente y noviembre completo. La etiqueta original puede incluir interés sin aceptación y oferta desconocida. La disponibilidad al corte se asume provisionalmente.
 - Comparar las [brechas de generalización](../README.md#comparar-brechas-de-generalización) de las recetas en validación externa. La selección del umbral y la comparación usan noviembre. La estimación independiente sigue pendiente.
 - Favorecer un conjunto reducido de variables interpretables. Ante resultados equivalentes, preferir históricos estables con cobertura suficiente. [EXP-011](../specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas) es la referencia exploratoria.
+- El primer incremento de la [004](../specs/004-ingenieria-variables/plan.md) evalúa antigüedad y egresos sobre ingresos, conservando clientes sin perfil. Los atributos sociodemográficos están excluidos de estos ensayos. La publicación al cierre y la unidad monetaria común son supuestos exploratorios.
 - Datos: usar exclusivamente la información suministrada para desarrollar el modelo.
 - Etapas: preparación, entrenamiento, evaluación e inferencia de un mes no visto.
 - MLOps: versionamiento, despliegue continuo y monitoreo.

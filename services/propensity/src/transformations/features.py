@@ -24,7 +24,8 @@ class SeparationError(ValueError):
 
 
 class WoE(TransformerMixin, BaseEstimator):
-    def __init__(self, folds, alpha, strategy="cross_fit"):
+    def __init__(self, folds, alpha, strategy="cross_fit", missing_strategy=None):
+        self.missing_strategy = missing_strategy
         self.strategy = strategy
         self.folds = folds
         self.alpha = alpha
@@ -43,12 +44,24 @@ class WoE(TransformerMixin, BaseEstimator):
             counts = raw + self.alpha
             shares = counts / counts.sum()
             weights = np.log(shares[1] / shares[0])
+            calculated = weights.copy()
+            support = raw.drop(index=0, errors="ignore").sum(axis=1)
+            k = float(support.median()) if not support.empty else 0.
+            if self.missing_strategy and 0 in weights:
+                if self.missing_strategy == "neutral" or support.empty:
+                    weights.loc[0] = 0.
+                elif self.missing_strategy == "smoothed":
+                    n = raw.loc[0].sum()
+                    weights.loc[0] *= n / (n + k)
             self.maps_[col] = weights.to_dict()
             observed = raw / raw.sum()
             descriptive = (observed[1] - observed[0]) * (
                 np.log(observed[1].where(observed[1] > 0)) - np.log(observed[0].where(observed[0] > 0)))
             tables[col] = raw.rename(columns={0: "zeros", 1: "ones"}).assign(
                 woe=weights, iv_applied=(shares[1] - shares[0]) * weights, iv_raw=descriptive)
+            if self.missing_strategy:
+                tables[col]["woe_calculated"] = calculated
+                tables[col].attrs.update(reference_rate=float(y.mean()), k=k)
         return self
 
     def transform(self, X):
@@ -62,7 +75,7 @@ class WoE(TransformerMixin, BaseEstimator):
         result = pd.DataFrame(index=X.index, columns=X.columns, dtype=float)
         splits = GroupKFold(self.folds).split(X, groups=groups)
         for number, (fit, holdout) in enumerate(splits, 1):
-            encoder = WoE(self.folds, self.alpha).fit(X.iloc[fit], y.iloc[fit])
+            encoder = WoE(self.folds, self.alpha, missing_strategy=self.missing_strategy).fit(X.iloc[fit], y.iloc[fit])
             self.tables_[f"fold_{number}"] = encoder.tables_["train"]
             result.iloc[holdout] = encoder.transform(X.iloc[holdout]).to_numpy()
         return result
@@ -84,6 +97,7 @@ def make_step(name, config):
         "scale:v1": StandardScaler,
         "bins:v1": Bins,
         "onehot:v1": lambda: OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+        "woe:v2": lambda: WoE(**config),
         "woe:v1": lambda: WoE(config.get("folds"), config["alpha"], config["strategy"]),
     }
     step = factories[name]()

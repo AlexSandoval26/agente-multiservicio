@@ -35,8 +35,10 @@ def build(recipe: Recipe, dataset, directory, run, *, selection=None, fold=None)
         steps = []
         for pos, name in enumerate(branch.steps):
             options = {k: cfg[k] for k in WOE_KEYS & cfg.keys()} if name == "woe:v1" else {}
+            if name == "woe:v2":
+                options = cfg["branches"][branch.name]["woe"]
             key = digest([key, name, options])
-            steps.append((f"{pos}-{name}", Step(make_step(name, cfg), key, directory, run)))
+            steps.append((f"{pos}-{name}", Step(make_step(name, options if name == "woe:v2" else cfg), key, directory, run)))
         branches.append((branch.name, Pipeline(steps), list(branch.columns)))
     return Pipeline([("features", ColumnTransformer(branches)), ("model", estimator(cfg))])
 

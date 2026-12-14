@@ -1,6 +1,6 @@
 # Feature 004 — Ingeniería y selección de variables históricas
 
-- **Estado** · Borrador para revisión. Plan e implementación pendientes.
+- **Estado** · Primer incremento completado. [Segundo incremento en revisión](plan.md#incremento-42--comportamiento-histórico-de-pago). [Plan](plan.md) · [Tareas y evidencia](tasks.md).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo
@@ -21,18 +21,29 @@ La historia actual se calcula por cliente y obligación actual. Falta medir la i
 
 ## Alcance propuesto
 
-1. **Simplificar primero.** Retirar por separado la cuota reciente y el pago relativo. La 003 solo midió su retirada conjunta. Conservar la referencia si no hay evidencia suficiente para sustituirla.
-2. **Revisar las fuentes.** Verificar claves, cobertura, fechas de corte, demoras de publicación y cobertura por longitud de historial. Separar disponibilidad comprobada de supuestos.
-3. **Probar cumplimiento histórico.** Contrastar la frecuencia de pago positivo con la proporción de meses en que el pago cubre una cuota positiva observable. Distinguir falta de información, pago cero y pago parcial. Verificar que los montos correspondan al mismo periodo.
-4. **Probar cambio de comportamiento.** Comparar el pago reciente con su propia historia anterior excluyendo ese mes de la referencia. Evaluar si puede sustituir variables de nivel. Definir el tratamiento de historia insuficiente antes de medir resultados.
-5. **Evaluar el contexto del cliente.** Medir si el comportamiento previo de otras obligaciones agrega información. Evitar duplicar la obligación objetivo, multiplicar filas o confundir una obligación única con ausencia de historial.
+### Primer incremento completado · Perfil histórico y WoE
+
+- Recuperar el último perfil comercial y financiero disponible antes del mes objetivo. Comparar su cobertura con la del mes anterior.
+- El cruce de noviembre recuperó 27.945 perfiles por fila usando octubre y 77.508 considerando julio–octubre, sobre 117.146 filas. La [auditoría](tasks.md#cobertura) separa coincidencia de cliente y disponibilidad por campo.
+- Separar ausencia de perfil, campo faltante, cero válido y categoría desconocida. Tratar los faltantes con WoE neutro como hipótesis principal.
+- Comparar contra EXP-011, faltantes nativos, WoE observado y WoE regularizado. Medir el efecto en clientes con y sin perfil y el riesgo de que el modelo aprenda la disponibilidad.
+- Mantener las nueve variables de referencia sin cambios durante el contraste. Antes de recomendar nuevas variables, medir si podemos reducir el bloque añadido.
+
+### Siguientes incrementos por planear
+
+El [incremento 4.2](plan.md#incremento-42--comportamiento-histórico-de-pago) propone los siguientes contrastes en una ronda de LightGBM. Su ejecución requiere aprobación.
+
+- Retirar por separado cuota reciente y pago relativo. La 003 midió su retirada conjunta.
+- Comparar frecuencia de pago positivo con cobertura total y parcial de cuotas usando montos del mismo periodo. Probar persistencia y regularidad por separado.
+- Contrastar el último pago con su historia anterior, excluyendo el mes reciente de la referencia.
+- Evaluar el comportamiento de otras obligaciones sin duplicar la obligación objetivo ni confundir una obligación única con historia ausente.
 
 ### Qué dejar fuera por ahora
 
 - Evitar nuevas ventanas y variantes de tendencia o volatilidad que repitan una señal ya cubierta. Revisarlas si aparece una hipótesis distinta.
-- Aplazar perfiles personales y variables sociodemográficas. La [cobertura histórica del perfil](../../docs/recomendaciones.md) fue del 23,89 % en desarrollo.
+- Excluir atributos sociodemográficos personales como género, edad, estado civil, ubicación y composición familiar. El [23,89 % inicial](../../docs/recomendaciones.md) corresponde al cruce del mes anterior en desarrollo.
 - Condicionar el uso de probabilidades históricas a conocer su fecha de cálculo, entrenamiento y disponibilidad. Estudiarlas por separado si se puede descartar información futura.
-- Dejar producto y segmento como alternativas posteriores. No asumir que una categoría disponible aportará señal adicional.
+- Aplazar producto y segmento de la obligación. El segmento comercial del cliente se revisará por separado en el diagnóstico de perfiles.
 - Excluir identificadores como predictores, información posterior al corte, ajuste de hiperparámetros, ensambles, congelación definitiva, evaluación de diciembre y entrega de enero.
 
 ## Entradas y salidas
@@ -51,6 +62,15 @@ La historia actual se calcula por cliente y obligación actual. Falta medir la i
 | R04 · Reutilización | Una receta con componentes versionados | Se activa, sustituye o retira un componente | Se registran columnas, parámetros y procedencia. Cambiar un subconjunto o muestra no duplica el dataset completo. |
 | R05 · Aporte | Una referencia reproducida | Se cambia una señal o familia | Se comparan las mismas filas y la misma regla de umbral. Se documenta si el efecto es individual o conjunto. |
 | R06 · Parsimonia | Dos alternativas comparables | Se recomienda una receta | Se justifican rendimiento, complejidad, cobertura, estabilidad mensual y coste de nuevas fuentes. Se admite conservar EXP-011. |
+| R07 · Perfil histórico | Distintos cortes de un cliente | Se reconstruye su perfil para cada mes | Se elige solo un registro elegible previo, se mide su antigüedad y se distingue la cobertura del perfil de la de cada campo. |
+| R08 · WoE por rama | Variables incompletas de perfil | Se ajusta una política de faltantes | La opción neutra aplica exactamente cero y conserva tasa observada, tasa de referencia y WoE aplicado. Las otras ramas permanecen iguales. |
+| R09 · Generalización | Clientes con varias filas y meses | Se estima WoE para entrenamiento | Se excluyen todas las filas del cliente del ajuste de su mapa. Validación solo usa el mapa de entrenamiento completo. |
+| R10 · Cobertura | Ejecuciones sobre la misma población | Se contrasta el resultado agregado | Se reportan métricas y tamaños por disponibilidad de perfil, con el mismo corte por receta para ambos grupos. |
+| R11 · Simplificación | Las nueve columnas de EXP-011 | Se retira una señal reciente por vez | Se aísla la contribución de cuota y pago relativo con idénticas filas y parámetros. |
+| R12 · Cobertura de cuota | Hasta seis meses anteriores de la obligación | Se clasifican montos comparables | Se distingue pago completo, parcial, cero y mes sin soporte. Se conservan sobrepagos y conteos de soporte. |
+| R13 · Dinámica | Pagos ordenados por mes calendario | Se miden racha, regularidad y cambio | Los huecos no se convierten en impagos. El periodo reciente se excluye de su propia referencia. |
+| R14 · Otras obligaciones | Varias obligaciones del cliente | Se agrega su comportamiento previo | Se excluye la obligación actual, se evita duplicar pares y se conserva a quienes no tienen otras obligaciones observables. |
+| R15 · Decisión | Contrastes frente a EXP-011 | Se revisa el F1 y la incertidumbre | Se identifican cambios individuales, cobertura y coste en variables. Se puede mantener la referencia. |
 
 ## Evaluación
 
@@ -63,5 +83,5 @@ La historia actual se calcula por cliente y obligación actual. Falta medir la i
 ## Preguntas pendientes
 
 - ¿Qué históricos estaban efectivamente disponibles y qué etiquetas habían madurado al cierre de cada mes?
-- ¿Qué diferencia de F1 es material y cómo se medirá su incertidumbre antes de preferir una alternativa más simple?
+- ¿Qué diferencia de F1 es material para el negocio? Hasta acordarla, presentar diferencias e incertidumbre sin declarar equivalencia.
 - ¿Cómo interpretar interés sin aceptación y oferta desconocida para el uso de negocio?

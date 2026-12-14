@@ -29,12 +29,22 @@ def rows(branch, rules, encoder):
                 ones = int(entry.ones) if entry is not None else 0
                 n = zeros + ones
                 status = "ok" if zeros and ones else ("separación" if n else "sin soporte")
+                extra = {}
+                if encoder.missing_strategy:
+                    reason = "intervalo observado"
+                    if not n:
+                        reason = "sin soporte, neutro"
+                    elif code == 0:
+                        reason = encoder.missing_strategy if table.attrs["k"] else "todo ausente, neutro"
+                    extra = dict(missing_strategy=encoder.missing_strategy, reason=reason,
+                                 k=table.attrs["k"], reference_rate=table.attrs["reference_rate"],
+                                 woe_calculated=entry.woe_calculated if n else None)
                 yield dict(branch=branch, variable=column, strategy=encoder.strategy,
                            alpha=encoder.alpha, map=name, code=code, interval=exact_label(rule, code),
                            count=n, frequency=n / total, zeros=zeros, ones=ones,
                            rate=ones / n if n else None, woe=entry.woe if n else 0.,
                            iv_raw=entry.iv_raw if n else None,
-                           iv_applied=entry.iv_applied if n else None, status=status)
+                           iv_applied=entry.iv_applied if n else None, status=status, **extra)
 
 
 def report(model):

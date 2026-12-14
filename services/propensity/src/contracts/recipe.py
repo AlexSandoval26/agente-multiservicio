@@ -41,6 +41,7 @@ TYPES = {
     "bins:v1": ("numeric", "interval"),
     "onehot:v1": ("interval", "complete"),
     "woe:v1": ("interval", "complete"),
+    "woe:v2": ("interval", "complete"),
 }
 PARAMETERS = {"logistic:v1": {"C": float}, "constant:v1": {},
               "random-forest:v1": {"n_estimators": int, "max_depth": int},
@@ -99,7 +100,7 @@ def validate(config, predictors):
     used = set()
     for name, branch in config["branches"].items():
         if (not isinstance(branch, dict) or not re.fullmatch("[a-z][a-z0-9]*", name)
-                or set(branch) != {"columns", "steps"}):
+                or set(branch) not in ({"columns", "steps"}, {"columns", "steps", "woe"})):
             raise ValueError(f"{name}: declarar solo columnas y pasos secuenciales.")
         cols = predictors if branch["columns"] == "*" else branch["columns"]
         if not isinstance(cols, list) or not all(isinstance(c, str) for c in cols):
@@ -111,6 +112,16 @@ def validate(config, predictors):
         steps = branch["steps"]
         if not isinstance(steps, list) or not steps:
             raise ValueError(f"{name}: faltan pasos.")
+        if "woe:v2" in steps:
+            options = branch.get("woe")
+            if (not isinstance(options, dict) or set(options) != WOE_KEYS | {"missing_strategy"}
+                    or options["strategy"] != "cross_fit"
+                    or options["missing_strategy"] not in ("neutral", "observed", "smoothed")
+                    or WOE_KEYS & config.keys()):
+                raise ValueError("WoE v2 requiere política y ajuste cruzado por rama.")
+            validate_woe(options)
+        elif "woe" in branch:
+            raise ValueError("Opciones locales sin WoE v2.")
         current = "numeric"
         for step in steps:
             if not isinstance(step, str) or step not in TYPES or TYPES[step][0] != current:
@@ -120,6 +131,8 @@ def validate(config, predictors):
             raise ValueError(f"{name}: salida incompatible con {model}")
         branches.append(Branch(name, tuple(cols), tuple(steps)))
     if any("woe:v1" in b.steps for b in branches):
+        if any("woe:v2" in b.steps for b in branches):
+            raise ValueError("No mezclar WoE global y por rama.")
         config = validate_woe(config)
     elif WOE_KEYS & config.keys():
         raise ValueError("Parámetros WoE sin ese paso.")

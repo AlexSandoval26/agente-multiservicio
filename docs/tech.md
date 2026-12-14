@@ -22,7 +22,6 @@
 ## Componentes y experimentos
 
 - [Selección de ventanas](../services/propensity/src/evaluation/selection.py) genera recetas a partir de LightGBM y conserva la misma población en memoria. Calcula cobertura y divergencia Jensen-Shannon por variable y mes respecto al entrenamiento con sus intervalos fijos. Los meses sin dato se distinguen del pago cero. La historia corresponde a cada par cliente y obligación actual.
-- La [004](../specs/004-ingenieria-variables/spec.md) propone reutilizar estos contratos. Los agregados entre obligaciones aún no están implementados.
 
 - [Perfil de población](../services/propensity/population.toml) independiente de las recetas. [DataSplitter, Sampler y CrossValidator](../services/propensity/src/sampling/) operan sobre posiciones en memoria. El muestreo estratificado por cliente distribuye cuotas proporcionales entre grupos de igual número de filas y positivos. El reparto por restos mayores conserva la cantidad de clientes solicitada y aproxima la proporción de clases.
 - Las recetas de una invocación comparten posiciones. La caché de transformaciones para muestras y pliegues se limita a esa ejecución. Para particiones completas se conserva la caché en disco. La clave incluye la versión, las filas ordenadas de ajuste y el pliegue.
@@ -37,6 +36,16 @@
 - El F1 de entrenamiento usa la matriz de ajuste y el corte de noviembre. La brecha es entrenamiento menos validación. La calibración agrupa por cuantiles con hasta diez grupos. Las curvas y tablas se guardan sin claves individuales.
 - [Brechas](../services/propensity/src/evaluation/gaps.py) sobre métricas agregadas. El comando `gaps` verifica recetas, población y protocolo antes de completar una ronda v1. Registra las métricas faltantes y guarda tabla, panel y huellas en `gaps/` sin cambiar la procedencia del entrenamiento.
 - El entorno bloqueado usa XGBoost para CPU. SQLAlchemy queda en la serie 2.0 por la advertencia de obsolescencia al iniciar MLflow con 2.1 y pruebas estrictas.
+
+## Perfil histórico y WoE por rama
+
+- [Preparación](../services/propensity/src/preparation/profiles.py) · `customer-profile-history:v1` elige el corte elegible más reciente antes del mes objetivo dentro de seis meses. Resuelve conflictos antes de seleccionar. Aplica la misma foto a todas las obligaciones del cliente, sin rellenar campos desde otros cortes.
+- [Auditoría](../services/propensity/src/evaluation/profile_audit.py) · Inspecciona la fuente de perfiles y su diccionario. Guarda en `reports/004-perfiles/<huella>/audit.json` datos agregados sobre calidad, cobertura, antigüedad del corte, deriva y procedencia. Excluye el mes objetivo y posteriores al reconstruir cada perfil.
+- Se calculan meses completos desde la vinculación al inicio del mes de gestión y egresos sobre ingresos positivos del mismo corte. Se conservan egresos cero y ratios mayores que uno. Se descartan importes negativos, no finitos o ausentes.
+- [Ronda](../services/propensity/src/evaluation/profile_round.py) · Comparte el cruce y la selección en memoria. La huella de auditoría se incorpora a la clave de ajuste. Cada rama de `woe:v2` requiere `bins:v1`, `strategy = "cross_fit"`, `folds`, `alpha` y `missing_strategy`. El caché distingue las políticas. Las recetas v1 conservan su comportamiento.
+- `observed` aplica el WoE de la categoría faltante con suavizado de celdas. `neutral` aplica cero. `smoothed` multiplica el WoE calculado por n/(n+k), con n faltantes y k igual a la mediana del soporte de categorías observadas en ese ajuste. Una categoría sin soporte recibe cero.
+- El informe de WoE registra valores observados y aplicados en entrenamiento y en cada grupo. El umbral de cada modelo es común a ambos grupos de cobertura. Las diferencias de F1 se estiman con 1.000 remuestreos pareados de clientes de noviembre, semilla 42 y cortes fijos.
+- Estas recetas se generan en `profile-round`. Para repetirlas se requiere la base local de MLflow con EXP-011 y sus artefactos. El candidato serializado recibe las columnas ya enriquecidas. La preparación histórica no se ejecuta dentro del estimador.
 
 ## Servicios propuestos
 

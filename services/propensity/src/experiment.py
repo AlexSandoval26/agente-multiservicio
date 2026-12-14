@@ -12,10 +12,12 @@ from catalog.datasets import ROOT, resolve, separate
 from contracts.recipe import load, validate
 from evaluation.gaps import gaps
 from evaluation.metrics import evaluate, performance
+from evaluation.profile_audit import audit
+from evaluation.profile_round import execute as execute_profiles
 from evaluation.rounds import Round, enrich
 from evaluation.selection import SelectionRound
 from pipelines.build import build, grouped, origins
-from pipelines.cache import memory_cache
+from pipelines.cache import digest, memory_cache
 from preparation.datasets import SPLITS
 from sampling.population import select
 from shared.schema import PERIOD, TARGET
@@ -33,7 +35,8 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
         data = lookup(cfg["dataset"]) if population is None else population.dataset
         if cfg["dataset"] != data.name:
             raise ValueError("La receta y la población deben usar el mismo dataset.")
-        recipe = validate(cfg, data.columns)
+        columns = list(population.train[0]) if population is not None else data.columns
+        recipe = validate(cfg, columns)
         if population is None:
             population = select(data, profile)
         tracker.details(run, recipe, data, population)
@@ -43,6 +46,8 @@ def run_recipe(tracker, path, cache, lookup, profile, population=None, batch=Non
             prefix = f"fold_{number}/" if internal else ""
             fit_hash = (population.info["folds"][number - 1]["train"]["sha256"]
                         if internal else population.info["train_hash"])
+            if "profile_audit" in population.info:
+                fit_hash = digest([fit_hash, population.info["profile_audit"]])
             model = build(recipe, data, directory, run, selection=fit_hash, fold=prefix)
             train_x, train_y = grouped(*fit)
             start = perf_counter()
@@ -132,6 +137,8 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("batch")
     sub.add_parser("selection")
+    sub.add_parser("profile-audit")
+    sub.add_parser("profile-round")
     sub.add_parser("gaps").add_argument("round_id")
     sub.add_parser("catalog").add_argument("dataset")
     sub.add_parser("preview").add_argument("population", type=Path)
@@ -147,7 +154,9 @@ def main():
     sub.add_parser("freeze").add_argument("run_id")
     sub.add_parser("final").add_argument("version", type=int)
     args = parser.parse_args()
-    if args.action == "catalog":
+    if args.action == "profile-audit":
+        result = audit()[0]
+    elif args.action == "catalog":
         result = resolve(args.dataset).summary()
     elif args.action == "preview":
         profile = load(args.population)
@@ -160,7 +169,9 @@ def main():
             result = dict(recipe=result, population=select(data, load(args.population)).info)
     else:
         tracker = Tracker(ROOT / "reports/003-experimentos")
-        if args.action == "selection":
+        if args.action == "profile-round":
+            result = execute_profiles(tracker, run_recipe, audit())
+        elif args.action == "selection":
             result = selection(tracker)
         elif args.action == "gaps":
             result = enrich(tracker, args.round_id)
