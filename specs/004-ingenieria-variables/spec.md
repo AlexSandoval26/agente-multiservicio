@@ -1,6 +1,6 @@
 # Feature 004 — Ingeniería y selección de variables históricas
 
-- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Incremento 4.3 completado](plan.md#incremento-43--aceptación-previa-y-organización-de-mlflow) · [Incremento 4.4 completado](tasks.md#decisión-del-incremento-44).
+- **Estado** · Primer incremento completado. [Segundo incremento completado](plan.md#incremento-42--comportamiento-histórico-de-pago). [Incremento 4.3 completado](plan.md#incremento-43--aceptación-previa-y-organización-de-mlflow) · [Incremento 4.4 completado](tasks.md#decisión-del-incremento-44) · [Incremento 4.5 completado](tasks.md#decisión-del-incremento-45).
 - **Componente** · Modelo de propensión en `services/propensity/`.
 
 ## Objetivo

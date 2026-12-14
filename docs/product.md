@@ -28,6 +28,7 @@
 - El [segundo incremento de la 004](../specs/004-ingenieria-variables/plan.md#incremento-42--comportamiento-histórico-de-pago) compara cobertura de cuota, regularidad, cambios recientes y comportamiento de otras obligaciones. El pago mensual permite contrastar importes, sin acreditar puntualidad ni mora contractual.
 - El [tercer incremento](../specs/004-ingenieria-variables/tasks.md#incremento-43--aceptación-previa-y-organización-de-mlflow) separa la aceptación explícita, la exposición y la cantidad de otras obligaciones. El objetivo sigue siendo la etiqueta suministrada. La fecha efectiva de disponibilidad de las respuestas requiere confirmación.
 - El [cuarto incremento](../specs/004-ingenieria-variables/plan.md#incremento-44--evaluación-de-variables-restantes) cierra los contrastes de ingeniería de variables con mora, saldos, perfil comercial y financiero, gestión y ofertas previas. Los resultados orientan la selección de una receta parsimoniosa.
+- El [mapa de IV](../specs/004-ingenieria-variables/spec.md#incremento-45--mapa-de-iv-y-combinaciones) orienta contrastes de sustitución y adición. La decisión combina aporte al F1 de noviembre, incertidumbre y número de variables.
 - Datos: usar exclusivamente la información suministrada para desarrollar el modelo.
 - Etapas: preparación, entrenamiento, evaluación e inferencia de un mes no visto.
 - MLOps: versionamiento, despliegue continuo y monitoreo.

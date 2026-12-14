@@ -2,7 +2,7 @@
 
 Estimar la aceptación de opciones de pago por obligación para el mes siguiente y apoyar al agente conversacional con herramientas MCP.
 
-**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. La [evaluación de variables restantes](#evaluación-de-variables-restantes) deja EXP-111 como candidata de 13 variables. Objetivo externo de F1 ≥ 0,715 en enero.
+**[Spec 003 · Experimentación cerrada](specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas)** · [Spec 004 · Ingeniería de variables](specs/004-ingenieria-variables/spec.md) · [Perfiles](#perfil-histórico-y-woe) y [comportamiento de pago](#comportamiento-histórico-de-pago) evaluados. [Historial de aceptación](#historial-de-aceptación-y-otras-obligaciones) evaluado. La [ronda de IV](#mapa-de-iv-y-combinaciones) prioriza EXP-125 con 14 variables y F1 de noviembre de 0,691743. Objetivo externo de F1 ≥ 0,715 en enero.
 
 ## Por dónde empezar
 
@@ -159,9 +159,23 @@ test -f "$db" && uv run --locked --project services/propensity mlflow server --h
 3. Comparar `f1_half`, `f1`, `threshold`, `train_f1`, `f1_gap`, `roc_auc`, `average_precision` y `brier`. Un Brier menor indica menor error cuadrático de las probabilidades.
 4. Abrir la descripción de cada ejecución y sus artefactos. Descargar [comparison.csv](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) o abrir [curves.html](reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) en el navegador. Cada ejecución contiene la misma comparación. En las logísticas WoE consultar también `woe.csv`.
 
+### Mapa de IV y combinaciones
+
+Abrir [08-iv-combinations](http://127.0.0.1:5000/#/experiments/9) y filtrar por `tags.round = 'iv-v1-c6e80b66e43349d5a0339cde5cb0bad3'`. En EXP-111, **Artifacts → iv-map** contiene el [mapa interactivo](reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/mapa-iv.html). Abrir el HTML descargado en el navegador.
+
+- `iv.csv` ordena las variables por IV de entrenamiento con WoE neutro para faltantes. Revisar la cobertura y los grupos con una sola clase en `categorias.csv`.
+- `iv-mensual.csv` muestra cobertura, niveles nuevos y deriva. En meses con cero observaciones, el cero del mapa corresponde a la ausencia de información.
+- `dependencia.csv` mide la asociación entre las variables que entran en los contrastes. Consultar `comparison.csv` y `gaps/dashboard.html` en la raíz de los artefactos de cada ejecución.
+
+Para reconstruir solo el mapa desde la raíz, usar el [entorno de LightGBM](#repetir-la-ronda-exploratoria) y el identificador de EXP-111 de la 4.4. Quitar `--audit-only` para ejecutar también los contrastes.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run --locked --project services/propensity python services/propensity/src/experiment.py iv-round 620e78009e8945adb16d6b0c9576835b --audit-only
+```
+
 ### Evaluación de variables restantes
 
-Abrir [07-remaining-features](http://127.0.0.1:5000/#/experiments/8). EXP-111 es la candidata de 13 variables y EXP-112 obtuvo el máximo exploratorio de noviembre. [Resultados y decisión](specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-44). Revisar `comparison.csv` para los contrastes y `gaps/dashboard.html` para las brechas. El inventario y el estado de cada campo están en `remaining/audit.json`. El filtro `tags.experiment_code = 'EXP-028'` localiza el control de la ronda. Cada ejecución registra las variables añadidas en `tags.variables`.
+Abrir [07-remaining-features](http://127.0.0.1:5000/#/experiments/8). EXP-111 fue la candidata de 13 variables de la 4.4 y EXP-112 obtuvo el máximo exploratorio de noviembre. [Resultados y decisión](specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-44). Revisar `comparison.csv` para los contrastes y `gaps/dashboard.html` para las brechas. El inventario y el estado de cada campo están en `remaining/audit.json`. El filtro `tags.experiment_code = 'EXP-028'` localiza el control de la ronda. Cada ejecución registra las variables añadidas en `tags.variables`.
 
 Con el [entorno de LightGBM](#repetir-la-ronda-exploratoria), ejecutar desde la raíz. El primer comando realiza la auditoría. El segundo repite la auditoría y registra una nueva ronda.
 

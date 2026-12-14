@@ -208,5 +208,35 @@ La verificación recargó los 75 candidatos y concilió las métricas, los contr
 
 ## Incremento 4.5 · Mapa de IV y combinaciones
 
-- [ ] T16 · R23. Conciliar cobertura, categorías, IV y estabilidad mensual.
-- [ ] T17 · R24. Reproducir EXP-111 y verificar los contrastes en MLflow.
+- [x] T16 · R23. Conciliar cobertura, categorías, IV y estabilidad mensual.
+- [x] T17 · R24. Reproducir EXP-111 y verificar los contrastes en MLflow.
+
+### Resultados del incremento 4.5
+
+- T16 · [Mapa interactivo](../../reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/mapa-iv.html) de 71 variables. Las 31 tablas WoE previas concilian con el IV aplicado. Frecuencia de pago positivo a seis meses lidera con 0,173986. La mejor gestión anterior aporta IV 0,103098 y la posterior 0,123258. Al sustituir la primera por la segunda el F1 baja.
+- En producto, las categorías observadas con una sola clase representan 4 filas de entrenamiento y el 0,31 % del IV aplicado. En CIIU son 303 filas y el 32,77 %. El valor agregado de CIIU requiere especial cautela. Revisar [soporte por grupo](../../reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/categorias.csv) y [dependencia](../../reports/004-iv/c1e70f5047a3ddfd13bc0d63ab8cdbbc4a30dda597900f1242f8bb8b6553ed32/dependencia.csv).
+- T17 · [MLflow](http://127.0.0.1:5000/#/experiments/9) y [tabla completa](../../reports/003-experimentos/artifacts/9c1822180a4940b580ad00f286613364/artifacts/comparison.csv). Diferencias frente a EXP-111 sobre 117.146 filas de noviembre. Umbrales elegidos en el mismo mes, con 1.000 remuestreos pareados por cliente.
+
+| EXP | Cambio | F1 train | F1 noviembre | Brecha | IC 95 % del cambio |
+| --- | --- | ---: | ---: | ---: | --- |
+| 111 | Control | 0.704844 | 0.689420 | 0.015423 | [+0.000000, +0.000000] |
+| 116 | Aplicativo por producto | 0.701707 | 0.687945 | 0.013762 | [-0.002679, -0.000347] |
+| 117 | Segmento por producto | 0.702491 | 0.685334 | 0.017157 | [-0.006041, -0.002179] |
+| 118 | Gestión posterior por mejor gestión | 0.704364 | 0.685811 | 0.018552 | [-0.005361, -0.001831] |
+| 119 | Banca por gestión | 0.702264 | 0.684503 | 0.017761 | [-0.006680, -0.003255] |
+| 120 | Mora máxima por mora al cierre | 0.704427 | 0.686224 | 0.018203 | [-0.004521, -0.001834] |
+| 121 | Aplicativo y gestión posterior | 0.701237 | 0.682997 | 0.018240 | [-0.008155, -0.004620] |
+| 122 | Segmento y gestión posterior | 0.698629 | 0.681519 | 0.017111 | [-0.010271, -0.005558] |
+| 123 | Añadir vencido sobre saldo | 0.707967 | 0.690331 | 0.017636 | [-0.000134, +0.002045] |
+| 124 | Añadir primera alternativa | 0.705477 | 0.690728 | 0.014749 | [+0.000131, +0.002499] |
+| 125 | Añadir segmento de obligación | 0.711903 | 0.691743 | 0.020160 | [+0.000432, +0.004168] |
+
+### Decisión del incremento 4.5
+
+EXP-125 queda como candidata exploratoria por F1. El segmento procede de la maestra de pagos del mes anterior. EXP-124 presenta una brecha menor con 14 predictores. Los intervalos comparan cada receta con EXP-111 y carecen de ajuste por selección múltiple. La fecha de disponibilidad de gestión y mora sigue pendiente. El objetivo 0,715 requiere calificación externa.
+
+Pasaron 170 pruebas. El verificador recargó los 11 candidatos y concilió las métricas y las tablas de IV.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_iv_round.py iv-v1-c6e80b66e43349d5a0339cde5cb0bad3
+```

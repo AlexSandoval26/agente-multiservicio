@@ -75,6 +75,13 @@
 - [Auditoría y ronda](../services/propensity/src/evaluation/remaining_round.py) · Registra inventario por campo, cobertura, variación y Jensen–Shannon por mes. Repite los controles sobre las mismas filas. Contrasta cada propuesta con LightGBM y usa los mismos remuestreos de cliente para estimar diferencias. Las categorías se codifican por nivel con WoE cruzado por cliente. Faltantes y niveles desconocidos reciben el valor neutro.
 - Los artefactos de auditoría quedan en `reports/004-restantes/<huella>/audit.json`. Los modelos y gráficos quedan en `07-remaining-features` del almacén local. La ronda genera las variables enriquecidas a partir de las fuentes suministradas y conserva la versión de datos del control.
 
+### IV y combinaciones
+
+- [Mapa por variable](../services/propensity/src/evaluation/iv_round.py) · La unión de las 61 señales y las 13 columnas de EXP-111 contiene tres coincidencias. El IV descriptivo sin suavizar queda vacío si algún intervalo observado contiene una sola clase. El IV aplicado usa suavizado de 0,5 por clase en intervalos con soporte y WoE cero para ausencias.
+- Los cortes y niveles se fijan en agosto–octubre. El IV mensual se calcula dentro de esos mismos grupos con las frecuencias del mes. El contraste con WoE congelado usa la diferencia de distribuciones mensuales por clase ponderada por el WoE de entrenamiento. Un signo negativo indica inversión de la asociación agregada. Interpretar cada valor con su cobertura y soporte.
+- La dependencia entre pares usa información mutua normalizada en filas con ambos valores observados y Jaccard de disponibilidad. La comparación de F1 se hace con 1.000 remuestreos de clientes, semilla 42 y umbrales fijos. Cada adición se compara con la receta que la precede y, si difiere, también con EXP-111.
+- La reconstrucción verifica las huellas de las fuentes usadas y la población aprobada en la 4.4. Se omite la lectura de la fuente de scores excluidos. Las tablas se guardan en `reports/004-iv/<huella>/` y en los artefactos de MLflow del control y la receta elegida.
+
 ## Servicios propuestos
 
 - `services/propensity/`: preparación, entrenamiento, evaluación y scoring.

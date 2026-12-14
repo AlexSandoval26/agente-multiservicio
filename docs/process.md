@@ -83,6 +83,11 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - [EXP-111](../specs/004-ingenieria-variables/tasks.md#decisión-del-incremento-44) combina producto histórico, mejor gestión y días de mora con la base de EXP-028. Logró 0,689420 en noviembre. Las tres retiradas redujeron el F1. El segmento del perfil quedó fuera de la candidata por aporte incierto.
 - Retrasar la aplicación a M−2 redujo el F1. La selección de variables queda documentada. Falta confirmar disponibilidad y evaluar la receta congelada en diciembre. La meta de 0,715 corresponde al OOT de enero.
 
+### 004 · Revisión del IV
+
+- Corregimos la conversión de la máscara booleana de Arrow para reconstruir los históricos. El [mapa de IV y los contrastes](../specs/004-ingenieria-variables/tasks.md#resultados-del-incremento-45) dieron 71 variables y 11 ejecuciones verificadas.
+- Se priorizó EXP-125 por F1 y se registró la menor brecha de EXP-124. El segmento de la obligación complementa al producto. Noviembre se usó tanto para comparar recetas como para seleccionar umbrales.
+
 ## Próximos incrementos
 
 - Evaluar el modelo con F1 y documentar datos, umbral, inferencia y monitoreo.
