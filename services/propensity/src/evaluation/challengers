@@ -1,0 +1,182 @@
+"""Contrastes pareados por cliente. Las probabilidades se mantienen en memoria."""
+from hashlib import sha256
+from time import perf_counter
+
+import numpy as np
+import pandas as pd
+
+from contracts.recipe import validate
+from evaluation.metrics import evaluate, metrics
+from evaluation.optimization import save
+from evaluation.profile_round import paired_intervals
+from modeling.models import estimator
+from pipelines.build import build, grouped
+from sampling.population import key_digest
+from sampling.selection import Sampler, clients
+from shared.schema import PERIOD, TARGET
+from tracking.local import EXPERIMENTS, Tracker
+
+DROP = ["pago_1m", "meses_pago_observado_6m"]
+PAY = ["tendencia", "esfuerzo", "recuperaciones", "deterioros"]
+CLIENT = ["otras", "peso_cuota", "peso_pago", "prioridad"]
+CROSS = ["mora_frecuencia", "cuota_tendencia"]
+
+
+def encode(data, recipe, x, keys, target, train, run):
+    """Aprender mapas cruzados exclusivos de esta población y esta etiqueta."""
+    features = build(validate(recipe, list(x)), data, None, run)["features"]
+    matrix, y = grouped(x.iloc[train], target.iloc[train], keys.iloc[train])
+    fitted = features.fit_transform(matrix, y)
+    names = [col for branch in recipe["branches"].values() for col in branch["columns"]]
+    values = pd.DataFrame(features.transform(x), columns=names, dtype=float)
+    values.iloc[train] = np.asarray(fitted, dtype=float)
+    return values
+
+
+def fit(recipe, matrix, train, y):
+    model = estimator(recipe)
+    model.fit(matrix.iloc[train], y.iloc[train])
+    return model
+
+
+def scores(models, idx):
+    p = np.ones(len(idx))
+    for model, matrix in models:
+        p *= model.predict_proba(matrix.iloc[idx])[:, 1]
+    return p
+
+
+def variants(base, x, extra, train, categorical):
+    extra = extra.loc[:, extra.iloc[train].notna().any()].astype(float)
+    enriched = base.join(extra)
+    response = [c for c in extra if c not in PAY + CLIENT + CROSS]
+    native = base.copy()
+    for col in categorical:
+        levels = x.iloc[train][col].dropna().unique()
+        native[col] = pd.Categorical(x[col].where(x[col].isin(levels)), categories=levels)
+    return {
+        "control": ("final006", base),
+        "pagos": ("payments006", base.join(extra[PAY])),
+        "cliente": ("customers006", base.join(extra[CLIENT])),
+        "respuesta": ("events006", base.join(extra[response])),
+        "adicion": ("cross006", base.join(extra[CROSS])),
+        "sustitucion": ("cross006", base.drop(columns=["frecuencia_pago_positivo_6m",
+                                                          "cambio_cuota_1m"]).join(extra[CROSS])),
+        "nativa": ("cross006", native),
+        "reducida": ("cross006", base.drop(columns=DROP)),
+        "etapas": ("stages006", base),
+        "combinada": ("final006", enriched),
+        "compacta": ("final006", enriched.drop(columns=DROP)),
+    }
+
+
+def measure(models, keys, events, train, months, common, name, scale, calibration):
+    start = perf_counter()
+    nov, dec = [scores(models, idx) for idx in months]
+    seconds = perf_counter()-start
+    train_p = scores(models, train)
+    y = keys[TARGET].to_numpy()
+    rows, predictions = [], []
+    cut = None
+    for idx, p in zip(months, (nov, dec), strict=True):
+        report, _ = evaluate(y[idx], p, np.ones(len(p)), cut)
+        cut = report["threshold"]
+        selected = p >= cut
+        predictions.append(selected)
+        train_f1 = metrics(y[train], train_p, cut)["f1"]
+        part = events.iloc[idx].loc[selected]
+        row = dict(name=name, scale=scale, month=str(keys[PERIOD].iloc[idx[0]]),
+                   predict_seconds=seconds, train_f1=train_f1, gap=train_f1-report["f1"],
+                   fixed_f1=metrics(y[idx], p, common)["f1"], known_rate=part.known.mean(),
+                   acceptance=part.accepted.sum()/part.known.sum(), predicted=len(part),
+                   scores=sha256(p.tobytes()).hexdigest())
+        row.update({k: v for k, v in report.items() if not k.startswith(("observed_", "missing_"))})
+        if name in ("control", "etapas"):
+            bins = pd.DataFrame({"p": p, "actual": y[idx]})
+            summary = bins.groupby(pd.cut(bins.p, np.linspace(0, 1, 11), include_lowest=True),
+                                   observed=True).agg(rows=("p", "size"), score=("p", "mean"),
+                                                      observed=("actual", "mean"))
+            calibration.append(summary.assign(month=row["month"], scale=scale, variant=name))
+        rows.append(row)
+    return rows, predictions
+
+
+def compare(data, frozen, keys, x, extra, events, tracker, run, out, source):
+    recipe = frozen["recipe"]
+    common = frozen["candidate"]["threshold"]
+    y = keys[TARGET]
+    full = np.flatnonzero(keys[PERIOD] < "202311")
+    months = [np.flatnonzero(keys[PERIOD] == m) for m in ("202311", "202312")]
+    sampler = Sampler(dict(strategy="grouped", fraction=.2, seed=42, group_by="cliente"))
+    sample = full[sampler.positions(keys.iloc[full], y.iloc[full])]
+    extra.notna().groupby(keys[PERIOD]).mean().to_csv(out / "coverage.csv")
+    manifest = dict(run=run, reference=frozen["reference"], recipe=recipe, common=common,
+                    source=source, keys=[key_digest(keys.iloc[i]) for i in [sample, full, *months]],
+                    bootstrap=dict(seed=42, repetitions=1000, group="cliente"))
+    save(out / "manifest.json", manifest)
+    records, calibration = [], []
+    for scale, train in [("sample", sample), ("full", full)]:
+        print(scale, len(train), flush=True)
+        start = perf_counter()
+        base = encode(data, recipe, x, keys, y, train, run)
+        encoding_seconds = perf_counter()-start
+        tests = variants(base, x, extra, train, recipe["branches"]["woe"]["columns"])
+        results = []
+        for name, (experiment, matrix) in tests.items():
+            target = Tracker(tracker.root, EXPERIMENTS[experiment])
+            with target.start(scale) as child:
+                client = target.client
+                for k, val in dict(feature="006", round=run, version="1", origin=frozen["reference"]["run"],
+                                   variant=name, **{"mlflow.runName": name+" · "+scale}).items():
+                    client.set_tag(child, k, val)
+                client.log_dict(child, manifest, "manifest.json")
+                client.log_dict(child, dict(columns=list(matrix), variant=name), "design.json")
+                start = perf_counter()
+                if name == "etapas":
+                    known = events.known.astype(int)
+                    exposed = train[known.iloc[train].eq(1).to_numpy()]
+                    exposure = encode(data, recipe, x, keys, known, train, child)
+                    conditional = encode(data, recipe, x, keys, y, exposed, child)
+                    models = [(fit(recipe, exposure, train, known), exposure),
+                              (fit(recipe, conditional, exposed, y), conditional)]
+                else:
+                    models = [(fit(recipe, matrix, train, y), matrix)]
+                elapsed = perf_counter()-start
+                rows, predictions = measure(models, keys, events, train, months, common, name, scale, calibration)
+                if scale == "full" and name == "control" and rows[0]["scores"] != frozen["reference"]["scores"]:
+                    raise ValueError("No se reprodujo el control de noviembre.")
+                for row in rows:
+                    row.update(fit_seconds=elapsed, encoding_seconds=0 if name in ("etapas", "nativa")
+                               else encoding_seconds, variables=len(matrix.columns), run=child)
+                    for key, value in row.items():
+                        if isinstance(value, (float, int)):
+                            client.log_metric(child, key+"_"+row["month"], value)
+                results.append((rows, predictions))
+                print(name, *(round(r["f1"], 6) for r in rows), flush=True)
+                del models
+        for m, idx in enumerate(months):
+            predictions = [p[m] for _, p in results]
+            intervals = paired_intervals(clients(keys.iloc[idx]), y.iloc[idx].to_numpy(), predictions)
+            for (rows, _), (low, high) in zip(results, intervals, strict=True):
+                row = rows[m]
+                row.update(lower=low, upper=high, delta=row["f1"]-results[0][0][m]["f1"])
+                records.append(row)
+        pd.DataFrame(records).to_csv(out / "comparison.csv", index=False)
+    pd.concat(calibration).to_csv(out / "calibration.csv")
+    decide(pd.DataFrame(records), out)
+
+
+def decide(table, out):
+    full = table[table.scale == "full"]
+    grouped = full.groupby("name")
+    summary = grouped.agg(worst_delta=("delta", "min"), lower=("lower", "min"),
+                          gap=("gap", "max"), variables=("variables", "max"),
+                          seconds=("predict_seconds", "max"))
+    summary["supported"] = summary.lower.gt(0)
+    summary.to_csv(out / "decision.csv")
+    ordered = summary[summary.supported].sort_values(["worst_delta", "variables", "seconds"],
+                                                     ascending=[False, True, True])
+    selected = ordered.index[0] if len(ordered) else "control"
+    save(out / "decision.json", dict(selected=selected, retrospective=True,
+         reason="Comparación pareada en ambos meses. Mantener control si el intervalo incluye cero.",
+         threshold=float(full.loc[full.name == selected, "threshold"].iloc[0])))

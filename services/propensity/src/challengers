@@ -1,0 +1,59 @@
+"""Comparación retrospectiva de la 006 sobre las mismas filas de v1."""
+import argparse
+from runpy import run_path
+
+import pandas as pd
+
+from evaluation.optimization import read
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import PERIOD, TARGET
+from tracking.local import EXPERIMENTS, Tracker
+from validation.analysis import read_split
+
+SRC = SERVICE / "src"
+diag = run_path(str(SRC / "error_analysis"))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--diagnosis", required=True)
+    args = parser.parse_args()
+    folder = diag["OUT"] / args.diagnosis
+    manifest = read(folder / "manifest.json")
+    tracker = Tracker(diag["DB"], EXPERIMENTS["final006"])
+    if manifest["run"] != args.diagnosis or tracker.client.get_run(args.diagnosis).info.status != "FINISHED":
+        raise ValueError("Falta diagnóstico válido.")
+    with tracker.start("comparison") as run:
+        print("Ronda", run, flush=True)
+        tracker.client.set_tag(run, "feature", "006")
+        tracker.client.set_tag(run, "round", run)
+        tracker.client.set_tag(run, "diagnosis", args.diagnosis)
+        out = folder.parent / run
+        out.mkdir()
+        data, paths, frozen, model = diag["inputs"](tracker)
+        if manifest["reference"] != frozen:
+            raise ValueError("Control distinto.")
+        frames = [read_split(data.directory, data.manifest, role) for role in ("train", "validation")]
+        frames.append(diag["v1"]["test_frame"](data))
+        if [diag["key_digest"](f) for f in frames] != manifest["keys"]:
+            raise ValueError("Población distinta.")
+        matrices = diag["v1"]["enrich"](frames, paths, data.columns)
+        for f, x in zip(frames[1:], matrices[1:], strict=True):
+            diag["verify"](f, diag["v1"]["predict"](model, x), frozen, f[PERIOD].iloc[0])
+        keys = pd.concat([f[["ID", PERIOD, TARGET]] for f in frames], ignore_index=True)
+        x = pd.concat(matrices, ignore_index=True)
+        del frames, matrices, model
+        print("Control verificado. Calculando señales", flush=True)
+        events = diag["events"](paths["development"], keys)
+        if (keys[TARGET].eq(1) & ~events.known).any():
+            raise ValueError("Positivo sin exposición conocida.")
+        prep = SRC / "preparation/dynamics"
+        compare = SRC / "evaluation/challengers"
+        extra = run_path(str(prep))["signals"](keys, x, events, paths["history"])
+        source = [fingerprint(s, SERVICE) for s in (SRC / "challengers", SRC / "error_analysis", prep, compare)]
+        run_path(str(compare))["compare"](data, frozen, keys, x, extra, events, tracker, run, out, source)
+        tracker.client.log_artifacts(run, str(out))
+
+
+if __name__ == "__main__":
+    main()

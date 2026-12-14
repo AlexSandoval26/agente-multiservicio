@@ -1,0 +1,76 @@
+"""Señales anteriores a M. No se imputan pagos faltantes con cero."""
+from collections import Counter
+
+import numpy as np
+import pandas as pd
+
+from preparation.features import CUTOFF, DUE, HISTORY, PAYMENT, clean_months, pair_keys
+from shared.schema import CLIENT, PERIOD
+
+
+def history(path):
+    blocks = []
+    for raw in pd.read_csv(path, usecols=HISTORY, dtype="string", keep_default_na=False, chunksize=90000):
+        selected = raw[CUTOFF].str[:6].between("202302", "202311")
+        raw = raw.loc[selected].copy()
+        if raw.empty:
+            continue
+        raw["pair"] = pair_keys(raw)
+        clean = clean_months(raw, Counter()).assign(client=raw[CLIENT])
+        blocks.append(clean)
+    table = pd.concat(blocks, ignore_index=True)
+    table = table.drop_duplicates(["pair", "month"], keep=False)
+    valid = table[DUE].gt(0) & table[PAYMENT].ge(0)
+    table = table.loc[valid].copy()
+    table["ratio"] = table[PAYMENT] / table[DUE]
+    totals = table.groupby(["client", "month"])[[DUE, PAYMENT]].transform("sum")
+    for field in (DUE, PAYMENT):
+        table["other_" + field] = totals[field] - table[field]
+    return {month: block.set_index("pair") for month, block in table.groupby("month")}
+
+
+def at_month(group, month, months, past):
+    pair = group.ID.str.split("#", expand=True)
+    pair = pair[0] + "#" + pair[2]
+    ratios = pd.DataFrame(index=group.index)
+    for lag in range(1, 7):
+        block = months.get(month-lag)
+        ratios[lag] = np.nan if block is None else pair.map(block.ratio)
+    recent = ratios[[1, 2, 3]].mean(axis=1)
+    prior = ratios[[4, 5, 6]].mean(axis=1)
+    result = pd.DataFrame(index=group.index)
+    result["tendencia"] = recent - prior
+    result["esfuerzo"] = ratios.clip(upper=1).sum(axis=1, min_count=1)
+    covered = ratios.ge(1).astype(float).where(ratios.notna())
+    transitions = covered.diff(-1, axis=1)
+    result["recuperaciones"] = transitions.clip(lower=0).sum(axis=1, min_count=1)
+    result["deterioros"] = -transitions.clip(upper=0).sum(axis=1, min_count=1)
+    last = months[month-1].reindex(pair).set_axis(group.index)
+    other_due, other_pay = last["other_"+DUE], last["other_"+PAYMENT]
+    multiple = other_due.gt(0)
+    result["otras"] = multiple.astype(float).where(last[DUE].notna())
+    result["peso_cuota"] = last[DUE] / (last[DUE]+other_due).where(multiple)
+    total = last[PAYMENT] + other_pay
+    result["peso_pago"] = last[PAYMENT] / total.where(multiple & total.gt(0))
+    result["prioridad"] = ratios[1] - other_pay / other_due.where(multiple)
+    for lag in (2, 3):
+        event = past.loc[past[PERIOD].eq((month-lag).strftime("%Y%m"))].set_index("ID")
+        for flag in ("accepted", "interest", "rejected"):
+            seen = group.ID.map(event[flag].astype(float).where(event.known))
+            result[f"{flag}_{lag}"] = seen
+            result[f"{flag}_pago_{lag}"] = seen * covered[lag-1]
+    previous = past.loc[past[PERIOD].eq((month-1).strftime("%Y%m"))].set_index("ID")
+    repeated = group.ID.map(previous.accepted.astype(float).where(previous.known))
+    result["reincidencia"] = result.accepted_2 * repeated
+    return result
+
+
+def signals(keys, x, events, path):
+    months = history(path)
+    past = keys[["ID", PERIOD]].join(events[["known", "accepted", "interest", "rejected"]])
+    blocks = [at_month(g, pd.Period(m, freq="M"), months, past[past[PERIOD] < m])
+              for m, g in keys.groupby(PERIOD)]
+    result = pd.concat(blocks, verify_integrity=True).loc[keys.index]
+    result["mora_frecuencia"] = x.development_dias_mora_fin * x.frecuencia_pago_positivo_6m
+    result["cuota_tendencia"] = x.cambio_cuota_1m * result.tendencia
+    return result.astype(float).replace([np.inf, -np.inf], np.nan)

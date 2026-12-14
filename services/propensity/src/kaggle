@@ -1,0 +1,58 @@
+"""Exportar las clases según la plantilla sin alterar las entregas completas."""
+import csv
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[3]
+BASE = ROOT / "reports/005-optimizacion"
+HEADER = ["ID", "var_rpta_alt"]
+
+
+def checked(path, meta, header):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != meta["sha256"]:
+        raise ValueError(f"Cambió {path}")
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        if next(reader) != header:
+            raise ValueError(f"Cabecera inesperada en {path}")
+        for row in reader:
+            if len(row) != len(header):
+                raise ValueError(f"Fila inválida en {path}")
+            yield row
+
+
+def export(folder, ids):
+    receipt = json.loads((folder / "delivery.json").read_text())
+    source = folder / "resultado_prueba.csv"
+    rows = []
+    for expected, (key, label, prob) in zip(ids, checked(source, receipt, HEADER + ["Prob_uno"]), strict=True):
+        if key != expected or label not in ("0", "1") or not 0 <= float(prob) <= 1 or (
+                int(label) != int(float(prob) >= receipt["threshold"])):
+            raise ValueError("ID, clase o probabilidad incompatible.")
+        rows.append([key, label])
+    output = folder / "kaggle" / source.name
+    output.parent.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as tmp:
+        path = Path(tmp) / output.name
+        with path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(HEADER)
+            writer.writerows(rows)
+        with path.open(encoding="utf-8", newline="") as stream:
+            if list(csv.reader(stream)) != [HEADER, *rows]:
+                raise ValueError("La copia difiere de las predicciones.")
+        if output.exists() and output.read_bytes() != path.read_bytes():
+            raise ValueError("Existe otra entrega en destino.")
+        path.replace(output)
+    print(output.relative_to(ROOT), len(rows), sum(int(row[1]) for row in rows))
+
+
+if __name__ == "__main__":
+    template = json.loads((BASE / "final/freeze.json").read_text())["sources"]["template"]
+    ids = [row[0] for row in checked(ROOT / "data/raw" / template["file"], template, HEADER)]
+    if not ids or len(ids) != len(set(ids)):
+        raise ValueError("Plantilla vacía o duplicada.")
+    for version in ("final", "refit-v2"):
+        export(BASE / version, ids)

@@ -115,3 +115,13 @@ La [evidencia de cierre](../specs/002-preparacion-datos/tasks.md) identifica la 
 - Incorporar la calificación externa cuando esté disponible y definir el monitoreo.
 - Validar el prototipo conversacional y su integración con casos sintéticos. Revisar el alcance multiagente.
 - Documentar operación, costes, riesgos y posibles datos adicionales por separado. Verificar al exportar el límite de 15 páginas de texto, sin anexos, imágenes ni tablas.
+
+### 005 · Formato de Kaggle
+
+Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-optimizacion-seleccion-modelo/tasks.md#r10--copias-de-kaggle) con el nombre original y las columnas de la plantilla. Se conservaron los archivos completos.
+
+### 006 · Diagnóstico y comparación retrospectiva
+
+- Tras autorizarse la feature completa, se reprodujo v1 y se revisó la concentración de errores con exposición desconocida. Se comprobó que todos los positivos tenían exposición conocida antes de probar dos etapas.
+- Se corrigieron el uso de etiquetas y meses en MLflow y tipos numéricos Arrow incompatibles con LightGBM. Los intentos fallidos quedaron separados de la ronda completada.
+- [Resultados y decisión](../specs/006-mejora-predictiva/tasks.md#t06--r06--decisión) · La combinación de 31 variables mejoró el F1 de ambos meses frente al control con menor sensibilidad en diciembre. Se conservan las entregas anteriores. La calificación externa y los retrasos de disponibilidad siguen pendientes.

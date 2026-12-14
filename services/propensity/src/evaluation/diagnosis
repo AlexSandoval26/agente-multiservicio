@@ -1,0 +1,112 @@
+"""Desgloses retrospectivos. Ningún evento del mes entra al modelo."""
+import numpy as np
+import pandas as pd
+from plotly.subplots import make_subplots
+from preparation.payment_behavior import OTHER
+
+COUNTS = ["tp", "fp", "fn", "tn"]
+DIMENSIONS = ["history_producto", "history_segmento", "development_dias_mora_fin",
+              "development_descripcion_ranking_mejor_ult", "development_desc_alternativa1",
+              "meses_pago_observado_6m", OTHER]
+
+
+def ratio(a, b):
+    return a / b.where(b > 0)
+
+
+def f1(counts):
+    denom = 2 * counts.tp + counts.fp + counts.fn
+    return 2 * counts.tp / denom if denom else np.nan
+
+
+def composition(table):
+    a, b = [g.set_index("group") for _, g in table.groupby("month")]
+    common = a.index.intersection(b.index)
+    x, y = a.loc[common], b.loc[common]
+    adjusted = y[COUNTS].mul(x.rows / y.rows, axis=0)
+    return dict(excluded_nov=1-x.rows.sum()/a.rows.sum(), excluded_dec=1-y.rows.sum()/b.rows.sum(),
+                november=f1(x[COUNTS].sum()), december=f1(y[COUNTS].sum()),
+                adjusted_dec=f1(adjusted.sum()))
+
+
+def labels(train, data, field):
+    s = data[field]
+    if field == OTHER:
+        return pd.Series(np.where(s.notna(), "Con cobertura", "Sin cobertura"))
+    if field == "development_dias_mora_fin":
+        edges = np.unique(train[field].dropna().quantile(np.linspace(0, 1, 11)))
+        s = pd.cut(s, [-np.inf, *edges[1:-1], np.inf])
+    elif field in train:
+        s = s.astype("string").where(s.isna() | s.isin(train[field].dropna().unique()), "Nuevo")
+    return s.astype("string").fillna("Ausente")
+
+
+def summarize(data, groups, totals):
+    grouped = data.groupby(["month", groups.rename("group")], observed=True)
+    t = grouped[COUNTS + ["known", "accepted"]].sum()
+    t["rows"] = grouped.size()
+    t["clients"] = grouped.client.nunique()
+    t["score"] = grouped.score.mean()
+    t["rate"] = grouped.y.mean()
+    if not t.groupby(level=0)[COUNTS].sum().equals(totals):
+        raise ValueError("Desglose incompatible.")
+    t["errors"] = t.fp + t.fn
+    t["error_share"] = ratio(t.errors, t.groupby(level=0).errors.transform("sum"))
+    t["error_rate"] = t.errors / t.rows
+    t["fpr"] = ratio(t.fp, t.fp + t.tn)
+    t["fnr"] = ratio(t.fn, t.fn + t.tp)
+    t["precision"] = ratio(t.tp, t.tp + t.fp)
+    t["recall"] = ratio(t.tp, t.tp + t.fn)
+    t["f1"] = ratio(2*t.tp, 2*t.tp + t.errors)
+    t["coverage"] = t.known / t.rows
+    t["acceptance"] = ratio(t.accepted, t.known)
+    return t.reset_index()
+
+
+def report(train, data, cut, out):
+    positive = data.score.ge(cut)
+    y = data.y.eq(1)
+    for name, mask in zip(COUNTS, [positive & y, positive & ~y, ~positive & y, ~positive & ~y]):
+        data[name] = mask.astype(int)
+    totals = data.groupby("month")[COUNTS].sum()
+    data["distancia"] = pd.qcut(abs(data.score-cut), 10, duplicates="drop")
+    tables = {d: summarize(data, labels(train, data, d), totals)
+              for d in DIMENSIONS + ["event", "distancia"]}
+    tables.pop("event").to_csv(out / "events.csv", index=False)
+    pd.concat([t.assign(dimension=d) for d, t in tables.items()]).to_csv(out / "errors.csv", index=False)
+    pd.DataFrame([dict(dimension=d, **composition(t)) for d, t in tables.items()
+                  if d in DIMENSIONS]).to_csv(out / "mix.csv", index=False)
+    fig = make_subplots(rows=2, cols=2, subplot_titles=["Errores", "Tasa de error",
+                                                       "Calibración", "Filas por probabilidad"])
+    probs = summarize(data, pd.cut(data.score, np.linspace(0, 1, 41), include_lowest=True), totals)
+    probs.to_csv(out / "probabilities.csv", index=False)
+    for month, part in probs.groupby("month"):
+        tab = tables["history_producto"]
+        tab = tab[tab.month == month]
+        for i, key in enumerate(["errors", "error_rate"], 1):
+            fig.add_bar(x=tab.group.tolist(), y=tab[key].tolist(), name=month, row=1, col=i)
+        fig.add_scatter(x=part.score.tolist(), y=part.rate.tolist(), name=month, row=2, col=1)
+        for c in COUNTS:
+            fig.add_scatter(x=part.score.tolist(), y=part[c].tolist(), name=month+" "+c, row=2, col=2)
+    fig.add_vline(x=cut, row=2, col=2)
+    fig.update_layout(height=950, title="EXP-125 · Producto y probabilidad")
+    fig.write_html(out / "dashboard.html")
+    prior = data.development_descripcion_ranking_mejor_ult.notna()
+    payment = data.meses_pago_observado_6m.ge(2)
+    late = data.development_dias_mora_fin.notna()
+    candidates = [
+        ("6.2", payment, "Cambio en cumplimiento", "Histórico de cuotas"),
+        ("6.3", data[OTHER].notna(), "Priorización de otras deudas", "Agregación por cliente"),
+        ("6.4", prior, "Respuesta y pago posterior", "Cruce de eventos y cuotas"),
+        ("6.5", late, "Frecuencia condicionada por mora", "Columnas ya disponibles"),
+        ("6.6", ~data.known, "Exposición desconocida", "Dos ajustes y calibración")]
+    rows = []
+    for family, mask, reason, cost in candidates:
+        for month, group in data.loc[mask].groupby("month"):
+            rows.append(dict(family=family, month=month, hypothesis=reason, cost=cost,
+                             reachable=int(group.fp.sum()+group.fn.sum()),
+                             at_risk=int(group.tp.sum()+group.tn.sum()),
+                             coverage=len(group)/totals.loc[month].sum()))
+    table = pd.DataFrame(rows)
+    table["persistent"] = table.groupby("family").reachable.transform("min")
+    table.sort_values(["persistent", "coverage"], ascending=False).to_csv(out / "hypotheses.csv", index=False)

@@ -95,6 +95,23 @@ uv run --locked --project services/propensity python services/propensity/tests/e
 
 - La [evidencia del cierre](specs/005-optimizacion-seleccion-modelo/tasks.md) documenta la reproducción de noviembre, la prueba reservada y la generación del archivo. La calificación de enero corresponde al evaluador externo.
 
+## Mejora predictiva · 006
+
+- [Diagnóstico y decisión](specs/006-mejora-predictiva/tasks.md) · [Panel de errores](reports/006-mejora-predictiva/25636ae0dad741e09c63ab8669f777f7/dashboard.html) · [Comparación de recetas](reports/006-mejora-predictiva/a56e0e6d9758414e8a929f62524e4bda/comparison.csv).
+- En [MLflow local](http://127.0.0.1:5000) consultar los experimentos 14 a 20. Filtrar por `tags.feature = '006'` y por ronda. La ejecución principal de `20-final-challengers` contiene los intervalos pareados y la decisión.
+- Desde la raíz, configurar [LightGBM](#repetir-la-ronda-exploratoria). Para verificar la ronda existente sin volver a entrenar, ejecutar lo siguiente.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_006.py 25636ae0dad741e09c63ab8669f777f7 a56e0e6d9758414e8a929f62524e4bda
+```
+
+Para reproducir el diagnóstico, ejecutar el primer comando. Revisar su carpeta en `reports/006-mejora-predictiva/` y usar el identificador impreso en lugar de `ID_DIAGNOSTICO`. El segundo comando inicia una ronda nueva de entrenamiento. No genera entregas de enero.
+
+```bash
+uv run --locked --project services/propensity python services/propensity/src/error_analysis --model-version 1
+uv run --locked --project services/propensity python services/propensity/src/challengers --diagnosis ID_DIAGNOSTICO
+```
+
 ## Selección del modelo · 005
 
 La [confirmación en MLflow](http://127.0.0.1:5000/#/experiments/12) seleccionó EXP-125 ajustada con F1 de noviembre de 0,693456 y brecha de +0,000592. La versión 1 conserva el umbral 0,3466357493298842.

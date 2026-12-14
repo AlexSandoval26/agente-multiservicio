@@ -135,3 +135,8 @@ uv run --locked --project services/propensity python services/propensity/src/ref
 uv run --locked --project services/propensity python -W error services/propensity/tests/evaluation/check_delivery.py
 uv run --locked --project services/propensity python -W error services/propensity/tests/evaluation/check_refit.py
 ```
+
+### R10 · Copias de Kaggle
+
+- Se ejecutó `uv run --locked --project services/propensity python services/propensity/src/kaggle`. Se verificaron los 112.549 ID de cada versión en orden de plantilla y las clases originales, con 81.130 positivos en v1 y 80.603 en v2.
+- Cada subcarpeta `kaggle/` contiene `resultado_prueba.csv` con las dos columnas de la plantilla. Las entregas completas conservan `Prob_uno`. Falta confirmar la aceptación en la plataforma.

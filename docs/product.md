@@ -66,3 +66,9 @@
 - Evaluar agente y flujo E2E: funcionamiento, integración, seguridad, robustez y calidad.
 - Pendientes: métrica principal del agente y umbrales.
 - Pendientes: fecha, plataforma, canal y alcance del despliegue demostrable del modelo.
+
+## Mejora predictiva · 006
+
+- [Alcance](../specs/006-mejora-predictiva/spec.md) · Diagnosticar errores de v1 y contrastar dinámica de pagos, otras obligaciones, respuesta histórica, interacciones y exposición en dos etapas. Cerrar con una recomendación verificable.
+- Mantener la etiqueta suministrada, incluido el interés. La exposición desconocida refleja información incompleta. No permite afirmar que el cliente rechazó una alternativa.
+- Noviembre y diciembre ya fueron observados. Los contrastes son retrospectivos. El envío de enero, la sustitución del modelo y el despliegue quedan fuera del incremento.

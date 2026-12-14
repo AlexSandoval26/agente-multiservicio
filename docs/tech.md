@@ -170,3 +170,14 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - MCP no sustituye autorización ni reglas de negocio.
 - Pendientes de definición de negocio, tecnología y contratos.
 - Pendientes: esquema de almacenamiento, plataforma de observabilidad y condiciones de despliegue.
+
+## Diagnóstico y contrastes de la 006
+
+- [Diagnóstico](../services/propensity/src/error_analysis) y [comparación](../services/propensity/src/challengers) son comandos independientes. Cargan componentes sin extensión mediante `run_path` para conservar el inventario de módulos Python verificado por v1. Cada manifiesto incorpora las huellas adicionales.
+- El diagnóstico comprueba v1, la receta, el archivo de código, fuentes y claves. Reproduce probabilidades de noviembre y métricas y curva de diciembre. Las comprobaciones de integridad incluyen huellas de archivos de enero sin incorporar sus filas al análisis.
+- [Desgloses](../services/propensity/src/evaluation/diagnosis) · Deciles de mora de entrenamiento, niveles nuevos y ausencias. La cobertura de otras deudas mide datos válidos. Distancia absoluta al corte en deciles conjuntos solo para descripción. La estandarización usa soporte común por dimensión.
+- [Señales](../services/propensity/src/preparation/dynamics) · Cociente pago/cuota con cuota positiva y pago válido. Diferencia de medias entre M−1 a M−3 y M−4 a M−6, suma limitada a una cuota por mes y transiciones entre meses consecutivos. Los huecos interrumpen las transiciones.
+- Participación en cuota y pago en M−1 y diferencia frente al cociente del resto. Se resta la obligación propia de ambos totales. Ausencia de otra cuota válida y falta de datos propios son estados distintos.
+- Respuesta conocida de la misma clave en M−2 y M−3, cruce con cobertura de la cuota del mes siguiente y aceptación consecutiva en M−2 y M−1. Se excluyen del ajuste columnas sin observaciones en entrenamiento. Las fechas reales de disponibilidad requieren confirmación operativa.
+- [Comparación](../services/propensity/src/evaluation/challengers) · Ajustar WoE por cliente para cada escala y etiqueta. Compartir únicamente matrices de la misma población y objetivo. En dos etapas ajustar la segunda rama entre expuestos. Categorías nativas limitadas a niveles de entrenamiento.
+- Cada variante fija su corte en noviembre. La brecha utiliza las codificaciones cruzadas de entrenamiento. El tiempo de predicción cubre ambos meses sobre matrices preparadas. El tiempo de ajuste de dos etapas incluye ambas codificaciones. Los demás separan la codificación compartida.
