@@ -6,6 +6,7 @@ Estimar la aceptación de opciones de pago por obligación para el mes siguiente
 
 ## Por dónde empezar
 
+- [Agente conversacional · Especificación 008 en revisión](specs/008-agente-conversacional/spec.md)
 - [Seleccionar la población en memoria](#seleccionar-la-población-en-memoria)
 - [Revisar resultados en MLflow](#revisar-resultados-en-mlflow)
 - [Recomendaciones y predicción de enero](docs/recomendaciones.md)

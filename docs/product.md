@@ -35,6 +35,10 @@
 
 ## Solución agéntica
 
+- La [especificación 008](../specs/008-agente-conversacional/spec.md) inicia la definición del agente y su evaluación. Estado de borrador para revisión.
+- Definir primero casos JSON sintéticos con recorridos y respuestas esperados para E01–E07. Contrastar después los eventos de ejecución y las respuestas del agente con esos casos.
+- Gradio será la interfaz inicial del prototipo. El flujo tendrá etapas explícitas registradas en base de datos.
+- OpenRouter mediante LiteLLM permitirá configurar y comparar distintos modelos. Se priorizará la exploración de modelos gratuitos y se evaluará su cumplimiento con los mismos escenarios.
 - Un agente conversacional para consulta, análisis y explicación de alternativas.
 - Contexto, score y propuestas accesibles mediante herramientas MCP.
 - Flujos proactivos y reactivos; manejar rechazos y escalamiento humano.
