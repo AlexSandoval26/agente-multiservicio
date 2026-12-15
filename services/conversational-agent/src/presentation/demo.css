@@ -1,0 +1,99 @@
+#cobranza-demo {
+    --cobranza-yellow: #ffdc00;
+    --cobranza-ink: #1e1e1e;
+    --cobranza-focus: #695100;
+    --cobranza-border: #e4e1d8;
+    --cobranza-surface: #ffffff;
+    --color-accent-soft: #fff6c6;
+    --border-color-accent-subdued: #ead36a;
+    box-sizing: border-box;
+    max-width: 960px;
+    margin-inline: auto;
+    padding: clamp(12px, 3vw, 26px);
+    gap: 16px;
+    border-radius: 24px;
+    background: #f5f4ee;
+}
+
+.dark #cobranza-demo {
+    --cobranza-focus: #ffdc00;
+    --cobranza-border: #44413a;
+    --cobranza-surface: #252422;
+    --color-accent-soft: #423716;
+    --border-color-accent-subdued: #8d761e;
+    background: #1c1b19;
+}
+
+#cobranza-encabezado {
+    box-sizing: border-box;
+    padding: clamp(20px, 4vw, 28px);
+    border: 0;
+    border-inline-start: 8px solid var(--cobranza-yellow);
+    border-radius: 16px;
+    background: var(--cobranza-ink);
+}
+
+#cobranza-encabezado h1 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+}
+
+#cobranza-encabezado p {
+    margin: 10px 0 0;
+    color: var(--cobranza-yellow);
+    font-weight: 650;
+}
+
+#cobranza-demo .cobranza-panel {
+    box-sizing: border-box;
+    padding: clamp(12px, 2.5vw, 22px);
+    border: 1px solid var(--cobranza-border);
+    border-radius: 16px;
+    background: var(--cobranza-surface);
+}
+
+#cobranza-demo h2 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+#cobranza-modalidad {
+    --checkbox-background-color-selected: #695100;
+    --checkbox-border-color-selected: #695100;
+    --checkbox-border-color-focus: var(--cobranza-focus);
+}
+
+#cobranza-estado:has(p) {
+    padding: 8px 12px;
+    border-inline-start: 4px solid var(--cobranza-yellow);
+}
+
+#cobranza-demo .cobranza-accion {
+    min-height: 48px;
+    padding: 12px 20px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: var(--cobranza-yellow);
+    color: var(--cobranza-ink);
+    font-size: 1rem;
+    font-weight: 750;
+}
+
+#cobranza-demo .cobranza-accion:not(:disabled):hover {
+    background: #f2c900;
+}
+
+#cobranza-demo :is(button, input, textarea):focus-visible {
+    outline: 3px solid var(--cobranza-focus);
+    outline-offset: 2px;
+}
+
+#cobranza-demo .cobranza-accion:disabled {
+    border-color: var(--cobranza-border);
+    background: #eeece5;
+    color: #645f52;
+    opacity: 1;
+}

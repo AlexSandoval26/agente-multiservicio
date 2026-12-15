@@ -20,7 +20,7 @@
 - T03–T04 · Pasaron 13 pruebas de conversación y 17 de evaluación. Los [controles de la 009](../../services/conversational-agent/tests/evaluation/test_historical.py) verifican marcadores, respaldo, hechos alterados y cobertura del catálogo.
 - T05–T07 · La [matriz de OpenRouter](../../reports/009-cierre-evaluacion-agente/comparacion-modelos/comparacion.md) conserva el resultado por caso y las referencias a cada turno. Nemotron obtuvo 10/18 y Gemma 1/18. Hubo respuestas HTTP 429. La [integración local](../../reports/009-cierre-evaluacion-agente/integracion.json) verificó la consulta de saldo en Gradio y el traslado idempotente por API.
 - T07 · Los [reintentos por modelo](../../reports/009-cierre-evaluacion-agente/reintentos-9935c11d/comparacion.md) cubrieron los 18 pares modelo–caso con fallo de ejecución de la ronda inicial. Nemotron completó los cuatro casos que le faltaban. Su resultado consolidado fue 14 éxitos y un fallo de comportamiento en 15 casos ejecutables. Gemma mantuvo los 14 fallos HTTP 429 por caso. El [contraste adicional con enrutamiento gratuito](../../reports/009-cierre-evaluacion-agente/reintentos-a97bf63b/comparacion.md) obtuvo 3 éxitos y 12 fallos de ejecución. El proveedor usó modelos distintos por llamada.
-- T08 · [Documento técnico para revisión](../../reports/009-cierre-evaluacion-agente/documento-tecnico.pdf), exportado y verificado en cuatro páginas. Las conclusiones y recomendaciones de producción quedan para revisión conjunta.
+- T08 · [Informe ejecutivo para revisión](../../reports/009-cierre-evaluacion-agente/documento-tecnico.pdf). El relato enlaza el análisis, el modelo, la arquitectura, MLOps, AgentOps y la validación con decisiones y evidencia. Se verificaron siete páginas de informe y tres de anexos. Las conclusiones y las condiciones para un piloto quedan para revisión conjunta.
 
 ## Reproducción
 
@@ -37,6 +37,13 @@ PYTHONPATH="$agent/src" uv run --locked --project "$agent" python "$agent/tests/
 ```
 
 Para repetir, reutilizar el manifiesto ya preparado y elegir carpetas de salida nuevas. El manifiesto vincula clientes a casos y permanece fuera de Git.
+
+Para regenerar el informe a partir del Markdown y las figuras locales, ejecutar desde la raíz con Pillow y las fuentes DejaVu instaladas. El segundo comando concilia las cuatro ejecuciones por caso, el F1 de diciembre, el lote de enero, las referencias y la paginación.
+
+```bash
+uv run --locked --project services/conversational-agent python reports/009-cierre-evaluacion-agente/exportar_documento.py
+python3 -B reports/009-cierre-evaluacion-agente/verificar_informe.py
+```
 
 ## Cierre
 

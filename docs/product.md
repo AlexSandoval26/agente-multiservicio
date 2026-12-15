@@ -15,14 +15,14 @@
 - Objetivo: aceptación de alguna opción preaprobada durante el siguiente mes de gestión.
 - Objetivo de negocio binario de aceptación. Confirmar cómo interpretar el interés sin aceptación y la oferta desconocida en la etiqueta suministrada.
 - Se conserva la etiqueta histórica y se versionan cuatro particiones temporales. Enero de 2024 queda reservado para inferencia sin etiqueta.
-- Las recetas comparten una [selección en memoria](../README.md#seleccionar-la-población-en-memoria) reproducible. Cambiar muestras o pliegues conserva la versión de datos. La validación interna es opcional y se limita al entrenamiento.
+- Las recetas comparten una [selección en memoria](experimentacion.md#seleccionar-la-población-en-memoria) reproducible. Cambiar muestras o pliegues conserva la versión de datos. La validación interna es opcional y se limita al entrenamiento.
 - Se conservan las obligaciones sin historial. Queda pendiente confirmar la disponibilidad efectiva de datos y etiquetas al corte.
 - Antes de entrenar, evaluar variación mensual, estabilidad, asociación con la etiqueta y redundancia de las variables. Reservar diciembre para evaluación final.
 - Salida: score por obligación y mes, versión del modelo y clasificación con umbral documentado.
 - Uso: complementar la priorización por lotes existente y aportar contexto al agente.
 - Métrica principal de los experimentos: F1 de la clase 1. **Objetivo confirmado de F1 ≥ 0,715 en OOT de enero de 2024**, verificable mediante calificación externa. Noviembre guía la selección y diciembre queda reservado para evaluar el candidato congelado. El [protocolo temporal](../specs/003-componentes-experimentacion/spec.md#protocolo-temporal-propuesto) depende de la disponibilidad al corte.
 - La [ronda exploratoria](../specs/003-componentes-experimentacion/spec.md#comparación-de-ocho-recetas) compara ocho recetas sobre una muestra por cliente y noviembre completo. La etiqueta original puede incluir interés sin aceptación y oferta desconocida. La disponibilidad al corte se asume provisionalmente.
-- Comparar las [brechas de generalización](../README.md#comparar-brechas-de-generalización) de las recetas en validación externa. La selección del umbral y la comparación usan noviembre. La estimación independiente sigue pendiente.
+- Comparar las [brechas de generalización](experimentacion.md#comparar-brechas-de-generalización) de las recetas en validación externa. La selección del umbral y la comparación usan noviembre. La estimación independiente sigue pendiente.
 - Favorecer un conjunto reducido de variables interpretables. Ante resultados equivalentes, preferir históricos estables con cobertura suficiente. [EXP-011](../specs/003-componentes-experimentacion/tasks.md#selección-de-variables-históricas) es la referencia exploratoria.
 - El primer incremento de la [004](../specs/004-ingenieria-variables/plan.md) evalúa antigüedad y egresos sobre ingresos, conservando clientes sin perfil. Los atributos sociodemográficos están excluidos de estos ensayos. La publicación al cierre y la unidad monetaria común son supuestos exploratorios.
 - El [segundo incremento de la 004](../specs/004-ingenieria-variables/plan.md#incremento-42--comportamiento-histórico-de-pago) compara cobertura de cuota, regularidad, cambios recientes y comportamiento de otras obligaciones. El pago mensual permite contrastar importes, sin acreditar puntualidad ni mora contractual.
@@ -38,6 +38,7 @@
 - La [especificación 008](../specs/008-agente-conversacional/spec.md) está en curso. El primer incremento cubre los casos sintéticos y su validación inicial.
 - Definir primero casos JSON sintéticos con recorridos y respuestas esperados para E01–E07. Contrastar después los eventos de ejecución y las respuestas del agente con esos casos.
 - Gradio recibe la modalidad y el ID enmascarado. El flujo consulta por ID la publicación de enero de 2024. OpenRouter propone la siguiente acción del turno y LangGraph aplica los controles de negocio y registra la ejecución.
+- La [demo de cobranza](../specs/011-readme-y-demo/spec.md) muestra el periodo de consulta, la configuración de sesión y el chat. El [README](../README.md#por-dónde-empezar) enlaza el arranque y la guía de experimentación.
 - OpenRouter mediante LiteLLM permitirá configurar y comparar distintos modelos. Se priorizará la exploración de modelos gratuitos y se evaluará su cumplimiento con los mismos escenarios.
 - El sistema determina la siguiente mejor acción de cobranza y la comunica o ejecuta según el contexto, la elegibilidad vigente y las reglas de negocio.
 - Contexto, score y propuestas accesibles mediante herramientas MCP.

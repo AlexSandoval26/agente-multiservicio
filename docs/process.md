@@ -175,10 +175,17 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 
 - Fijamos dos perfiles enmascarados de enero de 2024 y conservamos las 18 variantes de la 008. El control local pasó 15. Las tres pendientes corresponden a reglas de acuerdos, alternativas tras rechazo y recurrencia.
 - El agente redacta con plantillas versionadas, valida la salida del LLM y resuelve localmente los marcadores. Gradio verificó el saldo al corte y la API verificó el traslado idempotente con comprobante de prueba.
-- Con los reintentos, Nemotron completó los 15 casos ejecutables y pasó 14. El segundo turno de recuperación de E06 falló por interpretación. Gemma siguió limitado por HTTP 429. El enrutamiento gratuito de OpenRouter pasó 3 casos con modelos variables por llamada. [Evidencia y reproducción](../specs/009-cierre-evaluacion-agente/tasks.md) · [Documento técnico para revisión](../reports/009-cierre-evaluacion-agente/documento-tecnico.pdf).
+- Con los reintentos, Nemotron completó los 15 casos ejecutables y pasó 14. El segundo turno de recuperación de E06 falló por interpretación. Gemma siguió limitado por HTTP 429. El enrutamiento gratuito de OpenRouter pasó 3 casos con modelos variables por llamada. [Evidencia y reproducción](../specs/009-cierre-evaluacion-agente/tasks.md).
+- El [informe ejecutivo](../reports/009-cierre-evaluacion-agente/documento-tecnico.pdf) conecta la decisión de cobranza con las capacidades demostradas, sus resultados y las condiciones para un piloto. Se conciliaron los resultados por caso y se verificó la exportación en siete páginas de informe y tres anexos.
 
 ## 010 · Arranque de la demo
 
 - Agregamos Compose y un script Bash para iniciar el agente y MCP con sus dependencias fijadas y sus bases SQLite en directorios locales.
 - Bash verificó Gradio, las consultas MCP y la recuperación de la sesión tras reiniciar. Las pruebas confirmaron el arranque individual y el cierre de ambos procesos.
 - En Compose se construyeron ambas imágenes y se verificaron Gradio, la consulta MCP y la recuperación de la sesión tras recrear los contenedores. Se verificó la configuración local del túnel SSH y queda pendiente el acceso mediante una instancia EC2. [Evidencia, reproducción y pendientes](../specs/010-arranque-servicios/tasks.md).
+
+## 011 · Guía del repositorio y demo de cobranza
+
+- El [README](../README.md) prioriza el arranque y los servicios. Los comandos de propensión y MLflow quedaron en la [guía de experimentación](experimentacion.md), con sus referencias actualizadas.
+- La demo incorporó una paleta amarilla, negra y blanca, con controles de sesión y chat en su orden habitual. Se corrigió la activación del botón de inicio al cambiar el ID.
+- Las pruebas verificaron escritorio y móvil, además de los flujos reactivo y proactivo con datos sintéticos. [Resultados y reproducción](../specs/011-readme-y-demo/tasks.md).

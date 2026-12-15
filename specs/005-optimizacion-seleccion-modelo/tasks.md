@@ -14,7 +14,7 @@
 
 ### T01 · R01–R03
 
-- Comando desde la raíz con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria) y un hilo por biblioteca.
+- Comando desde la raíz con el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria) y un hilo por biblioteca.
 
 ```bash
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

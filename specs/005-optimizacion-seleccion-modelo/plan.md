@@ -70,7 +70,7 @@ Con la versión aprobada y congelada, evaluar diciembre una vez al umbral fijado
 
 ## Ejecución local
 
-Interfaz en `src/experiment.py`. Ejecutar desde la raíz con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), las fuentes locales y la base de MLflow de la 004. Cada comando finaliza al publicar su resumen. La interfaz de MLflow en el puerto 5000 es opcional.
+Interfaz en `src/experiment.py`. Ejecutar desde la raíz con el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria), las fuentes locales y la base de MLflow de la 004. Cada comando finaliza al publicar su resumen. La interfaz de MLflow en el puerto 5000 es opcional.
 
 ```bash
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

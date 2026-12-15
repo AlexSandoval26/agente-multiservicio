@@ -57,7 +57,7 @@ La [004](../004-ingenieria-variables/tasks.md) ya midió rachas, pagos parciales
 
 ## Ejecución local
 
-Interfaz por lotes desde la raíz con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), las fuentes locales y el registro de la 005.
+Interfaz por lotes desde la raíz con el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria), las fuentes locales y el registro de la 005.
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/src/error_analysis --model-version 1

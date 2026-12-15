@@ -32,7 +32,7 @@
 
 - **T02 · R04, R08 y R09** · [Pruebas de WoE](../../services/propensity/tests/transformations/test_profile_woe.py). Las categorías con datos conservaron los mismos valores en EXP-014, EXP-015 y EXP-016 para los seis mapas de cada variable. EXP-015 aplicó cero a todos los faltantes. En su mapa completo, los WoE calculados de las ausencias fueron 0,011924 y 0,001393 para antigüedad y ratio.
 - **T03 · R05 y R10** · [Pruebas de la ronda](../../services/propensity/tests/evaluation/test_profile_round.py) · [Conciliación real](../../services/propensity/tests/evaluation/check_profile_round.py). Se verificaron huellas y parámetros de EXP-011, matriz de confusión, umbral y F1. Se recargaron las seis ejecuciones y se reprodujeron los resultados por disponibilidad y los intervalos.
-- Pasaron 157 pruebas con advertencias como errores. Repetir desde la raíz con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), las fuentes originales y los artefactos locales. La conciliación necesita el código y el entorno de esta ronda.
+- Pasaron 157 pruebas con advertencias como errores. Repetir desde la raíz con el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria), las fuentes originales y los artefactos locales. La conciliación necesita el código y el entorno de esta ronda.
 
 ```bash
 uv run --locked --project services/propensity pytest services/propensity/tests -q -W error
@@ -41,7 +41,7 @@ OPENBLAS_NUM_THREADS=1 uv run --locked --project services/propensity python serv
 
 ### Comparación de noviembre
 
-[MLflow y reproducción](../../README.md#perfil-histórico-y-woe) · [Tabla completa](../../reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/comparison.csv) · [Curvas](../../reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/curves.html). Se usaron las mismas 70.696 filas de entrenamiento y 117.146 de validación. Cada receta emplea un solo umbral para ambos grupos.
+[MLflow y reproducción](../../docs/experimentacion.md#perfil-histórico-y-woe) · [Tabla completa](../../reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/comparison.csv) · [Curvas](../../reports/003-experimentos/artifacts/b8a3c0a8b97b4a5aaec2952a58e6b4fb/artifacts/curves.html). Se usaron las mismas 70.696 filas de entrenamiento y 117.146 de validación. Cada receta emplea un solo umbral para ambos grupos.
 
 | Ensayo | Perfil añadido | F1 | F1 con perfil | F1 sin perfil | Diferencia frente a EXP-011 | Intervalo del 95 % |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -81,7 +81,7 @@ OPENBLAS_NUM_THREADS=1 uv run --locked --project services/propensity python serv
 
 ### Comparación de pagos
 
-- **T07–T08 · R05, R06, R11 y R15** · [Ronda y comandos](../../README.md#comportamiento-histórico-de-pago) · [Auditoría local](../../reports/004-pagos/94f14b9ffb1a00ba42da7057bb6a4fa37904572750cc71e06bf12bd1bfdabf22/audit.json) · [Tabla completa](../../reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/comparison.csv).
+- **T07–T08 · R05, R06, R11 y R15** · [Ronda y comandos](../../docs/experimentacion.md#comportamiento-histórico-de-pago) · [Auditoría local](../../reports/004-pagos/94f14b9ffb1a00ba42da7057bb6a4fa37904572750cc71e06bf12bd1bfdabf22/audit.json) · [Tabla completa](../../reports/003-experimentos/artifacts/3fc037aae1104309af5684f18ee7121c/artifacts/comparison.csv).
 - Mismas 70.696 filas de entrenamiento y 117.146 de noviembre. La referencia coincide en huellas de selección, parámetros del estimador, matriz de confusión, corte y F1. Las diez recargas reprodujeron los scores de validación.
 - Diferencias en escala F1 frente a EXP-011. Intervalos percentiles del 95 % con 1.000 remuestreos pareados por cliente, semilla 42. Mantienen los cortes elegidos en noviembre y no corrigen la selección entre recetas.
 
@@ -153,7 +153,7 @@ uv run --locked --project services/propensity python services/propensity/tests/e
 - La disponibilidad sola aporta frente a EXP-011. EXP-041 frente a EXP-028 cambia el F1 en −0,001107 [−0,003343, 0,000905]. No añadir la cantidad. El aporte adicional de la cobertura controlando por cantidad es incierto.
 - Los intervalos no corrigen las comparaciones múltiples ni la selección de umbrales en noviembre. No se establece superioridad definitiva entre las candidatas. Diciembre y enero siguen reservados. No se ha medido el objetivo OOT de 0,715.
 
-T12 · [Conciliación](../../services/propensity/tests/evaluation/check_history_round.py) de recetas, candidatos, grupos, métricas y gráficos. Desde la raíz, con el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria) y la versión de código de la ronda.
+T12 · [Conciliación](../../services/propensity/tests/evaluation/check_history_round.py) de recetas, candidatos, grupos, métricas y gráficos. Desde la raíz, con el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria) y la versión de código de la ronda.
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/tests/evaluation/check_history_round.py acceptance-v1-96b16fc3b57248d1b735db209d92dfed customer-v1-ad55df803a0749bb80e9a8db0bce0c02

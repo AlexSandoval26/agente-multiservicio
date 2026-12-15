@@ -5,7 +5,7 @@ La [especificación](spec.md) cubre dos etapas del modelo de propensión.
 - R01–R07. Preparación aprobada y [completada](tasks.md).
 - R08–R12. [Validación estadística](#validación-estadística-de-variables) aprobada y [completada](tasks.md#validación-estadística).
 
-Se reutilizan Python, Pandas y uv de `services/propensity/`. El código y las pruebas se agrupan por [función](../../README.md#código-y-pruebas). Los comandos permanecen en `src/` y las versiones en la raíz del servicio.
+Se reutilizan Python, Pandas y uv de `services/propensity/`. El código y las pruebas se agrupan por [función](../../docs/experimentacion.md#código-y-pruebas). Los comandos permanecen en `src/` y las versiones en la raíz del servicio.
 
 ## Diseño y contratos
 

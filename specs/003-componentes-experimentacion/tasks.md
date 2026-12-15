@@ -41,7 +41,7 @@ uv run --locked --project services/propensity python services/propensity/tests/t
 ### Ampliación WoE
 
 - **T09 · R13** · [Conciliación con la Spec 002](../../services/propensity/tests/transformations/check_woe.py) sobre 350.639 filas de entrenamiento. Coincidieron cortes, conteos, 146 pesos finitos y el IV de las 14 variables. Ocho categorías sin soporte recibieron peso neutro. La lectura de filas se limitó a entrenamiento.
-- **T10 · R14** · La [demostración actualizada](../../README.md#revisar-resultados-en-mlflow) contiene ocho validaciones completadas, un fallo intencional y una evaluación final sintética. La API de MLflow confirmó siete artefactos `woe.csv`. Las pruebas comprobaron las reseñas, la separación de clases, los mapas de cada grupo y la reutilización de intervalos.
+- **T10 · R14** · La [demostración actualizada](../../docs/experimentacion.md#revisar-resultados-en-mlflow) contiene ocho validaciones completadas, un fallo intencional y una evaluación final sintética. La API de MLflow confirmó siete artefactos `woe.csv`. Las pruebas comprobaron las reseñas, la separación de clases, los mapas de cada grupo y la reutilización de intervalos.
 - Para repetir la conciliación desde la raíz con la versión validada y su informe local, ejecutar el siguiente comando.
 
 ```bash
@@ -50,15 +50,15 @@ uv run --locked --project services/propensity python services/propensity/tests/t
 
 ### Selección en memoria
 
-- **T11 · R19–R20** · [Contratos](../../services/propensity/tests/contracts/test_population_profile.py) y [selección](../../services/propensity/tests/sampling/test_selection.py). La [vista previa](../../README.md#seleccionar-la-población-en-memoria) sobre `cuotas-pagos:v1` con el perfil de ejemplo y semilla 42 seleccionó 38.467 de 192.336 clientes. Conservó 70.696 de 350.639 filas, con 34.048 positivos. Noviembre conservó sus 117.146 filas. Solo se consultaron agregados, sin entrenar modelos reales.
+- **T11 · R19–R20** · [Contratos](../../services/propensity/tests/contracts/test_population_profile.py) y [selección](../../services/propensity/tests/sampling/test_selection.py). La [vista previa](../../docs/experimentacion.md#seleccionar-la-población-en-memoria) sobre `cuotas-pagos:v1` con el perfil de ejemplo y semilla 42 seleccionó 38.467 de 192.336 clientes. Conservó 70.696 de 350.639 filas, con 34.048 positivos. Noviembre conservó sus 117.146 filas. Solo se consultaron agregados, sin entrenar modelos reales.
 - **T12 · R21** · [Pliegues sintéticos](../../services/propensity/tests/sampling/test_folds.py). Los cinco modos internos se ejecutaron sin cargar la partición externa. Se verificó la separación por cliente en los modos agrupados y el orden cronológico en el temporal.
 - **T13 · R22** · [Ejecución y MLflow](../../services/propensity/tests/sampling/test_execution.py). Dos recetas compartieron selección y transformaciones en memoria. Al cambiar la semilla de muestreo cambió la clave de ajuste. Al cambiar las filas de evaluación se omitió la diferencia de F1. La semilla del estimador no cambió la selección.
 - Las doce recetas se probaron con una selección sintética con ambas clases por intervalo. En el ejemplo sintético del 20 % quedaron cinco clientes y se detectó separación en WoE clásico. La prueba conserva este caso como fallo esperado.
 
 ### Ronda exploratoria
 
-- **T14 · R15–R16** · 145 pruebas aprobadas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error` y el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria). Incluye [métricas](../../services/propensity/tests/evaluation/test_metrics.py) y [lote sintético](../../services/propensity/tests/evaluation/test_rounds.py).
-- **T15 · R17–R18** · [Ronda en MLflow](../../README.md#consultar-experimentos-reales) `exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8`. Ocho ejecuciones completas con recarga exacta. Los ocho archivos `population.json` coinciden. Entrenamiento con 70.696 filas de 38.467 clientes y validación con las 117.146 filas de noviembre.
+- **T14 · R15–R16** · 145 pruebas aprobadas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error` y el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria). Incluye [métricas](../../services/propensity/tests/evaluation/test_metrics.py) y [lote sintético](../../services/propensity/tests/evaluation/test_rounds.py).
+- **T15 · R17–R18** · [Ronda en MLflow](../../docs/experimentacion.md#consultar-experimentos-reales) `exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8`. Ocho ejecuciones completas con recarga exacta. Los ocho archivos `population.json` coinciden. Entrenamiento con 70.696 filas de 38.467 clientes y validación con las 117.146 filas de noviembre.
 - [Tabla completa](../../reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/comparison.csv) · [ROC y calibración](../../reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/curves.html) · [Población y huellas](../../reports/003-experimentos/artifacts/2805d261fac04836abae14bb2214f532/artifacts/population.json). Los artefactos locales quedan fuera de Git.
 
 | Código | Receta | F1 a 0,5 | F1 noviembre | Corte | F1 entrenamiento | ROC-AUC | Brier |
@@ -80,13 +80,13 @@ uv run --locked --project services/propensity python services/propensity/tests/t
 ### Brechas de generalización
 
 - **T16 · R23–R24** · [Pruebas de cálculo](../../services/propensity/tests/evaluation/test_gaps.py) y [ronda sintética](../../services/propensity/tests/evaluation/test_rounds.py). Pasaron 147 pruebas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error`.
-- [Comando y artefactos](../../README.md#comparar-brechas-de-generalización). La API de MLflow devolvió las seis brechas para las ocho ejecuciones. Se verificaron 48 valores contra las métricas base, sin duplicados. Las tablas y paneles coincidieron entre ejecuciones.
+- [Comando y artefactos](../../docs/experimentacion.md#comparar-brechas-de-generalización). La API de MLflow devolvió las seis brechas para las ocho ejecuciones. Se verificaron 48 valores contra las métricas base, sin duplicados. Las tablas y paneles coincidieron entre ejecuciones.
 - En LightGBM, la brecha de F1 fue de 0,686 pp al corte elegido y 3,625 pp a 0,5. La brecha de ROC-AUC fue de 0,04744. La elección de umbral no afecta esta última.
 - La recarga de candidatos exige la huella de código original. Antes de ampliar las métricas se conservó en `reports/003-experimentos/exploracion-v1-33bbefa6cdaf431aa96e9643f0c612b8-source.zip` una copia local de los archivos verificados contra `code.json`. Para recargar esos candidatos se requiere la versión original del código.
 
 ## Selección de variables históricas
 
-- **T07 y T17 · R11, R25 y R26** · [Ejecución y filtro MLflow](../../README.md#comparar-ventanas-históricas) · [Código](../../services/propensity/src/evaluation/selection.py) · [Pruebas](../../services/propensity/tests/evaluation/test_selection_round.py).
+- **T07 y T17 · R11, R25 y R26** · [Ejecución y filtro MLflow](../../docs/experimentacion.md#comparar-ventanas-históricas) · [Código](../../services/propensity/src/evaluation/selection.py) · [Pruebas](../../services/propensity/tests/evaluation/test_selection_round.py).
 - Seis ejecuciones terminadas. Misma muestra de 70.696 filas de agosto a octubre y mismas 117.146 filas de noviembre. La repetición de EXP-005 coincide en perfil, filas, receta, parámetros y métricas comunes con la ronda inicial salvo tiempos.
 - [Tabla completa](../../reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/comparison.csv) · [Distribuciones mensuales](../../reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/monthly.csv) · [Brechas](../../reports/003-experimentos/artifacts/4d7539fb303e4b4d93f4dd641cb77425/artifacts/gaps/dashboard.html). JS es la divergencia media de las variables de cada receta en noviembre frente al entrenamiento, en bits. Describe cambios de distribución y depende de las variables incluidas.
 
@@ -109,6 +109,6 @@ uv run --locked --project services/propensity python services/propensity/tests/t
 
 ## Cierre técnico
 
-- 149 pruebas aprobadas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error` y el [entorno local](../../README.md#repetir-la-ronda-exploratoria).
+- 149 pruebas aprobadas con `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error` y el [entorno local](../../docs/experimentacion.md#repetir-la-ronda-exploratoria).
 - **T08** se mantiene como compromiso del cierre del modelo. No se congeló ningún candidato real ni se evaluó diciembre. Confirmar unidad, etiqueta, disponibilidad histórica y maduración antes de esa evaluación.
 - [Siguiente especificación](../004-ingenieria-variables/spec.md). El objetivo F1 ≥ 0,715 requiere calificación externa de enero.

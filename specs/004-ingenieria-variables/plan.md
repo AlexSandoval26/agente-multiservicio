@@ -77,7 +77,7 @@ Cada fila representa una ejecución nueva de MLflow. Mantener las mismas filas y
 
 ## Ejecución local
 
-Comandos desde la raíz. Usar el [entorno local de LightGBM](../../README.md#repetir-la-ronda-exploratoria).
+Comandos desde la raíz. Usar el [entorno local de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria).
 
 ```bash
 uv run --locked --project services/propensity python services/propensity/src/experiment.py profile-audit
@@ -86,7 +86,7 @@ uv run --locked --project services/propensity python services/propensity/src/exp
 ```
 
 - La auditoría funciona por separado. La ronda revisa su vigencia, reproduce EXP-011 y ejecuta los contrastes elegibles en serie. Ningún comando necesita el servidor de visualización.
-- Revisar el identificador de ronda en [MLflow local](../../README.md#consultar-experimentos-reales), puerto 5000. Detener la interfaz con Ctrl+C.
+- Revisar el identificador de ronda en [MLflow local](../../docs/experimentacion.md#consultar-experimentos-reales), puerto 5000. Detener la interfaz con Ctrl+C.
 
 ## Validación
 
@@ -151,10 +151,10 @@ EXP-022 cambia la definición y el denominador. Comparar también con EXP-023 pa
 
 ### Tecnologías y ejecución local
 
-- Dentro de `services/propensity/`, reutilizar `src/preparation/`, contratos de recetas, selección en memoria, evaluación y MLflow. Reflejar pruebas en `tests/`. Usar el entorno uv bloqueado y el [entorno de LightGBM](../../README.md#repetir-la-ronda-exploratoria), sin dependencias nuevas.
-- Usar `payment-audit` y `payment-round` en `src/experiment.py`. La auditoría puede ejecutarse sola. La ronda la recalcula, reproduce la referencia y procesa las variantes elegibles en serie. [Comandos](../../README.md#comportamiento-histórico-de-pago).
+- Dentro de `services/propensity/`, reutilizar `src/preparation/`, contratos de recetas, selección en memoria, evaluación y MLflow. Reflejar pruebas en `tests/`. Usar el entorno uv bloqueado y el [entorno de LightGBM](../../docs/experimentacion.md#repetir-la-ronda-exploratoria), sin dependencias nuevas.
+- Usar `payment-audit` y `payment-round` en `src/experiment.py`. La auditoría puede ejecutarse sola. La ronda la recalcula, reproduce la referencia y procesa las variantes elegibles en serie. [Comandos](../../docs/experimentacion.md#comportamiento-histórico-de-pago).
 - Mantener la misma muestra por cliente del 20 % con semilla 42, agosto–octubre de 2023 y noviembre completo. Fijar versión, parámetros y regla de umbral. Calcular las señales en memoria una vez y reutilizarlas. Evitar una copia del dataset por receta.
-- Registrar en `propensity-003` una ronda diferenciada por etiqueta. La interfaz local es opcional y se controla como en la [guía de MLflow](../../README.md#consultar-experimentos-reales).
+- Registrar en `propensity-003` una ronda diferenciada por etiqueta. La interfaz local es opcional y se controla como en la [guía de MLflow](../../docs/experimentacion.md#consultar-experimentos-reales).
 
 ### Validación y operación
 
@@ -257,9 +257,9 @@ Repetir EXP-011 y EXP-028 como controles en cada ronda. Conciliar sus huellas, c
 ### Tecnología y operación propuestas
 
 - Reutilizar el servicio, uv, MLflow local y el entorno de LightGBM. Mantener configuración en la raíz del servicio, contratos en `src/contracts/`, cruces en `src/preparation/`, comparación en `src/evaluation/` y seguimiento en `src/tracking/`. Reflejar pruebas en `tests/`.
-- Ampliar `src/experiment.py` con comandos propuestos para inventario y migración, auditoría de respuestas y ejecución separada de las dos rondas. El inventario será el modo predeterminado y la copia exigirá una opción explícita. Ver [comandos disponibles](../../README.md#historial-de-aceptación-y-otras-obligaciones).
+- Ampliar `src/experiment.py` con comandos propuestos para inventario y migración, auditoría de respuestas y ejecución separada de las dos rondas. El inventario será el modo predeterminado y la copia exigirá una opción explícita. Ver [comandos disponibles](../../docs/experimentacion.md#historial-de-aceptación-y-otras-obligaciones).
 - Preservar el código de la 4.2 antes de editarlo. Reutilizar las selecciones y calcular las variables históricas en memoria por corte. Versionar reglas, fuentes y parámetros sin duplicar el dataset. Registrar solo agregados y huellas en MLflow.
-- Las verificaciones y entrenamientos serán locales, sin exigir que la interfaz esté activa. Tras migrar, comprobar la [interfaz local](../../README.md#consultar-experimentos-reales) y las comparaciones entre experimentos.
+- Las verificaciones y entrenamientos serán locales, sin exigir que la interfaz esté activa. Tras migrar, comprobar la [interfaz local](../../docs/experimentacion.md#consultar-experimentos-reales) y las comparaciones entre experimentos.
 
 ### Validación y aceptación
 

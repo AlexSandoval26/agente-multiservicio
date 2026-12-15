@@ -172,24 +172,34 @@ def create_app(store, *, demo=False, cutoff=0.7):
 
     with gr.Blocks(title="Gestión de cobranza", analytics_enabled=False) as interface:
         period = getattr(accounts, "day", None)
-        gr.Markdown("# Gestión de cobranza" + (f"\nPeriodo de consulta: {period[:7]}." if period else ""))
+        heading = "# Gestión de cobranza"
+        if period:
+            heading += f"\n\nPeriodo de consulta · {period[:7]}"
         session = gr.State()
-        with gr.Row():
-            mode = gr.Radio(choices=modes, label="Modalidad")
-            customer = gr.Textbox(label="ID enmascarado del cliente", interactive=False)
-        start_button = gr.Button("Iniciar sesión", interactive=False)
-        status = gr.Markdown("")
-        chat = gr.Chatbot(label="Conversación")
-        message = gr.Textbox(label="Mensaje", placeholder="¿Cuánto debo?", interactive=False)
-        send = gr.Button("Enviar", variant="primary", interactive=False)
+        with gr.Column(elem_id="cobranza-demo", min_width=0):
+            gr.Markdown(heading, elem_id="cobranza-encabezado")
+            with gr.Column(elem_classes="cobranza-panel", min_width=0):
+                gr.Markdown("## Configurar sesión")
+                with gr.Row():
+                    mode = gr.Radio(choices=modes, label="Modalidad", elem_id="cobranza-modalidad")
+                    customer = gr.Textbox(label="ID enmascarado del cliente", interactive=False)
+                start_button = gr.Button("Iniciar sesión", variant="primary", interactive=False,
+                                         elem_classes="cobranza-accion")
+            with gr.Column(elem_classes="cobranza-panel", min_width=0):
+                status = gr.Markdown("", elem_id="cobranza-estado")
+                chat = gr.Chatbot(label="Conversación", height="clamp(260px, 36vh, 460px)",
+                                  placeholder="Sin mensajes en esta sesión")
+                message = gr.Textbox(label="Mensaje", placeholder="¿Cuánto debo?", interactive=False)
+                send = gr.Button("Enviar", variant="primary", interactive=False, elem_classes="cobranza-accion")
         outputs = [session, chat, message, send, status]
         mode.input(mode_changed, [mode, customer], [customer, start_button, *outputs], concurrency_id="sesion")
-        customer.input(customer_changed, [mode, customer], [start_button, *outputs], concurrency_id="sesion")
+        customer.change(customer_changed, [mode, customer], [start_button, *outputs], concurrency_id="sesion")
         start_button.click(start_demo, [mode, customer], outputs, api_name="iniciar_sesion", concurrency_id="sesion")
         for trigger, name in ((send.click, "enviar"), (message.submit, "enviar_mensaje")):
             trigger(send_demo, [message, chat, session], [message, chat, session, send, status],
                     api_name=name, concurrency_id="sesion")
-    return gr.mount_gradio_app(api, interface, path="/demo", show_error=False)
+    return gr.mount_gradio_app(api, interface, path="/demo", show_error=False,
+                               css_paths=Path(__file__).with_name("presentation") / "demo.css")
 
 
 def app():

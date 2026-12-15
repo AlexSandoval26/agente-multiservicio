@@ -46,5 +46,5 @@ Autorización del usuario para la 006 completa. Revisar los resultados de cada e
 
 ### Verificación
 
-- [Comandos](../../README.md#mejora-predictiva--006) · El verificador contrastó huellas de código, entregas v1 y v2, desgloses, 22 ejecuciones y 44 filas de métricas con MLflow.
+- [Comandos](../../docs/experimentacion.md#mejora-predictiva--006) · El verificador contrastó huellas de código, entregas v1 y v2, desgloses, 22 ejecuciones y 44 filas de métricas con MLflow.
 - `uv run --locked --project services/propensity pytest services/propensity/tests -q -W error` · 199 pruebas superadas.
