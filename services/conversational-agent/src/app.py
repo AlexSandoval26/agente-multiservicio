@@ -24,12 +24,12 @@ class Message(BaseModel):
     mensaje: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-def create_store(path, interpret, *, case=None, accounts=None, require_model=False):
+def create_store(path, interpret, *, case=None, accounts=None, require_model=False, compose=None):
     if accounts is None:
         from adapters.synthetic import SyntheticAccounts
 
         accounts = SyntheticAccounts(case)
-    return Conversations(path, accounts, build_flow(accounts, interpret, require_model=require_model))
+    return Conversations(path, accounts, build_flow(accounts, interpret, require_model=require_model), compose=compose)
 
 
 class ProfileSelection(BaseModel):
@@ -44,6 +44,9 @@ def create_app(store, *, demo=False, cutoff=0.7):
     api = FastAPI(title="Gestión de cobranza")
     accounts = store.accounts
 
+    def delivered(result):
+        return {key: value for key, value in result.items() if key != "redaccion"}
+
     def customer_for(value):
         customer = value or accounts.customer
         if not customer:
@@ -55,7 +58,7 @@ def create_app(store, *, demo=False, cutoff=0.7):
     def run_proactive(operation, request):
         customer = customer_for(request.cliente)
         try:
-            return operation(request.id, cutoff, customer)
+            return delivered(operation(request.id, cutoff, customer))
         except ContextUnavailable:
             raise HTTPException(503, "MCP no devolvió el contexto publicado.") from None
         except KeyError:
@@ -88,7 +91,7 @@ def create_app(store, *, demo=False, cutoff=0.7):
     @api.post("/conversaciones/{session}/turnos")
     def turn(session: str, message: Message):
         try:
-            return store.turn(session, message.id, message.mensaje)
+            return delivered(store.turn(session, message.id, message.mensaje))
         except KeyError:
             raise HTTPException(404, "Conversación no encontrada") from None
         except TurnConflict as error:
@@ -197,5 +200,6 @@ def app():
     if not 0 <= cutoff <= 1:
         raise ValueError("El corte de sondeo debe pertenecer a [0,1].")
     accounts = MCPAccounts(url, day)
-    store = create_store(path, openrouter(redact=True), accounts=accounts, require_model=True)
+    compose = openrouter(wording=True) if os.environ.get("AGENT_LLM_WORDING") == "1" else None
+    store = create_store(path, openrouter(redact=True), accounts=accounts, require_model=True, compose=compose)
     return create_app(store, demo=True, cutoff=cutoff)

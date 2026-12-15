@@ -142,6 +142,9 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 
 ## Ejecución local
 
+- La [evaluación 009](../specs/009-cierre-evaluacion-agente/tasks.md) fija la publicación enmascarada de enero de 2024 y usa los mismos clientes y guiones por modelo. Consulta hechos por MCP y simula respuestas de elegibilidad y efectos de negocio al ejecutar los guiones correspondientes.
+- La redacción usa plantillas versionadas con valores resueltos localmente. El LLM elige una redacción autorizada con marcadores y se conserva el resultado de validación por turno. La demo local activa esta etapa con `AGENT_LLM_WORDING=1`.
+
 - Definir inicio/parada, puertos y dependencias de arranque por servicio.
 - Contemplar ejecución individual y conjunta.
 - Concretar los comandos en la feature correspondiente.

@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from adapters.mcp_accounts import ContextUnavailable
 from conversation.proactive import assess_opening
+from conversation.wording import compose_response
 
 
 class TurnConflict(Exception):
@@ -16,12 +17,13 @@ class TurnConflict(Exception):
 
 
 class Conversations:
-    def __init__(self, path, accounts, flow):
+    def __init__(self, path, accounts, flow, *, compose=None):
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
         self.path = path
         self.accounts = accounts
         self.flow = flow
+        self.compose = compose
         with closing(self.connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS sessions (
@@ -86,6 +88,7 @@ class Conversations:
                 return self.public_opening(json.loads(existing[0]))
             session = uuid4().hex
             result = self.assess(customer, threshold)
+            compose_response(result, self.compose)
             result.update(conversacion=session, apertura=opening_id)
             choices = [item["obligacion_id"] for item in result["obligaciones"]]
             db.execute("INSERT INTO sessions VALUES (?,?,?,?)",
@@ -200,6 +203,15 @@ class Conversations:
                 result["decision"] = state["decision"]
             if state["status"] == "saldo_informado":
                 result["saldo"] = state["balance"]
+            if state["status"] != "modelo_no_disponible":
+                compose_response(result, self.compose)
+                if wording := result.get("redaccion"):
+                    state["events"].insert(-1, {
+                        "conversacion": session, "ejecucion": state["execution"], "turno": position,
+                        "etapa": "redactar", "intento": 1, "fecha": datetime.now(UTC).isoformat(),
+                        "estado": "fallida" if wording.get("motivo") else "completada",
+                        "evidencia": [wording["plantilla"]], "motivo": wording.get("motivo", wording["origen"]),
+                    })
             db.execute("INSERT INTO turns VALUES (?, ?, ?, ?, ?)",
                        (session, request_id, position, message, json.dumps(result, ensure_ascii=False)))
             db.executemany("INSERT INTO events VALUES (?, ?, ?, ?)", [

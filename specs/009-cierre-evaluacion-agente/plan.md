@@ -1,8 +1,8 @@
 # Plan — Feature 009
 
-- Estado · Propuesto. Pendiente de aprobación para implementar.
+- Estado · Aprobado. Implementación en curso.
 - Alcance de las pruebas · Clientes preseleccionados del lote histórico enmascarado de enero de 2024, con conversaciones y efectos de negocio simulados.
-- Documentos vinculados · La [especificación](spec.md) y las [tareas](tasks.md) todavía describen el catálogo sintético inicial. Su alineación con este plan queda pendiente.
+- Documentos vinculados · [Especificación](spec.md) y [tareas](tasks.md).
 
 ## Diseño propuesto
 

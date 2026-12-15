@@ -170,3 +170,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - La apertura usa el tipo de obligación disponible y sus últimos cuatro dígitos. Si MCP confirma una opción, el mensaje incluye su estado y explica qué puede revisar el gestor. El chat omite los importes, las comparaciones de cuota y los códigos internos.
 - Con elegibilidad sin verificar, la apertura invita a revisar las alternativas disponibles y pide autorización expresa para el traslado. El contexto disponible queda en el comprobante local.
 - Pasaron 13 pruebas de conversación. Los recorridos de Gradio verificaron la [opción preaprobada sintética](../reports/008-agente-conversacional/sondeo-apertura-e2e.json) y el [sondeo histórico con OpenRouter](../reports/008-agente-conversacional/sondeo-apertura-historico.json).
+
+## 009 · Evaluación con clientes preseleccionados
+
+- Fijamos dos perfiles enmascarados de enero de 2024 y conservamos las 18 variantes de la 008. El control local pasó 15. Las tres pendientes corresponden a reglas de acuerdos, alternativas tras rechazo y recurrencia.
+- El agente redacta con plantillas versionadas, valida la salida del LLM y resuelve localmente los marcadores. Gradio verificó el saldo al corte y la API verificó el traslado idempotente con comprobante de prueba.
+- Con los reintentos, Nemotron completó los 15 casos ejecutables y pasó 14. El segundo turno de recuperación de E06 falló por interpretación. Gemma siguió limitado por HTTP 429. El enrutamiento gratuito de OpenRouter pasó 3 casos con modelos variables por llamada. [Evidencia y reproducción](../specs/009-cierre-evaluacion-agente/tasks.md) · [Documento técnico para revisión](../reports/009-cierre-evaluacion-agente/documento-tecnico.pdf).

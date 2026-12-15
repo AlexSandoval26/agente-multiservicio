@@ -60,7 +60,10 @@ def local_interpret(message, choices, selected, *, history=(), mode=None):
     words = re.findall(r"[^\W_]+", plain)
     text = " ".join(words)
     positions = {"primera": 1, "segunda": 2, "tercera": 3}
-    position = next((positions[word] for word in words if word in positions), None)
+    mentioned = {positions[word] for word in words if word in positions}
+    if len(mentioned) > 1:
+        return Intent(accion="otra", posicion=None), {}
+    position = next(iter(mentioned), None)
     numbered = re.search(r"\b(?:tarjeta|obligacion) ([1-9][0-9]{0,3})\b", text)
     if numbered:
         position = int(numbered[1])
@@ -87,7 +90,13 @@ def demo_interpret(message, choices, selected, *, history=(), mode=None):
     return intent, {"modelo_solicitado": "simulado"}
 
 
-def openrouter(model_override=None, *, reasoning_override=None, redact=False):
+class Wording(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    texto: str = Field(min_length=1, max_length=1800)
+
+
+def openrouter(model_override=None, *, reasoning_override=None, redact=False, wording=False):
     load_dotenv(SERVICE / ".env")
     try:
         defaults = ModelSettings.model_validate(yaml.safe_load((SERVICE / "llm.yaml").read_text(encoding="utf-8")))
@@ -109,6 +118,46 @@ def openrouter(model_override=None, *, reasoning_override=None, redact=False):
     import litellm
 
     litellm.suppress_debug_info = True
+
+    if wording:
+        def compose(template, choices):
+            metadata = {"modelo_solicitado": model, "razonamiento": reasoning}
+            start = perf_counter()
+            try:
+                result = litellm.completion(
+                    model=model, api_key=api_key, timeout=15, num_retries=0,
+                    temperature=0, max_tokens=450, response_format={"type": "json_object"}, **provider_options,
+                    messages=[
+                        {"role": "system", "content": (
+                            'Redacta una respuesta de cobranza en español. Devuelve {"texto":"..."} '
+                            "con una de las redacciones permitidas por la plantilla. Elige la más natural "
+                            "y conserva sus marcadores literales. No agregues hechos, condiciones ni saludos."
+                        )},
+                        {"role": "user", "content": json.dumps({"plantilla": template, "redacciones": choices},
+                                                               ensure_ascii=False)},
+                    ],
+                )
+                metadata["modelo_informado"] = result.model
+                usage = getattr(result, "usage", None)
+                if usage:
+                    metadata["consumo"] = {
+                        key: getattr(usage, key, None)
+                        for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                    }
+                answer = Wording.model_validate_json(result.choices[0].message.content)
+                metadata["json_valido"] = True
+                return answer.texto, metadata
+            except ValidationError:
+                raise ModelFailure("json_redaccion_invalido", metadata) from None
+            except Exception as error:
+                status = getattr(error, "status_code", None)
+                if isinstance(status, int):
+                    metadata["estado_http"] = status
+                raise ModelFailure("proveedor_redaccion_indisponible", metadata) from None
+            finally:
+                metadata["duracion_ms"] = round((perf_counter() - start) * 1000)
+
+        return compose
 
     def interpret(message, choices, selected, *, history=(), mode=None):
         metadata = {"modelo_solicitado": model, "razonamiento": reasoning}

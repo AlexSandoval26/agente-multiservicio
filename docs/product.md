@@ -66,11 +66,11 @@
 
 - Modelo E2E preparado para producción.
 - Prototipo agéntico funcional integrado con resultados analíticos.
-- Pruebas del agente: perfiles y conversaciones sintéticos identificados, sin información personal real.
+- La [evaluación 009](../specs/009-cierre-evaluacion-agente/spec.md) usa clientes preseleccionados de la publicación histórica enmascarada. Los diálogos y efectos de negocio se simulan y los vínculos a clientes quedan en evidencia local.
 - Producción del agente: proponer mecanismos sin implementarlos.
 - Evaluar agente y flujo E2E: funcionamiento, integración, seguridad, robustez y calidad.
-- Evaluar la decisión de cobranza, las acciones ejecutadas y el mensaje entregado. Medir decisiones correctas por escenario e informar individualmente las ofertas indebidas.
-- Pendientes: métrica principal del agente y umbrales.
+- Medir casos exitosos sobre el total definido por modelo. Verificar el recorrido, la decisión, los efectos y la respuesta entregada. Informar individualmente las ofertas indebidas.
+- Pendiente · Umbral de aceptación operativo del agente.
 - Pendientes: fecha, plataforma, canal y alcance del despliegue demostrable del modelo.
 
 ## Mejora predictiva · 006
