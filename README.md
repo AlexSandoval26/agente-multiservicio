@@ -84,6 +84,7 @@ uv run --locked --project services/collections-mcp python services/collections-m
 ## Documentación
 
 - [Producto y reglas](docs/product.md) · [Diseño técnico](docs/tech.md) · [Proceso y resultados](docs/process.md).
+- [Presentación final HTML](docs/presentacion.html) · [Informe técnico](docs/informe-tecnico.md).
 - [Guía de experimentación](docs/experimentacion.md) · [Recomendaciones y predicción de enero](docs/recomendaciones.md).
 - [Evaluación del agente con OpenRouter](specs/008-agente-conversacional/tasks.md#comparar-modelos-de-openrouter) · [Resultados de la evaluación histórica](specs/009-cierre-evaluacion-agente/tasks.md).
 - [Instrucciones del repositorio](AGENTS.md) · [Plantillas de especificación](specs/templates/).

@@ -227,3 +227,11 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - [Contrastes](../services/propensity/src/pressure) y [señales individuales](../services/propensity/src/pressure_single) · Ajustar en agosto–octubre. Seleccionar la familia y las configuraciones por F1 de noviembre. Ponderación alternativa proporcional a 1, 2 y 3 por orden de mes. Ensamble por media simple de las mejores configuraciones de las tres familias de algoritmos. Comparar el corte de noviembre y el corte común de la combinada.
 - [Entrega v3](../services/propensity/src/v3) · La familia `aumento` conserva la matriz 006 de 31 variables y añade `crecimiento`, `sobre_mediana`, `salto` y `capacidad`. El comando reconstruye enero, ajusta LightGBM con 47 hojas, 200 árboles y tasa 0,05 desde agosto hasta diciembre, mantiene el corte de noviembre 0,3386749881891881 y genera la entrega local. El modelo queda registrado como versión 3. La fecha efectiva de disponibilidad sigue pendiente de confirmación operativa.
 - Mantener las matrices individuales en un directorio temporal privado fuera de Git. MLflow recibe solo agregados, parámetros y huellas. Conservar las [instrucciones y evidencia](../specs/013-optimizacion-final-propension/tasks.md).
+
+## Presentación HTML · 014
+
+- [El generador](../specs/014-presentacion/generar.py) escribe una página autónoma en [docs/presentacion.html](presentacion.html).
+- El HTML incorpora CSS, JavaScript, cuatro gráficos y dos capturas de Gradio en base64. [Las capturas](../specs/014-presentacion/capturar.sh) usan las aplicaciones locales de prueba, bases temporales, datos sintéticos e interpretación local. No requiere recursos externos.
+- La navegación usa flechas, Espacio, Inicio y Fin. Un clic amplía cada gráfico y Esc lo cierra. El temporizador conserva 900 segundos y el tiempo planificado de cada diapositiva.
+- [El verificador](../specs/014-presentacion/verificar.py) comprueba 14 diapositivas, bloques de 300 y 600 segundos, gráficos, frases esenciales y ausencia de URLs externas. También contrasta cifras con las fuentes y recalcula métricas de diciembre.
+- [El renderizador](../specs/014-presentacion/render.cjs) abre el archivo en Chromium y verifica navegación, maquetación y desbordamiento.

@@ -215,3 +215,20 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - La entrega local v3 conserva 112.549 IDs en el orden de la plantilla y contiene 79.619 clases positivas. La versión 3 quedó registrada en MLflow y se conciliaron las diferencias frente a v1 y v2.
 - La disponibilidad efectiva de las entradas sigue pendiente de confirmación operativa. V3 no sustituye las entregas anteriores ni el lote publicado del agente.
 - Pasaron 203 pruebas de propensión. [Comando, evidencia y pendientes](../specs/013-optimizacion-final-propension/tasks.md).
+
+## 014 · Presentación final HTML
+
+- Se aprobó una presentación de 14 diapositivas y 15 minutos. El bloque directivo ocupa 5 minutos y el técnico 10 minutos.
+- El bloque directivo presenta las dos soluciones con qué se hizo, por qué se hizo y para qué sirve. El técnico conserva arquitectura, datos, modelo, agente, evaluación, operación y límites.
+- El generador reutiliza los cuatro gráficos existentes y los incrusta en [docs/presentacion.html](presentacion.html). La salida queda accesible desde el repositorio.
+- Pasaron la generación, la verificación de duración y contenido, y la renderización en Chromium sin desbordamiento.
+- [Especificación, plan, tareas y evidencia](../specs/014-presentacion/tasks.md).
+- En la revisión de contenido se distinguieron los cambios de distribución, la brecha de generalización y la caída de F1 en diciembre. Se documentaron los contratos entre servicios y los límites de los casos simulados.
+- Se contrastaron cifras, se recalcularon métricas de diciembre y se comprobó la presentación en tres resoluciones. [Validación de la revisión](../specs/014-presentacion/tasks.md).
+- La revisión narrativa parte de las tres obligaciones de la demo. La ambigüedad de la etiqueta y la vigencia sin verificar motivan la separación entre prioridad y acción. El bloque técnico reconstruye el traslado y distingue los controles sintéticos de las pruebas históricas.
+- El verificador comprueba la ubicación de las evidencias por etapa. [Recorrido y validación](../specs/014-presentacion/tasks.md#recorrido-de-una-gestión-de-cobranza).
+- Con el contexto de negocio confirmado, la apertura pasó a explicar la priorización por exposición y probabilidad de pago. El caso de tres obligaciones cierra el bloque ejecutivo y conecta con la arquitectura.
+- Se distinguieron las reglas de opciones y acuerdos. La comparación de aceptaciones efectivas con igual volumen de gestiones se plantea para un piloto futuro. La demo no modifica la priorización del banco.
+- El guion aprobado separa el valor para el gestor, la demostración de Gradio, el desarrollo guiado por especificaciones y la política del agente. La evidencia histórica se distingue de las capturas sintéticas.
+- En la prueba local el agente consultó un saldo y completó un traslado proactivo simulado. El traslado reactivo sigue pendiente. [Guion, capturas y reproducción](../specs/014-presentacion/tasks.md#guion-y-demostración-de-gradio).
+- En la 014 se separó la selección proactiva previa al turno de la interpretación del LLM, el enrutamiento de LangGraph y la ejecución del traslado por la aplicación. La presentación cierra con seis grupos de propuestas para el piloto. [Evidencia](../specs/014-presentacion/tasks.md#diagramas-y-propuestas-de-evolución).
