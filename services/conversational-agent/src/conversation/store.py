@@ -1,12 +1,14 @@
 """Estado y evidencia de los turnos de la demo local."""
 
 import json
+import os
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
-
-from conversation.proactive import assess_opening
 from uuid import uuid4
+
+from adapters.mcp_accounts import ContextUnavailable
+from conversation.proactive import assess_opening
 
 
 class TurnConflict(Exception):
@@ -15,7 +17,8 @@ class TurnConflict(Exception):
 
 class Conversations:
     def __init__(self, path, accounts, flow):
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
         self.path = path
         self.accounts = accounts
         self.flow = flow
@@ -61,9 +64,13 @@ class Conversations:
             db.execute("INSERT INTO sessions VALUES (?, ?, '[]', NULL)", (identifier, customer))
         return identifier
 
-    def owns(self, session):
-        with closing(self.connect()) as db:
-            return db.execute("SELECT 1 FROM sessions WHERE id=?", (session,)).fetchone() is not None
+    def assess(self, customer, threshold):
+        result = assess_opening(self.accounts, customer, threshold)
+        if result["motivo"] == "contexto_indisponible":
+            raise ContextUnavailable()
+        if result["motivo"] == "sin_obligaciones":
+            raise KeyError(customer)
+        return result
 
     def open_proactive(self, opening_id, threshold, customer=None):
         customer = customer or self.accounts.customer
@@ -78,7 +85,7 @@ class Conversations:
                     raise TurnConflict("La apertura corresponde a otro cliente.")
                 return self.public_opening(json.loads(existing[0]))
             session = uuid4().hex
-            result = assess_opening(self.accounts, customer, threshold)
+            result = self.assess(customer, threshold)
             result.update(conversacion=session, apertura=opening_id)
             choices = [item["obligacion_id"] for item in result["obligaciones"]]
             db.execute("INSERT INTO sessions VALUES (?,?,?,?)",
@@ -97,7 +104,7 @@ class Conversations:
                 if saved.get("cliente", self.accounts.customer) != customer:
                     raise TurnConflict("La revisión corresponde a otro cliente.")
                 return saved
-            candidate = self.public_opening(assess_opening(self.accounts, customer, threshold))
+            candidate = self.public_opening(self.assess(customer, threshold))
             result = {**candidate, "revision": review_id, "cliente": customer}
             if result["estado"] == "sondeo_abierto":
                 result.update(estado="sondeo_recomendado", mensaje_propuesto=result.pop("respuesta"))
@@ -134,15 +141,25 @@ class Conversations:
             customer, choices, selected = current
             recent = db.execute("SELECT message,result FROM turns WHERE session_id=? ORDER BY position DESC LIMIT 4",
                                 (session,)).fetchall()
-            history = [{"mensaje": row[0], "respuesta": json.loads(row[1])["respuesta"]} for row in reversed(recent)]
+            history = []
+            for prior_message, prior_result in reversed(recent):
+                prior = json.loads(prior_result)
+                history.append({"mensaje": prior_message, "respuesta": prior["respuesta"], "estado": prior["estado"]})
+            last_status = next((turn["estado"] for turn in reversed(history)
+                                if turn["estado"] != "modelo_no_disponible"), None)
+            consent_requested = position == 1 or last_status in {
+                "espera_autorizacion", "espera_aclaracion_sondeo", "solicitud_fuera_de_alcance",
+                "transferencia_indisponible",
+            }
             if opening and opening[1] and len(history) < 4:
                 initial = json.loads(opening[0])["respuesta"]
-                history.insert(0, {"respuesta": initial})
+                history.insert(0, {"respuesta": initial, "estado": "solicitud_autorizacion_traslado"})
             state = self.flow.invoke({
                 "conversation": session, "execution": uuid4().hex, "turn": position,
                 "customer": customer, "message": message, "choices": json.loads(choices),
                 "selected": selected, "events": [],
                 "mode": "sondeo" if opening and opening[1] else "saldo",
+                "consent_requested": consent_requested,
                 "history": history,
             })
             result = {
@@ -164,7 +181,7 @@ class Conversations:
                     if receipt:
                         evidence = receipt
                         result.update(estado="transferencia_recibida", comprobante=receipt,
-                                      respuesta="El gestor de la demostración recibió tu solicitud para revisar la opción. "
+                                      respuesta="El gestor de la demostración recibió tu solicitud para revisar opciones de pago. "
                                                 "Aquí termina mi atención.")
                     else:
                         closed = False
@@ -179,8 +196,6 @@ class Conversations:
                 if closed:
                     db.execute("UPDATE openings SET active=-1 WHERE session_id=?", (session,))
                     state["events"][-1].update(estado="completada", motivo="sesion_cerrada", evidencia=[evidence])
-            elif opening and opening[1] and state.get("mode") != "sondeo":
-                db.execute("UPDATE openings SET active=0 WHERE session_id=?", (session,))
             if "decision" in state:
                 result["decision"] = state["decision"]
             if state["status"] == "saldo_informado":

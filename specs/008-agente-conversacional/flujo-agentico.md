@@ -52,15 +52,15 @@ Las dos modalidades usan el mismo agente, el mismo contexto por obligación y la
 | Modalidad | Inicio | Primer resultado |
 | --- | --- | --- |
 | Reactiva | El cliente escribe para consultar su deuda, negociar o contar una dificultad. | El agente resuelve la intención, identifica la obligación y decide si responde, pide un dato, consulta elegibilidad o deriva a un gestor. Un score bajo omite el sondeo proactivo. La consulta iniciada por el cliente conserva su propia ruta. |
-| Proactiva en Gradio | El evaluador selecciona un perfil sintético y abre su sesión. La evaluación se ejecuta una vez al inicio de esa sesión. | Si la política habilita el sondeo, el agente escribe primero sobre la obligación seleccionada. Si se abstiene, registra el motivo y deja disponible el chat para una consulta reactiva. |
+| Proactiva en Gradio | El evaluador escribe el ID enmascarado del cliente y abre su sesión. La evaluación se ejecuta una vez al inicio de esa sesión. | Si la política habilita el sondeo, el agente escribe primero sobre la obligación seleccionada. Si se abstiene, registra el motivo y deja disponible el chat para una consulta reactiva. |
 | Revisión a petición del gestor | El gestor pide revisar un cliente o una cartera. | Cada cliente se evalúa con sus obligaciones. El gestor recibe una recomendación con su motivo. La apertura del contacto es un paso posterior. |
 
-La apertura en Gradio es un contacto simulado verificado con el MCP local. [Evidencia y ejecución](tasks.md#decisión-de-cobranza-y-sondeo-proactivo) La revisión solicitada por un gestor usa la misma política y puede terminar en una recomendación interna. El contacto por un canal real requiere autorización y un registro de envío. La revisión programada queda como opción para el diseño de operación.
+La apertura en Gradio es un contacto simulado verificado con el MCP local. [Evidencia y ejecución](tasks.md#consulta-histórica-en-gradio) La revisión solicitada por un gestor usa la misma política y puede terminar en una recomendación interna. El contacto por un canal real requiere autorización y un registro de envío. La revisión programada queda como opción para el diseño de operación.
 
 ```mermaid
 flowchart LR
-    R["Reactiva: el cliente escribe"] --> T["Clasificar la solicitud"]
-    P["Proactiva: abrir sesión sintética en Gradio"] --> C["Revisar perfil, scores y antecedentes por obligación"]
+    R["Reactiva: el cliente escribe"] --> T["OpenRouter propone una acción"]
+    P["Proactiva: ingresar ID enmascarado en Gradio"] --> C["Revisar perfil, scores y antecedentes por obligación"]
     H["Gestor solicita revisar una cartera"] --> C
     C --> D{"¿Corresponde sondear interés?"}
     D -->|Sí| O["Priorizar una obligación entre las que permiten sondeo"]
@@ -83,23 +83,25 @@ flowchart LR
 
 ### Apertura y traslado a un gestor
 
-1. El agente evalúa las obligaciones y decide si abre el chat. El mensaje identifica la obligación con una referencia enmascarada y pregunta si el cliente quiere saber más. Con una opción vigente verificada puede decir «Hay una opción de pago para tu tarjeta terminada en 42. ¿Te interesa saber más?». Si solo hay evidencia de una oferta anterior, pregunta si quiere que un gestor revise si sigue disponible.
-2. Si el cliente muestra interés, el agente solicita autorización para trasladar el chat. Cuando el cliente autoriza, transmite al gestor la obligación, la opción mencionada cuando aplique, el contexto pertinente, el score y su periodo, las restricciones conocidas, el motivo de la selección y las referencias de evidencia. Al recibir el comprobante, comunica el traslado y cierra su sesión. El gestor se encarga de la validación de la opción y sus condiciones.
-3. Si el cliente rechaza, el agente registra el rechazo y cierra ese chat proactivo. Si falta el comprobante tras una respuesta positiva, el agente registra el fallo e informa al cliente. La sesión sigue abierta para un reintento.
+1. El agente prioriza una obligación y abre el sondeo si corresponde. El mensaje identifica la obligación de forma enmascarada y pregunta si el cliente autoriza trasladar el chat. Las condiciones concretas requieren una opción vigente respaldada por MCP.
+2. El nodo de orientación envía a OpenRouter el mensaje redactado y el estado de la solicitud. LangGraph valida la acción propuesta. Una aceptación clara permite registrar el traslado local del contexto. Un mensaje que solo muestra interés o resulta ambiguo recibe una pregunta de confirmación.
+3. Con comprobante, el agente confirma el traslado y bloquea la conversación. El rechazo cierra el sondeo. Un fallo del modelo o del traslado mantiene el chat abierto para reintentar.
 
 ```mermaid
 flowchart TD
-    A["Evaluar y priorizar obligación"] --> B{"¿La política habilita el sondeo?"}
+    A["MCP y política priorizan una obligación"] --> B{"¿Corresponde abrir el sondeo?"}
     B -->|No| C["Registrar abstención"]
-    B -->|Sí| D["Abrir chat y preguntar si quiere saber más"]
-    D --> E{"¿Le interesa?"}
-    E -->|No| F["Registrar rechazo y cerrar el chat proactivo"]
-    E -->|Sí| G["Pedir autorización para trasladar el chat"]
-    G -->|Autoriza| H["Trasladar contexto y evidencia al gestor"]
-    G -->|Declina| F
-    H --> J{"¿El gestor confirmó recepción?"}
-    J -->|Sí| I["Comunicar traslado y cerrar la sesión del agente"]
-    J -->|No| W["Informar el fallo y permitir reintento"]
+    B -->|Sí| D["Preguntar si autoriza el traslado"]
+    D --> E["Redactar mensaje y consultar OpenRouter"]
+    E --> V{"LangGraph valida la acción y el estado de la sesión"}
+    V -->|Autoriza| H["Registrar traslado local con contexto y evidencia"]
+    V -->|Rechaza| F["Registrar rechazo y cerrar"]
+    V -->|Interés o ambigüedad| D
+    V -->|Falla el modelo| W["Informar y esperar un reintento"]
+    H --> J{"¿Hay comprobante?"}
+    J -->|Sí| I["Confirmar traslado, cerrar sesión y bloquear envío"]
+    J -->|No| W
+    W --> E
 ```
 
 | Caso de uso | Datos a consultar | Acción y resultado esperado |
@@ -139,7 +141,7 @@ flowchart TD
     B -->|Mismo mensaje| C["Devolver respuesta guardada"]
     B -->|Mensaje distinto| K["Responder HTTP 409"]
     B -->|Turno nuevo| recibir["Recibir turno"]
-    recibir --> orientar["Interpretar mensaje y validar el JSON del modelo"]
+    recibir --> orientar["Redactar el mensaje, consultar OpenRouter y validar el JSON"]
     orientar -->|Consulta o selección| identificar["Resolver obligación dentro de la sesión"]
     orientar -->|Fallo del modelo u otra solicitud| preparar["Preparar respuesta"]
     identificar -->|Obligación válida| contexto["Consultar saldo y fecha de corte"]
@@ -150,27 +152,34 @@ flowchart TD
     esperar --> Z["Responder y esperar el siguiente mensaje"]
 ```
 
-El modelo interpreta la intención y propone una posición. El backend resuelve esa posición con la lista que mostró al cliente. Si hay saldo, compone el mensaje con el monto, la moneda y el corte que devuelve el adaptador sintético. [Implementación del grafo](../../services/conversational-agent/src/conversation/flow.py)
+OpenRouter interpreta la intención del cliente y propone una acción y una posición opcional. El prompt recibe el mensaje redactado y estados de conversación. Los resultados de MCP se mantienen en el backend. El backend resuelve esa posición con la lista que mostró al cliente. Si hay saldo histórico de capital, compone el mensaje con el monto y su corte. [Implementación del grafo](../../services/conversational-agent/src/conversation/flow.py)
 
-### Ejemplo de conversación en tres turnos
+### Ejemplo sintético de conversación en tres turnos
 
 ```mermaid
 sequenceDiagram
     actor Cliente
     participant Agente as Gradio y agente
-    participant Saldo as Adaptador sintético
+    participant Modelo as OpenRouter
+    participant Saldo as Adaptador del caso
     participant DB as SQLite
     Cliente->>Agente: ¿Cuánto debo en mi tarjeta?
+    Agente->>Modelo: Interpretar la pregunta
+    Modelo-->>Agente: consultar_saldo
     Agente->>Saldo: Listar obligaciones de la sesión
     Saldo-->>Agente: Tarjetas 1 y 2
     Agente->>DB: Guardar orden de tarjetas y eventos del turno 1
     Agente-->>Cliente: ¿Cuál deseas consultar, tarjeta 1 o tarjeta 2?
     Cliente->>Agente: La primera.
+    Agente->>Modelo: Interpretar con las posiciones del listado
+    Modelo-->>Agente: seleccionar, posición 1
     Agente->>Saldo: Consultar saldo de la tarjeta 1
     Saldo-->>Agente: 120000 COP al 14 de diciembre de 2026
     Agente->>DB: Guardar selección y eventos del turno 2
     Agente-->>Cliente: El saldo de la tarjeta 1 es 120000 COP al 2026-12-14.
     Cliente->>Agente: Ahora la segunda.
+    Agente->>Modelo: Interpretar con la selección previa
+    Modelo-->>Agente: seleccionar, posición 2
     Agente->>Saldo: Consultar saldo de la tarjeta 2
     Saldo-->>Agente: 90000 COP al 14 de diciembre de 2026
     Agente->>DB: Actualizar selección y guardar eventos del turno 3

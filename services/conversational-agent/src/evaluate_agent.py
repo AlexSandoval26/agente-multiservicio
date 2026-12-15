@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from adapters.synthetic import DEFAULT_CASE_ID, SUPPORTED_CASES, evaluation_case
-from app import create_store, demo_interpret
+from app import create_store
+from models.intent import demo_interpret
 from evaluation.runner import evaluate
 from models.intent import openrouter
 

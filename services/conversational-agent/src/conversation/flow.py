@@ -1,11 +1,12 @@
 """Grafo de un turno de consulta de saldo."""
 
 from datetime import UTC, datetime
+import re
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from models.intent import Intent, ModelFailure, demo_interpret
+from models.intent import Intent, ModelFailure, local_interpret
 from adapters.mcp_accounts import ContextUnavailable
 from conversation.messages import render
 from conversation.policy import decide_eligibility
@@ -18,6 +19,7 @@ class TurnState(TypedDict, total=False):
     customer: str
     message: str
     choices: list[str]
+    suffixes: dict[str, str | None]
     selected: str | None
     events: list[dict]
     intent: Intent
@@ -27,6 +29,7 @@ class TurnState(TypedDict, total=False):
     response: str
     decision: dict
     mode: str
+    consent_requested: bool
     eligibility: dict
     history: list[dict]
 
@@ -55,23 +58,29 @@ def build_flow(accounts, interpret, *, require_model=False):
         return run
 
     def orient(state):
-        local, _ = demo_interpret(state["message"], state["choices"], state["selected"])
         sondeo = state.get("mode") == "sondeo"
-        if not require_model and sondeo and local.accion in {"aceptar_traslado", "rechazar", "interes"}:
-            status = {"aceptar_traslado": "traslado_pendiente", "rechazar": "sondeo_rechazado",
-                      "interes": "espera_autorizacion"}
-            return {"status": status[local.accion], "model": {"clasificador": "regla_del_sondeo"}}
+        mode = "sondeo_con_autorizacion" if sondeo and state.get("consent_requested") else state.get("mode")
         try:
             intent, metadata = interpret(state["message"], state["choices"], state["selected"],
-                                         history=state.get("history", ()), mode=state.get("mode"))
+                                         history=state.get("history", ()), mode=mode)
         except ModelFailure as failure:
-            if require_model or local.accion not in {"consultar_saldo", "seleccionar", "negociar", "menor_cuota"}:
+            if require_model or sondeo:
+                return {"status": "modelo_no_disponible", "model": failure.metadata, "error": str(failure)}
+            local, _ = local_interpret(state["message"], state["choices"], state["selected"])
+            if local.accion not in {"consultar_saldo", "seleccionar", "negociar", "menor_cuota"}:
                 return {"status": "modelo_no_disponible", "model": failure.metadata, "error": str(failure)}
             intent, metadata = local, {**failure.metadata, "respaldo_local": True}
-        if sondeo and intent.accion in {"interes", "aceptar_traslado"}:
-            return {"status": "espera_autorizacion", "model": metadata}
-        if sondeo and intent.accion == "rechazar":
-            return {"status": "sondeo_rechazado", "model": metadata}
+        if sondeo:
+            if intent.accion == "aceptar_traslado":
+                negated = re.search(r"\b(?:no|nunca|jamás)\b", state["message"], re.I)
+                if negated:
+                    return {"status": "espera_aclaracion_sondeo", "model": metadata}
+                status = "traslado_pendiente" if state.get("consent_requested") else "espera_autorizacion"
+                return {"status": status, "model": metadata}
+            if intent.accion in {"interes", "rechazar", "otra"}:
+                status = {"interes": "espera_autorizacion", "rechazar": "sondeo_rechazado",
+                          "otra": "espera_aclaracion_sondeo"}[intent.accion]
+                return {"status": status, "model": metadata}
         if intent.accion in {"otra", "interes", "aceptar_traslado", "rechazar"}:
             return {"status": "solicitud_fuera_de_alcance", "model": metadata}
         mode = state.get("mode")
@@ -97,8 +106,8 @@ def build_flow(accounts, interpret, *, require_model=False):
             selected = choices[0]
         status = "consultar" if selected else ("espera_obligacion" if choices else "sin_obligaciones")
         return {
-            "choices": choices, "selected": selected, "status": status,
-            "evidence": [f"listado_sintetico:{len(choices)}"],
+            "choices": choices, "suffixes": available, "selected": selected, "status": status,
+            "evidence": [f"obligaciones_disponibles:{len(choices)}"],
         }
 
     def get_balance(state):

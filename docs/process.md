@@ -152,3 +152,15 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - El dataset v2, el evaluador y la política sintética verifican E02, tres variantes de E03 y E05. Se corrigieron los falsos positivos por ofertas incorporadas solo al texto e importes o cortes alterados.
 - La carga de contexto concilió las 112.549 claves de enero en una copia SQLite. Gradio verificó el sondeo por MCP y el traslado simulado tras priorizar una obligación distinta de la que tenía el score mayor.
 - La [evidencia de reproducción](../specs/008-agente-conversacional/tasks.md#decisión-de-cobranza-y-sondeo-proactivo) conserva comandos y resultados. El corte operativo, la fuente de elegibilidad y la evaluación de modelos alojados siguen pendientes.
+
+## 008 · Consulta histórica por MCP
+
+- Gradio consulta por modalidad e ID enmascarado una publicación de enero de 2024. Los scores corresponden a v1 y los saldos de capital disponibles conservan su corte de diciembre. La aplicación usa una base de sesiones y conserva la evidencia de LangGraph y MCP.
+- El recorrido integrado verificó selección entre varias obligaciones, saldo al corte, sondeo sin oferta vigente, cierre por rechazo, ID ausente y caída de MCP. Las pruebas sintéticas verificaron también la oferta vigente y el cierre tras confirmar el traslado local. [Ejecución y evidencia](../specs/008-agente-conversacional/tasks.md#verificar-la-consulta-histórica)
+- Este incremento empezó con interpretación local. El incremento posterior conectó la orientación de Gradio a OpenRouter. La fuente de elegibilidad vigente y la publicación de v2 quedan pendientes.
+
+## 008 · Interpretación con OpenRouter en Gradio
+
+- El registro del incidente mostró que «Si transladame» quedó fuera de alcance por el clasificador local. MCP devolvió contexto y elegibilidad sin verificar. La sesión quedó abierta y sin comprobante.
+- El nodo de orientación usa ahora OpenRouter con mensaje redactado, estados recientes y posiciones. LangGraph controla la autorización, el traslado y el cierre. Las ofertas siguen sujetas a evidencia de elegibilidad.
+- Nemotron gratuito interpretó la frase del incidente en la prueba de Gradio con un cliente sintético. Se verificaron dos aceptaciones con comprobante, una negativa, una ambigüedad y un intento de manipulación. [Evidencia](../specs/008-agente-conversacional/tasks.md#validar-openrouter-en-gradio)

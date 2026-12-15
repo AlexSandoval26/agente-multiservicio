@@ -43,7 +43,7 @@ class SyntheticAccounts:
                 self.eligibility_data.update(estado="vigente", opciones=options)
 
     def list_accounts(self, customer):
-        return self.references if customer == self.customer else ()
+        return dict.fromkeys(self.references) if customer == self.customer else {}
 
     def balance(self, customer, reference):
         if reference in self.list_accounts(customer):

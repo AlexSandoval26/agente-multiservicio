@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 from adapters.synthetic import SERVICE, SUPPORTED_CASES, evaluation_case
-from app import create_store, demo_interpret
+from app import create_store
+from models.intent import demo_interpret
 from evaluation.runner import evaluate
 from models.intent import ModelFailure
 

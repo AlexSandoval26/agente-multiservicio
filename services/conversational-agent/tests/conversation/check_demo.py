@@ -19,7 +19,7 @@ def main():
         config = client.get("/demo/config")
         config.raise_for_status()
         assert "iniciar_sesion" in {event["api_name"] for event in config.json()["dependencies"]}
-        review = client.post("/revisiones/proactivas", json={"id": uuid4().hex}).raise_for_status().json()
+        review = client.post("/revisiones/proactivas", json={"id": uuid4().hex, "cliente": "sintetico_sondeo"}).raise_for_status().json()
         assert review["estado"] == "sondeo_recomendado" and "conversacion" not in review
         profile = uuid4().hex
         start_url = "/demo/gradio_api/run/iniciar_sesion"
@@ -67,8 +67,13 @@ def main():
         typed_opening = {"id": uuid4().hex, "cliente": "100008"}
         typed_proactive = client.post("/conversaciones/proactivas", json=typed_opening).raise_for_status().json()
         assert typed_proactive["estado"] == "sondeo_abierto" and "0075" in typed_proactive["respuesta"]
+        assert "preaprobada para reducir la cuota" in typed_proactive["respuesta"]
         assert client.post("/conversaciones/proactivas", json={"id": uuid4().hex, "cliente": "ajeno"}).status_code == 404
-        opening = {"id": uuid4().hex}
+        missing = client.post(start_url, json={"data": ["Proactivo", "ajeno"], "session_hash": typed_profile})
+        missing.raise_for_status()
+        state = missing.json()["data"]
+        assert not state[1] and state[2]["interactive"] is False and "no tiene obligaciones" in state[4]
+        opening = {"id": uuid4().hex, "cliente": "sintetico_sondeo"}
         selection = client.post("/conversaciones/proactivas", json=opening).raise_for_status().json()
         assert selection == client.post("/conversaciones/proactivas", json=opening).raise_for_status().json()
         path = f'/conversaciones/{selection["conversacion"]}/turnos'

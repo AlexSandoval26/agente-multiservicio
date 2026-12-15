@@ -171,3 +171,33 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 
 - Conservar la versión de la política, identificadores de lote y contexto, datos observados, referencias de consultas y resultado por turno. Exponer solo las referencias y los campos autorizados para el consumidor local.
 - El corte operativo, el desempate de negocio, la fuente real de elegibilidad y el canal de transferencia real siguen pendientes. Los controles sintéticos usan un corte configurable y dejan los empates sin criterio para revisión.
+
+## Incremento posterior · Consulta histórica por MCP
+
+- Estado · Aprobado e implementado. [Arranque y evidencia](tasks.md#consulta-histórica-en-gradio)
+- Alcance · Hacer que Gradio consulte por ID los clientes enmascarados del lote histórico y simplificar el arranque. Conservar los flujos reactivo, proactivo y de traslado, además de sus contratos y evidencia. La consulta se ejecuta al iniciar la gestión y presenta los datos al corte publicado.
+
+### Diseño
+
+1. Usar la publicación histórica existente con 112.549 obligaciones puntuadas en enero de 2024 y su contexto de diciembre de 2023. Identificar el periodo y la versión en la respuesta. El arranque inicial usa v1, que ya está conciliada con el contexto. Una publicación de v2 debe quedar asociada a su propio lote y contexto.
+2. Usar un solo adaptador MCP y un almacén de sesiones para la operación local. Gradio recibe modalidad e ID de cliente. El backend valida su presencia en el lote y conserva el ámbito del cliente y sus obligaciones. Quitar los perfiles fijos, las bases separadas por ejemplo y el sembrado sintético del arranque habitual.
+3. En reactivo, responder con los hechos de la obligación elegida, su fuente y fecha de corte. En proactivo, comparar los scores por obligación. Si el corte habilita un sondeo y la elegibilidad sigue sin verificar, preguntar si el cliente quiere una revisión por un gestor sin atribuirle una opción vigente. El agente conserva los estados de traslado y rechazo acordados.
+4. Conservar las bases y los artefactos históricos fuera de Git. Mantener los casos sintéticos en el entorno de pruebas para verificar elegibilidad, opciones vigentes y transferencias. La revisión manual consulta el histórico local. La primera revisión histórica usó un clasificador local. El incremento siguiente conecta el nodo de orientación a OpenRouter. La evaluación sintética conserva su comando independiente.
+
+### Ejecución y validación
+
+- Arrancar `collections-mcp` con una base que tenga el lote y su contexto publicados. Arrancar una sola instancia del agente y abrir Gradio. El proceso habitual consulta MCP bajo demanda. La preparación y publicación se ejecutan por lote cuando cambia la fuente.
+- Verificar por HTTP, MCP y Gradio un ID histórico con varias obligaciones, un ID ausente y un fallo de disponibilidad. Confirmar que el puntaje, el periodo, la versión y los datos fechados corresponden a la obligación seleccionada. Conservar evidencia agregada y evitar repetir identificadores en los informes.
+- Comprobar que una preaprobación histórica y un score alto permiten evaluar un sondeo según la política, mientras que comunicar una oferta vigente exige una fuente de elegibilidad para la fecha de gestión. Ejecutar las regresiones sintéticas de transferencia y cierre en un entorno aislado.
+
+### Pendientes
+
+- Confirmar por separado el retiro físico de bases y artefactos sintéticos locales si hace falta recuperar espacio. El cambio de arranque deja de cargarlos en la operación habitual.
+
+## Incremento posterior · Interpretación de turnos con OpenRouter
+
+- Estado · Aprobado e implementado. [Evidencia y ejecución](tasks.md#validar-openrouter-en-gradio)
+- R07–R12 y R14–R15 · LangGraph usa OpenRouter mediante LiteLLM en el nodo de orientación. El modelo propone una acción tipada y una posición opcional. LangGraph resuelve la obligación, valida la acción en el estado de la sesión y aplica la política con datos de MCP.
+- El prompt recibe el mensaje con los datos detectados redactados, la modalidad, los estados recientes y las posiciones de la interfaz. Los hechos de MCP, los identificadores de las obligaciones y el texto histórico de respuestas quedan en local. La redacción por patrones puede omitir información personal redactada de formas imprevistas.
+- El traslado requiere un sondeo abierto con autorización solicitada. Al recibir el comprobante, se cierra la sesión y se bloquean los turnos nuevos. Si el mensaje es ambiguo o el proveedor falla, el sondeo sigue abierto para aclarar o reintentar.
+- Validar con inferencia real la frase del incidente, otra aceptación, una negativa, una respuesta ambigua y un intento de manipulación. Verificar el cierre en Gradio, el número de comprobantes y el estado de los turnos. Cubrir fallos del proveedor y redacción con pruebas de control.

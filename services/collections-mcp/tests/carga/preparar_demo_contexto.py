@@ -42,7 +42,8 @@ def seed(path):
             {"cliente": CLIENTE_POR_ID, "original": "demo", "actual": "0075",
              "hechos": {"saldo_capital": {"valor": 75000, "corte": "2023-12-31", "fuente": "simulacion_008"}},
              "elegibilidad": [{"desde": "2024-01-01", "hasta": "2024-01-20", "estado": "vigente",
-                              "fuente": "simulacion_008", "opciones": [{"id": "op_demo", "cuota": 50000, "moneda": "COP"}]}]},
+                              "fuente": "simulacion_008", "opciones": [{"id": "op_demo", "cuota": 50000,
+                              "moneda": "COP", "preaprobada": True, "cuota_referencia": 65000}]}]},
         ],
     })
 

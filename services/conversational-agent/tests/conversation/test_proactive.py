@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from app import create_store, demo_interpret
+from app import create_store
+from models.intent import demo_interpret
 from conversation.proactive import assess_opening
 from conversation.store import TurnConflict
 from models.intent import ModelFailure
@@ -28,11 +29,11 @@ class Accounts:
                 "evidencia": f"control:{reference}"}
 
     def list_accounts(self, customer):
-        return ("a", "b")
+        return {"a": None, "b": None}
 
 
 class ProactiveTests(unittest.TestCase):
-    def test_interest_and_authorization_work_when_openrouter_is_rate_limited(self):
+    def test_rate_limit_preserves_sondeo_without_confirming_or_closing(self):
         def rate_limited(*args, **kwargs):
             raise ModelFailure("limite_de_uso", {"estado_http": 429})
 
@@ -40,11 +41,13 @@ class ProactiveTests(unittest.TestCase):
             store = create_store(Path(folder) / "demo.sqlite", rate_limited, accounts=Accounts())
             session = store.open_proactive("interes", 0.7)["conversacion"]
             interested = store.turn(session, "interes", "Si quiero saber más")
-            self.assertEqual(interested["estado"], "espera_autorizacion")
+            self.assertEqual(interested["estado"], "modelo_no_disponible")
             self.assertNotIn("comprobante", interested)
             accepted = store.turn(session, "autorizacion", "Sí autorizo")
-            self.assertEqual(accepted["estado"], "transferencia_recibida")
-            self.assertTrue(accepted["sesion_cerrada"])
+            self.assertEqual(accepted["estado"], "modelo_no_disponible")
+            self.assertNotIn("comprobante", accepted)
+            with store.connect() as db:
+                self.assertEqual(db.execute("SELECT active FROM openings").fetchone()[0], 1)
             reactive = store.start()
             answered = store.turn(reactive, "consulta", "¿Cuánto debo?")
             self.assertEqual(answered["estado"], "espera_obligacion")

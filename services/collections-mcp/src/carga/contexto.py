@@ -69,6 +69,14 @@ def publicar_contexto(path, documento):
                 for opcion in opciones:
                     if not opcion.get("id") or type(opcion.get("cuota")) is not int or opcion["cuota"] <= 0:
                         raise ValueError("Opción sin referencia o cuota válida.")
+                    moneda = opcion.get("moneda")
+                    if not isinstance(moneda, str) or len(moneda) != 3 or not moneda.isascii() or not moneda.isalpha() or not moneda.isupper():
+                        raise ValueError("La opción debe declarar la moneda de sus cuotas.")
+                    if type(opcion.get("preaprobada", False)) is not bool:
+                        raise ValueError("La preaprobación debe ser un booleano.")
+                    referencia = opcion.get("cuota_referencia")
+                    if referencia is not None and (type(referencia) is not int or referencia <= 0):
+                        raise ValueError("La cuota de referencia debe ser positiva y usar la moneda de la opción.")
             intervals = sorted((item["desde"], item["hasta"]) for item in elegibilidad)
             if any(end >= next_start for (_, end), (next_start, _) in zip(intervals, intervals[1:])):
                 raise ValueError("Intervalos de elegibilidad ambiguos.")

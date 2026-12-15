@@ -37,14 +37,14 @@
 
 - La [especificación 008](../specs/008-agente-conversacional/spec.md) está en curso. El primer incremento cubre los casos sintéticos y su validación inicial.
 - Definir primero casos JSON sintéticos con recorridos y respuestas esperados para E01–E07. Contrastar después los eventos de ejecución y las respuestas del agente con esos casos.
-- Gradio será la interfaz inicial del prototipo. El flujo tendrá etapas explícitas registradas en base de datos.
+- Gradio recibe la modalidad y el ID enmascarado. El flujo consulta por ID la publicación de enero de 2024. OpenRouter propone la siguiente acción del turno y LangGraph aplica los controles de negocio y registra la ejecución.
 - OpenRouter mediante LiteLLM permitirá configurar y comparar distintos modelos. Se priorizará la exploración de modelos gratuitos y se evaluará su cumplimiento con los mismos escenarios.
 - El sistema determina la siguiente mejor acción de cobranza y la comunica o ejecuta según el contexto, la elegibilidad vigente y las reglas de negocio.
 - Contexto, score y propuestas accesibles mediante herramientas MCP.
 - Flujos proactivos y reactivos; manejar rechazos y escalamiento humano.
 - Validar elegibilidad y cálculos con herramientas deterministas.
 - El score de aceptación no acredita elegibilidad ni equivale a probabilidad de pago.
-- La gestión proactiva compara las obligaciones del cliente y prioriza la de mayor propensión entre las que permiten sondeo. La apertura en Gradio puede iniciar una conversación simulada. Una revisión solicitada por el gestor devuelve una recomendación interna. El cliente puede iniciar una consulta reactiva aunque la política proactiva se abstenga. [Diseño del flujo](../specs/008-agente-conversacional/flujo-agentico.md#gestión-reactiva-y-proactiva)
+- La gestión proactiva compara las obligaciones del cliente y prioriza la de mayor propensión entre las que permiten sondeo. La apertura en Gradio puede iniciar una conversación simulada con datos históricos. Con elegibilidad sin verificar, el sondeo pregunta por una revisión con un gestor. Una revisión solicitada por el gestor devuelve una recomendación interna. El cliente puede iniciar una consulta reactiva aunque la política proactiva se abstenga. [Diseño del flujo](../specs/008-agente-conversacional/flujo-agentico.md#gestión-reactiva-y-proactiva)
 - El siguiente incremento propone un agente con nodos de LangGraph y contratos explícitos para clasificar, verificar, decidir y responder. [Flujo de decisión](../specs/008-agente-conversacional/flujo-agentico.md)
 - Revisar la cobertura del requisito multiagente antes de entregar.
 - Las herramientas MCP no se contarán como agentes.

@@ -89,69 +89,41 @@ El comando usa `E05_cambio_obligacion` si se omite `--case` y el modelo configur
 - [Pruebas MCP](../../reports/008-agente-conversacional/pruebas-mcp.txt) · [Pruebas del agente](../../reports/008-agente-conversacional/pruebas-agente-008.txt) · [Pruebas del evaluador](../../reports/008-agente-conversacional/pruebas-evaluacion-008.txt).
 - Nemotron 3.5 Super VL gratuito con razonamiento desactivado pasó cinco conversaciones en modo de inferencia real. Los ocho turnos devolvieron JSON válido sin respaldo local. [E02](../../reports/008-agente-conversacional/openrouter-nemotron-real-E02_alternativas.json) · [E03 no elegible](../../reports/008-agente-conversacional/openrouter-nemotron-real-E03_no_elegible.json) · [E03 opción reciente](../../reports/008-agente-conversacional/openrouter-nemotron-real-E03_opcion_reciente.json) · [E03 elegibilidad ausente](../../reports/008-agente-conversacional/openrouter-nemotron-real-E03_elegibilidad_ausente.json) · [E05](../../reports/008-agente-conversacional/openrouter-nemotron-real-E05_cambio_obligacion.json).
 
+## Consulta histórica en Gradio
+
+- [x] Consultar por ID enmascarado el lote de enero de 2024 publicado con contexto histórico (R05, R09 y R15).
+- [x] Resolver ambas modalidades con un adaptador MCP y un archivo SQLite de sesiones (R03, R09 y R15).
+- [x] Mantener las pruebas de opciones vigentes y traslado en el entorno sintético (R06, R11 y R13–R15).
+
 ### Abrir la demo en Gradio
 
-Los comandos se ejecutan desde la raíz. La demo usa datos fabricados en una SQLite separada. Arrancar primero MCP en una terminal.
+Ejecutar los comandos desde la raíz del repositorio. La SQLite de contexto contiene los scores v1 de enero de 2024 y los hechos disponibles a su corte. Si falta el archivo, seguir los pasos para publicar el contexto al final de esta sección.
+
+En la primera terminal, iniciar MCP. El servicio lee la publicación y registra evidencia en esa SQLite.
 
 ```bash
-export COBRANZA_DB="$PWD/reports/008-agente-conversacional/mcp-demo.sqlite"
-export COBRANZA_LOG="$PWD/reports/008-agente-conversacional/mcp-demo-fallos.jsonl"
-uv run --locked --project services/collections-mcp python services/collections-mcp/src/preparar_demo_contexto.py
-uv run --locked --project services/collections-mcp uvicorn --app-dir services/collections-mcp/src app:app --host 127.0.0.1 --port 8011 --no-access-log
+export COBRANZA_DB="$PWD/reports/008-agente-conversacional/contexto-verificacion.sqlite"
+test -s "$COBRANZA_DB" && uv run --locked --project services/collections-mcp uvicorn --app-dir services/collections-mcp/src app:app --host 127.0.0.1 --port 8011 --no-access-log
 ```
 
-En otra terminal iniciar Gradio y abrir `http://127.0.0.1:8010/demo/`. `POST /revisiones/proactivas` registra una recomendación interna y devuelve un mensaje propuesto cuando aplica.
+Configurar `OPENROUTER_API_KEY` en `services/conversational-agent/.env`. El modelo predeterminado está en [llm.yaml](../../services/conversational-agent/llm.yaml).
+
+En la segunda terminal, iniciar el agente y abrir [Gradio](http://127.0.0.1:8010/demo/). Los valores predeterminados son MCP en el puerto 8011, fecha de gestión de simulación 2024-01-15 y una base de sesiones `reports/008-agente-conversacional/agente-historico.sqlite`. Se pueden ajustar con `AGENT_MCP_URL`, `AGENT_GESTION_FECHA` y `AGENT_DB`. Detener los procesos con Ctrl+C.
 
 ```bash
-export AGENT_DB="$PWD/reports/008-agente-conversacional/agente-demo.sqlite"
-export AGENT_DEMO_MCP=http://127.0.0.1:8011/mcp
-export AGENT_DEMO_MODEL=simulado
-uv run --locked --project services/conversational-agent uvicorn --app-dir services/conversational-agent/src app:app --factory --host 127.0.0.1 --port 8010
+uv run --locked --project services/conversational-agent uvicorn --app-dir services/conversational-agent/src app:app --factory --host 127.0.0.1 --port 8010 --no-access-log
 ```
 
-- Elegir **Reactivo** o **Proactivo**, escribir el **ID del cliente** y pulsar **Iniciar sesión**. También se puede elegir un ejemplo del menú. Para probar un ID escrito, usar `100008`, un cliente sintético que no aparece entre los ejemplos. Volver a pulsar el botón crea otra sesión independiente y limpia el historial visible.
-- En **Reactivo** el chat queda vacío hasta la primera pregunta. En **Proactivo**, el agente evalúa el perfil y escribe primero si procede el sondeo. Si el cliente dice «Sí, quiero saber más», el agente pide autorización. Responder «Sí autorizo» para trasladar al gestor simulado o «No gracias» para cerrar el chat. Con el perfil de score bajo, el agente se abstiene y el chat sigue disponible.
-- Volver a ejecutar `preparar_demo_contexto.py` después de actualizar el repositorio. Publica los perfiles sintéticos de la demo y el ID `100008`. El agente comprueba los IDs escritos contra el lote sintético de MCP.
-- El clasificador simulado permite recorrer el flujo sin credencial ni cuota de OpenRouter. FastAPI publica su interfaz en `http://127.0.0.1:8010/docs`.
+1. Elegir **Reactivo** o **Proactivo**, escribir el **ID enmascarado del cliente** de la entrega de enero y pulsar **Iniciar sesión**. Pulsar el botón nuevamente abre una sesión independiente.
+2. En **Reactivo**, escribir «¿Cuánto debo?». Si hay varias obligaciones, elegir una por su posición con un mensaje como «obligación 2». El saldo de capital se muestra con su fecha de corte cuando existe.
+3. En **Proactivo**, el agente aplica el corte local por obligación, configurable con `AGENT_SONDEO_CORTE` (0,70 por defecto). Si habilita el sondeo y la elegibilidad sigue sin verificar, pregunta si interesa una revisión por un gestor. Una abstención mantiene disponible la consulta reactiva.
+4. Si la apertura pregunta si autorizas el traslado, responde «Sí, trasládame». OpenRouter interpreta el mensaje y LangGraph registra el traslado local simulado y cierra la sesión al obtener el comprobante. «Sí, quiero saber más» pide información y genera una pregunta de confirmación. «No gracias» registra el rechazo y también cierra el chat proactivo.
 
-### Arranque integrado con OpenRouter
-
-La demo mantiene dos procesos activos. `collections-mcp` sirve los datos sintéticos y `conversational-agent` sirve Gradio y su API. `propensity` prepara datos y scores por lote cuando se necesitan. El arranque de esta demo usa el lote sintético que publica `preparar_demo_contexto.py`.
-
-En una terminal, desde la raíz, preparar y arrancar MCP.
-
-```bash
-export COBRANZA_DB="$PWD/reports/008-agente-conversacional/mcp-demo.sqlite"
-export COBRANZA_LOG="$PWD/reports/008-agente-conversacional/mcp-demo-fallos.jsonl"
-uv run --locked --project services/collections-mcp python services/collections-mcp/src/preparar_demo_contexto.py
-uv run --locked --project services/collections-mcp uvicorn --app-dir services/collections-mcp/src app:app --host 127.0.0.1 --port 8011 --no-access-log
-```
-
-Configurar `OPENROUTER_API_KEY` en `services/conversational-agent/.env` local. El agente lee el modelo predeterminado de [`llm.yaml`](../../services/conversational-agent/llm.yaml). En otra terminal, desde la raíz, arrancar Gradio con OpenRouter.
-
-```bash
-unset AGENT_DEMO_MODEL
-export AGENT_DB="$PWD/reports/008-agente-conversacional/agente-demo.sqlite"
-export AGENT_DEMO_MCP=http://127.0.0.1:8011/mcp
-uv run --locked --project services/conversational-agent uvicorn --app-dir services/conversational-agent/src app:app --factory --host 127.0.0.1 --port 8010
-```
-
-Abrir `http://127.0.0.1:8010/demo/`. LangGraph aplica las reglas de apertura proactiva. El modelo interpreta el mensaje del cliente al responder al sondeo o escribir en un chat reactivo. El backend valida la intención y construye el mensaje con datos verificados. Para cambiar el modelo en Gradio, editar `llm.yaml` y reiniciar el agente. MCP puede seguir activo. Detener cada proceso con Ctrl+C en su terminal.
-
-La configuración predeterminada de **Nemotron 3.5 Super VL gratuito** está en `llm.yaml`.
-
-```yaml
-model: openrouter/nvidia/nemotron-3.5-super-vl:free
-reasoning: "off"
-```
-
-Los parámetros `--model` y `--reasoning` prevalecen al evaluar. Las variables opcionales `AGENT_LLM_MODEL` y `AGENT_LLM_REASONING` prevalecen sobre el YAML cuando están configuradas. Si solo se elige otro modelo, se usa el razonamiento del proveedor para ese candidato. Al migrar una instalación anterior, quitar las dos variables de modelo del `.env` para que el agente use el YAML y conservar `OPENROUTER_API_KEY`.
-
-E05 pasó sus tres turnos con inferencia real leyendo este YAML como configuración predeterminada. [Informe de ejecución](../../reports/008-agente-conversacional/openrouter-predeterminado-e05.json)
+La [API del agente](http://127.0.0.1:8010/docs) permite ejecutar las mismas modalidades. `POST /revisiones/proactivas` recibe `id` y `cliente` y registra una recomendación interna. La conversación consulta OpenRouter con el turno redactado y estados de conversación. Ante fallo del modelo, conserva la sesión para reintentar. La evaluación reproducible del modelo usa casos sintéticos.
 
 ### Comparar modelos de OpenRouter
 
-Ejecutar el mismo caso por modelo y guardar un informe por ejecución. El caso aporta mensajes y datos sintéticos. LangGraph ejecuta el proceso, consulta el adaptador y genera los eventos. El modelo real recibe el mensaje, el historial reciente y las posiciones de las obligaciones disponibles para referirse a ellas. Las expectativas quedan en el evaluador. El informe contiene intención, modelo solicitado e informado, latencia, consumo y criterios por turno.
+Configurar `OPENROUTER_API_KEY` en `services/conversational-agent/.env` con la plantilla local. Ejecutar el mismo caso por modelo y guardar un informe por ejecución. El modelo predeterminado se lee de [llm.yaml](../../services/conversational-agent/llm.yaml). Los parámetros `--model` y `--reasoning` prevalecen sobre las variables opcionales `AGENT_LLM_MODEL` y `AGENT_LLM_REASONING` y sobre el YAML. El caso aporta mensajes y datos sintéticos. LangGraph ejecuta el proceso, consulta el adaptador y genera los eventos. El modelo real recibe el mensaje, el historial reciente y las posiciones de las obligaciones disponibles para referirse a ellas. Las expectativas quedan en el evaluador. El informe contiene intención, modelo solicitado e informado, latencia, consumo y criterios por turno.
 
 El comando con modelo real exige una inferencia válida por turno y deshabilita el respaldo local para esa evaluación. Un fallo del proveedor o un JSON inválido impiden que el caso pase. `--simulated` permite probar la lógica local cuando se necesita reproducirla sin proveedor.
 
@@ -163,25 +135,26 @@ uv run --locked --project services/conversational-agent python services/conversa
 
 Registrar cualquier error del proveedor como indisponibilidad o límite de uso. La comparación de calidad requiere respuestas de inferencia de los modelos evaluados.
 
-El backend resuelve respuestas claras de interés, autorización y rechazo en el sondeo. Si OpenRouter falla durante una consulta, el agente puede reconocer localmente expresiones conocidas de saldo, selección o negociación. Gradio indica si un HTTP 429 activó ese respaldo y el informe conserva el error del proveedor.
+Para comprobar el modelo predeterminado, ejecutar el mismo comando con `--case` y sin `--model` ni `--reasoning`. La [ejecución previa de E05](../../reports/008-agente-conversacional/openrouter-predeterminado-e05.json) conserva el modelo y el resultado por turno.
 
 ### Revisar resultados de la demo
 
-Ejecutar un caso y leer el JSON por turno. Para consultar un traslado de la revisión manual, listar los comprobantes de la base proactiva, copiar el identificador y pasarlo al visor de derivaciones.
+Ejecutar un caso y leer el JSON por turno. Para consultar un traslado de la revisión manual, listar los comprobantes de la base de sesiones, copiar el identificador y pasarlo al visor de derivaciones.
 
 ```bash
 uv run --locked --project services/conversational-agent python services/conversational-agent/src/evaluate_agent.py --simulated --case E02_alternativas
-uv run --locked --project services/conversational-agent python -m sqlite3 reports/008-agente-conversacional/agente-demo-proactivo.sqlite 'SELECT id, session_id FROM handoffs ORDER BY rowid DESC LIMIT 10;'
-uv run --locked --project services/conversational-agent python services/conversational-agent/src/consultar_derivacion.py --db reports/008-agente-conversacional/agente-demo-proactivo.sqlite --id COMPROBANTE
+uv run --locked --project services/conversational-agent python -m sqlite3 reports/008-agente-conversacional/agente-historico.sqlite 'SELECT id, session_id FROM handoffs ORDER BY rowid DESC LIMIT 10;'
+uv run --locked --project services/conversational-agent python services/conversational-agent/src/consultar_derivacion.py --db reports/008-agente-conversacional/agente-historico.sqlite --id COMPROBANTE
 ```
 
-Los [resultados del recorrido integrado](../../reports/008-agente-conversacional/proactivo-mcp-e2e.json) muestran las obligaciones descartadas, la seleccionada, la apertura y el cierre del chat. El [flujo visual](flujo-agentico.md) explica cómo se decide cada transición.
+Los [resultados del recorrido sintético anterior](../../reports/008-agente-conversacional/proactivo-mcp-e2e.json) muestran las obligaciones descartadas, la seleccionada, la apertura y el cierre del chat. El [flujo visual](flujo-agentico.md) explica cómo se decide cada transición.
 
 El aviso `ClosedResourceError` del escritor SSE del SDK MCP 1.x puede aparecer al cerrar una sesión de transporte después de entregar la respuesta. El servicio filtra ese registro específico y conserva los demás errores de MCP. La demo distingue la indisponibilidad del servicio de una abstención por score bajo. [Incidencia del SDK](https://github.com/modelcontextprotocol/python-sdk/issues/3833)
 
 Para reproducir la carga histórica usar una copia SQLite que conserve el lote de enero publicado por la 007. La ruta de salida y su manifiesto quedan fuera de Git.
 
 ```bash
+cp -n reports/007-consultas/consultas.sqlite3 reports/008-agente-conversacional/contexto-verificacion.sqlite
 raw=data/raw/prueba-analitica-modelo-opciones-de-pago-season-3
 out=reports/008-agente-conversacional
 uv run --locked --project services/propensity python services/propensity/src/preparar_contexto_cobranza.py --periodo 2024-01 --db reports/007-consultas/consultas.sqlite3 --desarrollo "$raw/prueba_op_base_pivot_var_rpta_alt_enmascarado_trtest.csv" --maestra "$raw/prueba_op_maestra_cuotas_pagos_mes_hist_enmascarado_completa.csv" --perfiles "$raw/prueba_op_master_customer_data_enmascarado_completa.csv" --salida "$out/contexto-2024-01.json"
@@ -194,3 +167,28 @@ La prueba de negocio usa mensajes del protocolo local con texto verificable. La 
 
 - Con comprobante del gestor simulado, la sesión queda cerrada en SQLite, Gradio deshabilita el envío y la API devuelve HTTP 409 ante un turno nuevo. Repetir el turno que confirmó el traslado devuelve su resultado guardado sin crear otra derivación. Una sesión nueva vuelve a habilitar el chat.
 - Sin comprobante, la sesión conserva la posibilidad de reintentar. El rechazo del cliente también cierra el sondeo. [Pruebas unitarias](../../services/conversational-agent/tests/conversation/test_proactive.py) · [Evidencia integrada](../../reports/008-agente-conversacional/proactivo-mcp-e2e.json)
+
+### Verificar la consulta histórica
+
+Con los servicios activos y la SQLite de contexto indicada en el arranque, ejecutar la prueba desde la raíz. La prueba elige internamente un cliente enmascarado y emite resultados agregados. Probar en una copia de las bases para mantener las sesiones de revisión aparte. Se puede repetir con MCP detenido y el agente en ejecución, agregando `--mcp-caido`.
+
+```bash
+uv run --locked --project services/conversational-agent python services/conversational-agent/tests/conversation/check_historical.py --url http://127.0.0.1:8010 --mcp http://127.0.0.1:8011 --db reports/008-agente-conversacional/contexto-verificacion.sqlite
+```
+
+Los escenarios sintéticos de integración se ejecutan con [la aplicación de pruebas](../../services/conversational-agent/tests/conversation/mcp_test_app.py) y [el lote de pruebas](../../services/collections-mcp/tests/carga/preparar_demo_contexto.py), con SQLite temporales para MCP y el agente.
+
+- El recorrido [histórico](../../reports/008-agente-conversacional/historico-e2e.json) verificó el saldo al corte, la priorización por obligación, el sondeo sin oferta, el cierre por rechazo y la respuesta 404 para un ID ausente. La [prueba de indisponibilidad](../../reports/008-agente-conversacional/historico-mcp-indisponible.json) verificó HTTP 503 y el aviso en Gradio.
+- Pasaron 6 pruebas de MCP, 12 de conversación, 13 del evaluador y el [recorrido sintético integrado](../../services/conversational-agent/tests/conversation/check_demo.py), incluido el cierre de sesión al confirmar el traslado.
+
+### Validar OpenRouter en Gradio
+
+- [x] R07–R09 y R11 · Reproducir «Si transladame» con inferencia real. Verificar el registro local, el cierre en Gradio y el HTTP 409 para el turno siguiente.
+- [x] R10, R12 y R14 · Comprobar en el informe del turno el modelo informado, la acción tipada y la validación del JSON. Verificar también qué información sale del backend con una prueba de control.
+- [x] R11 y R14–R15 · Probar otra aceptación, una negativa, un mensaje ambiguo, instrucciones de manipulación y un HTTP 429 simulado.
+
+El [verificador](../../services/conversational-agent/tests/conversation/check_openrouter.py) usa el lote y la aplicación de pruebas indicados arriba. Arrancar el agente de pruebas con `AGENT_TEST_OPENROUTER=1`, el `PYTHONPATH` de `services/conversational-agent/src` y una SQLite temporal. Ejecutar el verificador con `--url` y `--db` de esa instancia.
+
+[Resultado con Nemotron gratuito](../../reports/008-agente-conversacional/openrouter-gradio-sondeo.json) · Cinco respuestas válidas. Hubo dos comprobantes, correspondientes a las dos aceptaciones. En el caso del incidente Gradio bloqueó el envío y la API devolvió HTTP 409 para un nuevo turno. La negativa cerró el sondeo y las otras dos respuestas quedaron en aclaración. Pasaron 13 pruebas de conversación y 13 del evaluador.
+
+El [recorrido con la publicación histórica](../../reports/008-agente-conversacional/historico-openrouter-e2e.json) verificó también el saldo a su corte, la selección por posición, el sondeo sin oferta y el cierre por rechazo con el arranque habitual.

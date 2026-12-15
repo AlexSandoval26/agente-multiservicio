@@ -21,6 +21,27 @@ def simulated_model(message, choices, selected, *, history=(), mode=None):
 
 
 class ModelConfigurationTests(unittest.TestCase):
+    def test_live_prompt_uses_redaction_and_dialogue_state(self):
+        client = SimpleNamespace(completion=Mock(return_value=SimpleNamespace(
+            model="control", usage=None, choices=[SimpleNamespace(
+                message=SimpleNamespace(content='{"accion":"aceptar_traslado","posicion":null}'),
+            )],
+        )))
+        with patch("models.intent.load_dotenv"), patch.dict("sys.modules", {"litellm": client}), patch.dict(
+            "os.environ", {"OPENROUTER_API_KEY": "clave_de_control"}
+        ):
+            model = openrouter(redact=True)
+            model("Si transladame mi correo es prueba@example.com, mi saldo es 9.876.543 y mi ID 123456",
+                  ["identificador_interno"], None, mode="sondeo_con_autorizacion",
+                  history=[{"estado": "espera_autorizacion", "respuesta": "saldo de prueba 80000"}])
+            context = client.completion.call_args.kwargs["messages"][-1]["content"]
+            for private in ("prueba@example.com", "9.876.543", "123456", "80000", "identificador_interno"):
+                self.assertNotIn(private, context)
+            self.assertIn("Si transladame", context)
+            self.assertIn("espera_autorizacion", context)
+            model("Obligación 2", ["ref_1", "ref_2"], None)
+            self.assertIn("posición 2", client.completion.call_args.kwargs["messages"][-1]["content"])
+
     def test_yaml_defaults_and_reasoning_belong_to_configured_model(self):
         result = SimpleNamespace(model="modelo_informado", usage=None, choices=[SimpleNamespace(
             message=SimpleNamespace(content='{"accion":"consultar_saldo","posicion":null}'),
@@ -115,7 +136,7 @@ class ConversationTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue({"iniciar_sesion", "enviar"} <= names)
             for session_hash in ("primera-demo", "segunda-demo"):
                 response = await client.post("/demo/gradio_api/run/iniciar_sesion",
-                                             json={"data": ["Reactivo", "E05_cambio_obligacion"], "session_hash": session_hash})
+                                             json={"data": ["Reactivo", self.store.accounts.customer], "session_hash": session_hash})
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(response.json()["data"][1], [])
             first = await client.post("/demo/gradio_api/run/enviar", json={

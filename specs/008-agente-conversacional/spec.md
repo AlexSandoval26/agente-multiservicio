@@ -7,6 +7,8 @@
 
 - Decisión y sondeo · E02–E03, contexto MCP y sondeo implementados en la demostración. [Evidencia](tasks.md#decisión-de-cobranza-y-sondeo-proactivo)
 
+- Consulta histórica · Gradio consulta por ID las obligaciones enmascaradas de la publicación de enero de 2024. [Arranque y verificación](tasks.md#consulta-histórica-en-gradio).
+
 ## Objetivo
 
 - Determinar la siguiente mejor acción para clientes en mora en gestiones proactivas y reactivas.
@@ -23,12 +25,12 @@
 - Registrar el paso por las etapas en una base de datos y cruzarlo con el recorrido esperado.
 - Evaluar también el contenido de la conversación y las acciones ejecutadas.
 - Usar Gradio como interfaz inicial del prototipo y una API para recibir mensajes.
-- En Gradio, la sesión proactiva evalúa el perfil sintético al abrirse. La sesión reactiva comienza con un mensaje del cliente. La revisión solicitada por el gestor produce una recomendación interna.
+- En Gradio, la sesión proactiva evalúa el cliente enmascarado al abrirse. La sesión reactiva comienza con un mensaje del cliente. La revisión solicitada por el gestor produce una recomendación interna.
 - Aplicar la política de sondeo por obligación. Priorizar el mayor score comparable entre las obligaciones que permiten sondeo y registrar por qué se descartan las demás.
-- En el sondeo proactivo, el agente abre el chat y pregunta por interés. Ante interés y autorización, traslada al gestor el contexto y la evidencia para que valide si se puede otorgar la opción. Al recibir el comprobante de traslado, cierra la sesión del agente. Ante rechazo, registra la respuesta y cierra el chat proactivo.
+- En el sondeo proactivo, el agente abre el chat y pregunta por interés. Con autorización clara en respuesta a una solicitud de traslado, deriva al gestor el contexto y la evidencia para que valide si se puede otorgar la opción. Al recibir el comprobante de traslado, cierra la sesión del agente. Ante ambigüedad o fallo del modelo, conserva la sesión abierta para aclarar o reintentar. Ante rechazo, registra la respuesta y cierra el chat proactivo.
 - Preparar casos JSON con entradas y resultados esperados antes de implementar el agente.
 - Usar un archivo `.env` local para las credenciales del backend, excluido de Git.
-- Usar OpenRouter mediante LiteLLM para seleccionar distintos modelos por configuración, con prioridad de exploración para modelos gratuitos.
+- Usar OpenRouter mediante LiteLLM para interpretar los turnos de Gradio y proponer la siguiente acción. LangGraph valida el contrato y ejecuta la acción según el estado del flujo.
 
 ### Propuestas para revisión
 
@@ -39,7 +41,7 @@
 
 ### Límites del prototipo
 
-- La entrega se evalúa localmente con perfiles y conversaciones sintéticos.
+- La evaluación de modelos usa perfiles y conversaciones sintéticos. La prueba de integración histórica consulta clientes enmascarados del lote local.
 - El despliegue productivo y la integración operativa con un gestor requieren diseño posterior.
 - El registro real de acuerdos, la aplicación de opciones y sus permisos requieren contratos y alcance aprobados.
 
@@ -64,7 +66,7 @@
 | R06 | Un contexto de negociación | Se prepara una propuesta | Elegibilidad, plazos y cálculos tienen respaldo en servicios deterministas y reglas identificadas. Se respetan las reglas mínimas del producto. |
 | R07 | Una respuesta preparada | Se entrega al cliente | Sus hechos, importes, periodos y compromisos coinciden con la evidencia disponible. Se admite variación de redacción. |
 | R08 | Un fallo, reintento o turno repetido | Se recupera la conversación | El historial permite identificar intentos y el estado resultante. Las operaciones de negocio evitan duplicados y concilian confirmaciones pendientes. |
-| R09 | Un escenario elegido en Gradio | Se inicia y desarrolla la conversación | La API crea una sesión independiente. El caso proactivo permite una apertura del agente y el reactivo comienza con el cliente. |
+| R09 | Un ID de cliente y una modalidad elegidos en Gradio | Se inicia y desarrolla la conversación | La API crea una sesión independiente. El caso proactivo permite una apertura del agente y el reactivo comienza con el cliente. |
 | R10 | Credenciales configuradas localmente | Se ejecuta el agente o se registra evidencia | Las credenciales se usan en el backend y quedan excluidas de Git, respuestas, prompts, dataset y registros. |
 | R11 | Una aceptación o solicitud de transferencia | Se comunica el resultado | Propuesta, aceptación, registro, aplicación y cumplimiento conservan estados distintos. Toda confirmación de operación tiene comprobante del servicio. |
 | R12 | Dos modelos configurados mediante LiteLLM y OpenRouter | Se ejecutan los mismos casos | La selección del modelo se realiza por configuración. Cada resultado identifica modelo solicitado, modelo informado por el servicio y parámetros usados, cuando estén disponibles. Se verifica la compatibilidad de cada modelo con los contratos del agente. |
@@ -102,7 +104,7 @@
 
 La [hoja de ruta visual](flujo-agentico.md) muestra los nodos, las transiciones y los ejemplos de conversación. Incluye el flujo E05 implementado y la ruta propuesta para decidir la siguiente mejor acción.
 
-El diseño describe [cómo se inicia cada modalidad](flujo-agentico.md#gestión-reactiva-y-proactiva) y los [casos de sondeo y transferencia](flujo-agentico.md#sondeo-de-interés-con-propensión-e-historial). Gradio permite demostrar la apertura proactiva al seleccionar el perfil. La revisión del gestor usa la misma política para generar una recomendación interna.
+El diseño describe [cómo se inicia cada modalidad](flujo-agentico.md#gestión-reactiva-y-proactiva) y los [casos de sondeo y transferencia](flujo-agentico.md#sondeo-de-interés-con-propensión-e-historial). Gradio permite demostrar la apertura proactiva al ingresar el ID enmascarado. La revisión del gestor usa la misma política para generar una recomendación interna.
 
 La [priorización proactiva](flujo-agentico.md#priorización-de-obligaciones-del-cliente) aplica el corte por obligación y conserva la evidencia de la comparación entre las obligaciones del cliente.
 

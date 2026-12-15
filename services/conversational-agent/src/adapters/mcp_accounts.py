@@ -1,4 +1,4 @@
-"""Cliente de las herramientas MCP locales de cobranza para la demostración."""
+"""Cliente de las herramientas MCP locales de cobranza para la gestión local."""
 
 import asyncio
 import json
@@ -10,15 +10,16 @@ from mcp.client.streamable_http import streamable_http_client
 
 
 class ContextUnavailable(Exception):
-    """La consulta del contexto sintético no puede verificarse."""
+    """La consulta del contexto publicado no puede verificarse."""
 
 
 class MCPAccounts:
-    def __init__(self, url, customer, day):
+    def __init__(self, url, day, *, synthetic=False):
         parsed = urlsplit(url)
         if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("La demostración MCP usa un servicio en localhost.")
-        self.url, self.customer, self.day = url, customer, day
+            raise ValueError("El agente local requiere MCP en localhost.")
+        self.url, self.day, self.synthetic = url, day, synthetic
+        self.customer = None
 
     async def _call(self, tool, arguments):
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
@@ -36,23 +37,23 @@ class MCPAccounts:
 
         try:
             result = asyncio.run(bounded())
-            if not isinstance(result, dict) or result.get("sintetico") is not True:
-                raise ContextUnavailable("El lote de contexto sintético no está disponible.")
+            if not isinstance(result, dict) or result.get("sintetico") is not self.synthetic:
+                raise ContextUnavailable("El lote publicado no corresponde al contexto configurado.")
             return result
         except Exception:
-            raise ContextUnavailable("Contexto MCP sintético indisponible.") from None
+            raise ContextUnavailable("Contexto MCP indisponible.") from None
 
     def overview(self, customer):
-        if not customer or (self.customer is not None and customer != self.customer):
+        if not customer:
             return {"obligaciones": []}
         return self.call("consultar_contexto_cobranza", {"cliente": customer, "periodo": self.day[:7]})
 
     def list_accounts(self, customer):
-        return tuple(item["obligacion_id"] for item in self.overview(customer)["obligaciones"])
+        return {item["obligacion_id"]: item["numero"][-4:] for item in self.overview(customer)["obligaciones"]}
 
     def eligibility(self, customer, reference):
         # El servidor vincula la referencia al cliente. El grafo usa una referencia de su listado.
-        if not customer or (self.customer is not None and customer != self.customer):
+        if not customer:
             return {"estado": "sin_verificar"}
         try:
             result = self.call("consultar_elegibilidad", {
@@ -70,5 +71,5 @@ class MCPAccounts:
             fact = item["hechos"].get("saldo_capital")
             if fact:
                 return {"obligacion": reference, "importe": fact["valor"], "corte": fact["corte"],
-                        "historico": True, "evidencia": overview["consulta"]}
+                        "historico": True, "fuente": fact["fuente"], "evidencia": overview["consulta"]}
         return None

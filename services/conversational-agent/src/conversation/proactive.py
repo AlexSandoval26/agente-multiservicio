@@ -1,6 +1,6 @@
 """Decisión del sondeo proactivo en la demostración local."""
 
-from conversation.policy import POLICY_VERSION
+from conversation.policy import POLICY_VERSION, Option
 from adapters.mcp_accounts import ContextUnavailable
 
 
@@ -11,6 +11,8 @@ def assess_opening(accounts, customer, threshold):
         overview = accounts.overview(customer)
     except ContextUnavailable:
         return dict(result, motivo="contexto_indisponible")
+    if not overview["obligaciones"]:
+        return dict(result, motivo="sin_obligaciones")
     result["consulta"] = overview.get("consulta")
     result["periodo"] = overview.get("periodo")
     result["modelo_score"] = overview.get("version_modelo")
@@ -45,13 +47,21 @@ def assess_opening(accounts, customer, threshold):
     obligation, eligibility = preferred[0]
     selected = obligation["obligacion_id"]
     label = f"la obligación terminada en {obligation['numero'][-4:]}"
+    if obligation.get("producto") == "ROTATIVOS":
+        label = f"la obligación de crédito rotativo terminada en {obligation['numero'][-4:]}"
     options = eligibility.get("opciones", []) if eligibility["estado"] == "vigente" else []
     antecedents = [item for item in obligation.get("antecedentes", [])
                    if item["exposicion"] == "confirmada" and item.get("opcion")]
     # Con varias opciones vigentes el sondeo puede abrirse sin fijar una todavía.
     offer = options[0]["id"] if len(options) == 1 else None
     if offer:
-        opening = f"Hay una opción de pago {offer} para {label}. ¿Quieres que traslade el chat a un gestor para saber más?"
+        option = Option.model_validate(options[0])
+        reduces = option.cuota_referencia is not None and option.cuota < option.cuota_referencia
+        if option.preaprobada and reduces:
+            opening = (f"Tienes una opción preaprobada para reducir la cuota de {label}. "
+                       "¿Quieres que te transfiera a un gestor para saber más?")
+        else:
+            opening = f"Hay una opción de pago vigente para {label}. ¿Quieres que traslade el chat a un gestor para saber más?"
     elif len(antecedents) == 1:
         offer = antecedents[0]["opcion"]
         opening = (f"Antes hablamos de la opción {offer} para {label}. "

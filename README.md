@@ -6,7 +6,7 @@ Estimar la aceptación de opciones de pago por obligación para el mes siguiente
 
 ## Por dónde empezar
 
-- [Abrir la demo del agente en Gradio](specs/008-agente-conversacional/tasks.md#abrir-la-demo-en-gradio) · [Arrancar con OpenRouter](specs/008-agente-conversacional/tasks.md#arranque-integrado-con-openrouter) · [Revisar resultados](specs/008-agente-conversacional/tasks.md#revisar-resultados-de-la-demo) · [Especificación 008](specs/008-agente-conversacional/spec.md)
+- [Consultar el lote histórico en Gradio](specs/008-agente-conversacional/tasks.md#abrir-la-demo-en-gradio) · [Evaluar con OpenRouter](specs/008-agente-conversacional/tasks.md#comparar-modelos-de-openrouter) · [Revisar resultados](specs/008-agente-conversacional/tasks.md#revisar-resultados-de-la-demo) · [Especificación 008](specs/008-agente-conversacional/spec.md)
 - [Seleccionar la población en memoria](#seleccionar-la-población-en-memoria)
 - [Revisar resultados en MLflow](#revisar-resultados-en-mlflow)
 - [Recomendaciones y predicción de enero](docs/recomendaciones.md)

@@ -9,9 +9,11 @@ class Option(BaseModel):
     id: str = Field(min_length=1)
     cuota: int = Field(gt=0)
     moneda: str = Field(pattern=r"^[A-Z]{3}$")
+    preaprobada: bool = False
+    cuota_referencia: int | None = Field(default=None, gt=0)
 
 
-POLICY_VERSION = "sintetica-008-v1"
+POLICY_VERSION = "008-politica-local-v1"
 
 
 def decide_eligibility(evidence, low_installment):
@@ -29,5 +31,6 @@ def decide_eligibility(evidence, low_installment):
     ordered = sorted(options, key=lambda option: option.cuota)
     if len(ordered) > 1 and ordered[0].cuota == ordered[1].cuota:
         return "espera_preferencia", decision
-    decision.update(accion="ofrecer", motivo="menor_cuota_comparable", opcion=ordered[0].model_dump())
+    decision.update(accion="ofrecer", motivo="menor_cuota_comparable",
+                    opcion=ordered[0].model_dump(include={"id", "cuota", "moneda"}))
     return "propuesto", decision
