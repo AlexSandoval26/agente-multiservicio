@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from adapters.mcp_accounts import MCPAccounts
 from app import create_store
 from models.intent import demo_interpret
 from conversation.proactive import assess_opening
@@ -33,6 +34,12 @@ class Accounts:
 
 
 class ProactiveTests(unittest.TestCase):
+    def test_mcp_accepts_the_compose_endpoint_and_rejects_other_hosts(self):
+        url = "http://collections-mcp:8011/mcp"
+        self.assertEqual(MCPAccounts(url, "2024-01-15").url, url)
+        with self.assertRaises(ValueError):
+            MCPAccounts("http://otro-servicio:8011/mcp", "2024-01-15")
+
     def test_rate_limit_preserves_sondeo_without_confirming_or_closing(self):
         def rate_limited(*args, **kwargs):
             raise ModelFailure("limite_de_uso", {"estado_http": 429})

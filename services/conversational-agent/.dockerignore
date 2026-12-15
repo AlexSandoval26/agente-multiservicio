@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!uv.lock
+!llm.yaml
+!src/
+!src/**
+**/.env*
+**/__pycache__/
+**/*.py[cod]

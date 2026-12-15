@@ -1,0 +1,40 @@
+services:
+  collections-mcp:
+    build: ./services/collections-mcp
+    user: "${DEMO_UID:-1000}:${DEMO_GID:-1000}"
+    environment:
+      COBRANZA_DB: /state/contexto-verificacion.sqlite
+      COBRANZA_LOG: /state/fallos.jsonl
+    volumes:
+      - type: bind
+        source: ${DEMO_COLLECTIONS_DIR:-./reports/008-agente-conversacional}
+        target: /state
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8011/openapi.json', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  conversational-agent:
+    build: ./services/conversational-agent
+    user: "${DEMO_UID:-1000}:${DEMO_GID:-1000}"
+    depends_on:
+      collections-mcp:
+        condition: service_healthy
+    env_file:
+      - path: ./services/conversational-agent/.env
+        required: false
+    environment:
+      AGENT_MCP_URL: http://collections-mcp:8011/mcp
+      AGENT_DB: /state/agente-historico.sqlite
+      HOME: /tmp
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      - type: bind
+        source: ${DEMO_AGENT_DIR:-./reports/010-arranque-servicios}
+        target: /state
+        bind:
+          create_host_path: false

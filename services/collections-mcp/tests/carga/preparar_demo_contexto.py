@@ -1,5 +1,7 @@
 """Publica un lote sintético para probar el sondeo por MCP."""
 
+import argparse
+
 from carga.contexto import publicar_contexto
 from shared.base import conexion, preparar, ruta_base
 
@@ -10,7 +12,7 @@ CLIENTE_POR_ID = "100008"
 HUELLA = "008-proactivo-demo-v3"
 
 
-def seed(path):
+def seed(path, *, contrato_historico=False):
     preparar(path)
     with conexion(path) as db:
         db.execute("BEGIN IMMEDIATE")
@@ -24,7 +26,7 @@ def seed(path):
             + [(lote, CLIENTE_SIN_SONDEO, "demo", "0091", "Tarjeta", 0.45, 0),
                (lote, CLIENTE_POR_ID, "demo", "0075", "Tarjeta", 0.79, 1)],
         )
-    return publicar_contexto(path, {
+    documento = {
         "periodo": PERIODO, "lote_huella": HUELLA, "sintetico": True,
         "filas": [
             {"cliente": CLIENTE, "original": "demo", "actual": "0042",
@@ -45,8 +47,18 @@ def seed(path):
                               "fuente": "simulacion_008", "opciones": [{"id": "op_demo", "cuota": 50000,
                               "moneda": "COP", "preaprobada": True, "cuota_referencia": 65000}]}]},
         ],
-    })
+    }
+    if contrato_historico:
+        documento["sintetico"] = False
+        for fila in documento["filas"]:
+            fila.pop("elegibilidad", None)
+    return publicar_contexto(path, documento)
 
 
 if __name__ == "__main__":
-    print(f"Contexto sintético disponible. Versión {seed(ruta_base())}.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--contrato-historico", action="store_true",
+                        help="Usa datos ficticios sin elegibilidad vigente para probar el arranque normal.")
+    args = parser.parse_args()
+    version = seed(ruta_base(), contrato_historico=args.contrato_historico)
+    print(f"Datos ficticios disponibles. Versión {version}.")

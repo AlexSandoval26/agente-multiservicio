@@ -145,9 +145,9 @@ Por mes e intervalo, `positive` es la proporción de unos de la etiqueta suminis
 - La [evaluación 009](../specs/009-cierre-evaluacion-agente/tasks.md) fija la publicación enmascarada de enero de 2024 y usa los mismos clientes y guiones por modelo. Consulta hechos por MCP y simula respuestas de elegibilidad y efectos de negocio al ejecutar los guiones correspondientes.
 - La redacción usa plantillas versionadas con valores resueltos localmente. El LLM elige una redacción autorizada con marcadores y se conserva el resultado de validación por turno. La demo local activa esta etapa con `AGENT_LLM_WORDING=1`.
 
-- Definir inicio/parada, puertos y dependencias de arranque por servicio.
-- Contemplar ejecución individual y conjunta.
-- Concretar los comandos en la feature correspondiente.
+- El [arranque de la 010](../specs/010-arranque-servicios/plan.md) usa los puntos de entrada existentes y los entornos bloqueados de cada servicio. En el modo conjunto, MCP responde antes de iniciar el agente.
+- Compose usa `collections-mcp:8011` dentro de su red y publica solo el puerto 8010 en localhost. Bash escucha en `127.0.0.1` en los puertos 8010 y 8011. En EC2 se accede a Gradio por un túnel SSH.
+- La publicación SQLite, el registro de MCP y la base de sesiones se guardan en directorios del operador. OpenRouter se configura en ejecución con el `.env` local del agente.
 
 ## Integración MCP
 

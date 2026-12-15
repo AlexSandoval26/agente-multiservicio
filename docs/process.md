@@ -176,3 +176,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - Fijamos dos perfiles enmascarados de enero de 2024 y conservamos las 18 variantes de la 008. El control local pasó 15. Las tres pendientes corresponden a reglas de acuerdos, alternativas tras rechazo y recurrencia.
 - El agente redacta con plantillas versionadas, valida la salida del LLM y resuelve localmente los marcadores. Gradio verificó el saldo al corte y la API verificó el traslado idempotente con comprobante de prueba.
 - Con los reintentos, Nemotron completó los 15 casos ejecutables y pasó 14. El segundo turno de recuperación de E06 falló por interpretación. Gemma siguió limitado por HTTP 429. El enrutamiento gratuito de OpenRouter pasó 3 casos con modelos variables por llamada. [Evidencia y reproducción](../specs/009-cierre-evaluacion-agente/tasks.md) · [Documento técnico para revisión](../reports/009-cierre-evaluacion-agente/documento-tecnico.pdf).
+
+## 010 · Arranque de la demo
+
+- Agregamos Compose y un script Bash para iniciar el agente y MCP con sus dependencias fijadas y sus bases SQLite en directorios locales.
+- Bash verificó Gradio, las consultas MCP y la recuperación de la sesión tras reiniciar. Las pruebas confirmaron el arranque individual y el cierre de ambos procesos.
+- En Compose se construyeron ambas imágenes y se verificaron Gradio, la consulta MCP y la recuperación de la sesión tras recrear los contenedores. Se verificó la configuración local del túnel SSH y queda pendiente el acceso mediante una instancia EC2. [Evidencia, reproducción y pendientes](../specs/010-arranque-servicios/tasks.md).

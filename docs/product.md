@@ -66,6 +66,7 @@
 
 - Modelo E2E preparado para producción.
 - Prototipo agéntico funcional integrado con resultados analíticos.
+- La [feature 010](../specs/010-arranque-servicios/spec.md) añade dos formas de abrir el prototipo integrado, con Compose o con Bash en Linux y EC2.
 - La [evaluación 009](../specs/009-cierre-evaluacion-agente/spec.md) usa clientes preseleccionados de la publicación histórica enmascarada. Los diálogos y efectos de negocio se simulan y los vínculos a clientes quedan en evidencia local.
 - Producción del agente: proponer mecanismos sin implementarlos.
 - Evaluar agente y flujo E2E: funcionamiento, integración, seguridad, robustez y calidad.

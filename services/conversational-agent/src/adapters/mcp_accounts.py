@@ -16,8 +16,9 @@ class ContextUnavailable(Exception):
 class MCPAccounts:
     def __init__(self, url, day, *, synthetic=False):
         parsed = urlsplit(url)
-        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("El agente local requiere MCP en localhost.")
+        loopback = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+        if not loopback and url != "http://collections-mcp:8011/mcp":
+            raise ValueError("Usa MCP en localhost o en la red interna de Docker Compose.")
         self.url, self.day, self.synthetic = url, day, synthetic
         self.customer = None
 

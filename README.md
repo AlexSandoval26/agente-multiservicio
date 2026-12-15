@@ -6,12 +6,46 @@ Estimar la aceptación de opciones de pago por obligación para el mes siguiente
 
 ## Por dónde empezar
 
+- [Abrir los microservicios con Docker o Bash](#abrir-los-microservicios-con-docker-o-bash)
 - [Consultar el lote histórico en Gradio](specs/008-agente-conversacional/tasks.md#abrir-la-demo-en-gradio) · [Evaluar con OpenRouter](specs/008-agente-conversacional/tasks.md#comparar-modelos-de-openrouter) · [Revisar resultados](specs/008-agente-conversacional/tasks.md#revisar-resultados-de-la-demo) · [Especificación 008](specs/008-agente-conversacional/spec.md)
 - [Seleccionar la población en memoria](#seleccionar-la-población-en-memoria)
 - [Revisar resultados en MLflow](#revisar-resultados-en-mlflow)
 - [Recomendaciones y predicción de enero](docs/recomendaciones.md)
 - [Producto y reglas](docs/product.md) · [Diseño técnico](docs/tech.md) · [Proceso y resultados](docs/process.md)
 - [Instrucciones del repositorio](AGENTS.md) · [Plantillas para nuevas especificaciones](specs/templates/)
+
+## Abrir los microservicios con Docker o Bash
+
+Desde la raíz del repositorio, prepara una copia escribible de la publicación `reports/008-agente-conversacional/contexto-verificacion.sqlite`. Si falta, sigue los [pasos para publicar el contexto](specs/008-agente-conversacional/tasks.md#verificar-la-consulta-histórica). Crea `services/conversational-agent/.env` a partir de [`.env.example`](services/conversational-agent/.env.example) y configura allí `OPENROUTER_API_KEY`.
+
+### Docker Compose
+
+Con Docker y Compose instalados, ejecuta lo siguiente con la cuenta que posee la publicación SQLite.
+
+```bash
+mkdir -p -m 700 reports/010-arranque-servicios
+export DEMO_UID="$(id -u)" DEMO_GID="$(id -g)"
+docker compose up --build
+```
+
+- Abre [Gradio](http://127.0.0.1:8010/demo/). MCP escucha dentro de la red de Compose.
+- Para arrancar solo las consultas, usa `docker compose up --build collections-mcp`. Con MCP en ejecución, puedes arrancar solo el agente con `docker compose up --build --no-deps conversational-agent`.
+- Detén con Ctrl+C y retira los contenedores con `docker compose down`. La publicación, el registro de MCP y las sesiones quedan en sus directorios locales. Puedes definir `DEMO_COLLECTIONS_DIR` y `DEMO_AGENT_DIR` para usar otros directorios existentes y escribibles. La publicación se llama `contexto-verificacion.sqlite` dentro del primero.
+
+### Bash en Linux y EC2
+
+Con [`uv`](https://docs.astral.sh/uv/getting-started/installation/) y `curl` disponibles, ejecuta `bash iniciar-servicios.sh`. Para iniciar cada servicio en su propia terminal, usa `bash iniciar-servicios.sh mcp` y `bash iniciar-servicios.sh agente`. Detén con Ctrl+C. El script acepta `DEMO_COLLECTIONS_DIR` y `DEMO_AGENT_DIR` y conserva los mismos directorios por defecto que Compose.
+
+En una EC2 existente, deja el repositorio, la copia de la publicación y la configuración de OpenRouter en la instancia. Desde tu equipo, abre una sesión SSH con reenvío del puerto 8010. Sustituye la ruta de la llave, el usuario de la AMI y el host. En el grupo de seguridad, permite SSH desde tu IP. [Conexión SSH a EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-linux-inst-ssh.html).
+
+```bash
+ssh -i ~/.ssh/demo-ec2.pem -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:8010:127.0.0.1:8010 usuario@host-ec2
+```
+
+En esa sesión, ejecuta `bash iniciar-servicios.sh` desde el repositorio y abre [Gradio](http://127.0.0.1:8010/demo/) en tu equipo. Ambos procesos escuchan en el localhost de EC2.
+
+[Especificación de arranque y verificaciones](specs/010-arranque-servicios/tasks.md).
 
 ## Consultar obligaciones y scores en local
 
