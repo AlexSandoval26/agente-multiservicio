@@ -5,7 +5,7 @@ from graphlib import CycleError, TopologicalSorter
 from zoneinfo import ZoneInfo
 
 FAMILIES = {f"E{number:02}" for number in range(1, 8)}
-REQUIREMENTS = {f"R{number:02}" for number in range(1, 13)}
+REQUIREMENTS = {f"R{number:02}" for number in range(1, 16)}
 STAGES = {
     "recibir", "orientar", "identificar", "contexto", "evaluar",
     "preparar", "validar", "ejecutar", "esperar",

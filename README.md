@@ -6,7 +6,7 @@ Estimar la aceptación de opciones de pago por obligación para el mes siguiente
 
 ## Por dónde empezar
 
-- [Agente conversacional · Especificación 008](specs/008-agente-conversacional/spec.md) · [Dataset y validación inicial](specs/008-agente-conversacional/tasks.md)
+- [Abrir la demo del agente en Gradio](specs/008-agente-conversacional/tasks.md#abrir-la-demo-en-gradio) · [Revisar resultados](specs/008-agente-conversacional/tasks.md#revisar-resultados-de-la-demo) · [Especificación 008](specs/008-agente-conversacional/spec.md)
 - [Seleccionar la población en memoria](#seleccionar-la-población-en-memoria)
 - [Revisar resultados en MLflow](#revisar-resultados-en-mlflow)
 - [Recomendaciones y predicción de enero](docs/recomendaciones.md)

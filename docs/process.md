@@ -146,3 +146,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - El agente consulta saldos sintéticos y conserva la selección de obligación por sesión. Los eventos de LangGraph permiten contrastar los tres turnos de E05 con el dataset.
 - Las pruebas locales verificaron el flujo con modelo simulado, los callbacks de Gradio, el aislamiento de sesiones y la repetición de turnos.
 - Gemma 4 gratuito recibió HTTP 429 en los tres turnos de la ejecución con OpenRouter. La comparación de modelos queda pendiente. [Evidencia y reproducción](../specs/008-agente-conversacional/tasks.md#segundo-incremento--primer-flujo-del-agente)
+
+## 008 · Decisión de cobranza y sondeo proactivo
+
+- El dataset v2, el evaluador y la política sintética verifican E02, tres variantes de E03 y E05. Se corrigieron los falsos positivos por ofertas incorporadas solo al texto e importes o cortes alterados.
+- La carga de contexto concilió las 112.549 claves de enero en una copia SQLite. Gradio verificó el sondeo por MCP y el traslado simulado tras priorizar una obligación distinta de la que tenía el score mayor.
+- La [evidencia de reproducción](../specs/008-agente-conversacional/tasks.md#decisión-de-cobranza-y-sondeo-proactivo) conserva comandos y resultados. El corte operativo, la fuente de elegibilidad y la evaluación de modelos alojados siguen pendientes.

@@ -3,6 +3,9 @@
 import json
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime
+
+from conversation.proactive import assess_opening
 from uuid import uuid4
 
 
@@ -21,6 +24,15 @@ class Conversations:
                 CREATE TABLE IF NOT EXISTS sessions (
                     id TEXT PRIMARY KEY, customer TEXT NOT NULL,
                     choices TEXT NOT NULL, selected TEXT
+                );
+                CREATE TABLE IF NOT EXISTS openings (
+                    id TEXT PRIMARY KEY, session_id TEXT UNIQUE NOT NULL REFERENCES sessions(id),
+                    result TEXT NOT NULL, active INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, result TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS handoffs (
+                    id TEXT PRIMARY KEY, session_id TEXT UNIQUE NOT NULL REFERENCES sessions(id),
+                    payload TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS turns (
                     session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -48,6 +60,49 @@ class Conversations:
             db.execute("INSERT INTO sessions VALUES (?, ?, '[]', NULL)", (identifier, self.accounts.customer))
         return identifier
 
+    def owns(self, session):
+        with closing(self.connect()) as db:
+            return db.execute("SELECT 1 FROM sessions WHERE id=?", (session,)).fetchone() is not None
+
+    def open_proactive(self, opening_id, threshold):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT result FROM openings WHERE id=?", (opening_id,)).fetchone()
+            if existing:
+                return self.public_opening(json.loads(existing[0]))
+            session = uuid4().hex
+            result = assess_opening(self.accounts, self.accounts.customer, threshold)
+            result.update(conversacion=session, apertura=opening_id)
+            choices = [item["obligacion_id"] for item in result["obligaciones"]]
+            db.execute("INSERT INTO sessions VALUES (?,?,?,?)",
+                       (session, self.accounts.customer, json.dumps(choices), result.get("seleccion")))
+            db.execute("INSERT INTO openings VALUES (?,?,?,?)",
+                       (opening_id, session, json.dumps(result, ensure_ascii=False), result["estado"] == "sondeo_abierto"))
+        return self.public_opening(result)
+
+    def review_proactive(self, review_id, threshold):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            previous = db.execute("SELECT result FROM reviews WHERE id=?", (review_id,)).fetchone()
+            if previous:
+                return json.loads(previous[0])
+            candidate = self.public_opening(assess_opening(self.accounts, self.accounts.customer, threshold))
+            result = {**candidate, "revision": review_id}
+            if result["estado"] == "sondeo_abierto":
+                result.update(estado="sondeo_recomendado", mensaje_propuesto=result.pop("respuesta"))
+            db.execute("INSERT INTO reviews VALUES (?,?)", (review_id, json.dumps(result, ensure_ascii=False)))
+            return result
+
+    @staticmethod
+    def public_opening(result):
+        return {key: value for key, value in result.items() if key != "contexto_gestor"}
+
+    @staticmethod
+    def deliver_handoff(db, session, payload):
+        receipt = uuid4().hex
+        db.execute("INSERT INTO handoffs VALUES (?,?,?)", (receipt, session, json.dumps(payload, ensure_ascii=False)))
+        return receipt
+
     def turn(self, session, request_id, message):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -61,17 +116,53 @@ class Conversations:
                 if existing[0] != message:
                     raise TurnConflict("El identificador ya corresponde a otro mensaje.")
                 return json.loads(existing[1])
+            opening = db.execute("SELECT result,active FROM openings WHERE session_id=?", (session,)).fetchone()
+            if opening and opening[1] == -1:
+                raise TurnConflict("La gestión proactiva está cerrada.")
             position = db.execute("SELECT COUNT(*) FROM turns WHERE session_id=?", (session,)).fetchone()[0] + 1
             customer, choices, selected = current
             state = self.flow.invoke({
                 "conversation": session, "execution": uuid4().hex, "turn": position,
                 "customer": customer, "message": message, "choices": json.loads(choices),
                 "selected": selected, "events": [],
+                "mode": "sondeo" if opening and opening[1] else "saldo",
             })
             result = {
                 "conversacion": session, "turno": position, "respuesta": state["response"],
                 "estado": state["status"], "modelo": state.get("model", {}),
             }
+            if opening and opening[1] and state["status"] in {"traslado_pendiente", "sondeo_rechazado"}:
+                action = "registrar_rechazo"
+                evidence = f"turno:{request_id}"
+                closed = True
+                if state["status"] == "traslado_pendiente":
+                    history = [dict(mensaje=row[0], respuesta=json.loads(row[1])["respuesta"]) for row in db.execute(
+                        "SELECT message,result FROM turns WHERE session_id=? ORDER BY position", (session,)
+                    )]
+                    payload = {"apertura": json.loads(opening[0]), "historial": history,
+                               "autorizacion": message, "tipo": "gestor_simulado"}
+                    action = "solicitar_transferencia"
+                    receipt = self.deliver_handoff(db, session, payload)
+                    if receipt:
+                        evidence = receipt
+                        result.update(estado="transferencia_recibida", comprobante=receipt,
+                                      respuesta="El gestor de la demostración recibió tu solicitud para revisar la opción. "
+                                                "Aquí termina mi atención.")
+                    else:
+                        closed = False
+                        result.update(estado="transferencia_indisponible",
+                                      respuesta="No hemos podido trasladar el chat. Puedes intentarlo de nuevo.")
+                state["events"].insert(-1, {
+                    "conversacion": session, "ejecucion": state["execution"], "turno": position,
+                    "etapa": "ejecutar", "intento": 1, "estado": "completada" if closed else "fallida",
+                    "fecha": datetime.now(UTC).isoformat(), "accion": action, "evidencia": [evidence],
+                })
+                result["sesion_cerrada"] = closed
+                if closed:
+                    db.execute("UPDATE openings SET active=-1 WHERE session_id=?", (session,))
+                    state["events"][-1].update(estado="completada", motivo="sesion_cerrada", evidencia=[evidence])
+            elif opening and opening[1] and state.get("mode") != "sondeo":
+                db.execute("UPDATE openings SET active=0 WHERE session_id=?", (session,))
             if "decision" in state:
                 result["decision"] = state["decision"]
             if state["status"] == "saldo_informado":

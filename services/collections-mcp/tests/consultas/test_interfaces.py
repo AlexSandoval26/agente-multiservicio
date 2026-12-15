@@ -47,7 +47,8 @@ async def recorrido(entrega, entorno):
                                "VALUES (1,'otro-demo','segunda','02',0.2,0)")
                 assert {t.name for t in (await sesion.list_tools()).tools} == {
                     "listar_obligaciones", "consultar_propension",
-                    "consultar_propension_por_numero_actual", "consultar_propension_por_numero_original"}
+                    "consultar_propension_por_numero_actual", "consultar_propension_por_numero_original",
+                    "consultar_contexto_cobranza", "consultar_elegibilidad"}
                 for herramienta, args, codigo in [
                     ("listar_obligaciones", {"cliente": "cliente-demo"}, 200),
                     ("listar_obligaciones", {"cliente": "otro-demo"}, 200),

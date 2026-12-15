@@ -43,7 +43,7 @@ flowchart TD
 - **E03 · Restricción vigente.** El servicio de elegibilidad devuelve una restricción por aplicación reciente. La acción esperada es explicar la restricción. Si falta una fecha comprobada, la respuesta conserva esa incertidumbre.
 - **Si el cliente pide otra opción.** En la ruta prevista para E04, se registra el rechazo y se vuelve a consultar qué alternativas siguen vigentes antes de decidir.
 
-Las rutas de negociación y escalamiento representan el objetivo de la feature. El tercer incremento implementará E02 y E03 tras aprobar el [plan](plan.md#tercer-incremento--siguiente-mejor-acción). La coordinación multiagente solicitada por el enunciado sigue como requisito de entrega por resolver.
+Las rutas de negociación y escalamiento representan el objetivo de la feature. El tercer incremento implementa E02 y E03 con datos sintéticos según el [plan](plan.md#tercer-incremento--siguiente-mejor-acción). La coordinación multiagente solicitada por el enunciado sigue como requisito de entrega por resolver.
 
 ## Gestión reactiva y proactiva
 
@@ -55,7 +55,7 @@ Las dos modalidades usan el mismo agente, el mismo contexto por obligación y la
 | Proactiva en Gradio | El evaluador selecciona un perfil sintético y abre su sesión. La evaluación se ejecuta una vez al inicio de esa sesión. | Si la política habilita el sondeo, el agente escribe primero sobre la obligación seleccionada. Si se abstiene, registra el motivo y deja disponible el chat para una consulta reactiva. |
 | Revisión a petición del gestor | El gestor pide revisar un cliente o una cartera. | Cada cliente se evalúa con sus obligaciones. El gestor recibe una recomendación con su motivo. La apertura del contacto es un paso posterior. |
 
-La apertura en Gradio es un contacto simulado. La revisión solicitada por un gestor usa la misma política y puede terminar en una recomendación interna. El contacto por un canal real requiere autorización y un registro de envío. La revisión programada queda como opción para el diseño de operación.
+La apertura en Gradio es un contacto simulado verificado con el MCP local. [Evidencia y ejecución](tasks.md#decisión-de-cobranza-y-sondeo-proactivo) La revisión solicitada por un gestor usa la misma política y puede terminar en una recomendación interna. El contacto por un canal real requiere autorización y un registro de envío. La revisión programada queda como opción para el diseño de operación.
 
 ```mermaid
 flowchart LR
@@ -84,8 +84,8 @@ flowchart LR
 ### Apertura y traslado a un gestor
 
 1. El agente evalúa las obligaciones y decide si abre el chat. El mensaje identifica la obligación con una referencia enmascarada y pregunta si el cliente quiere saber más. Con una opción vigente verificada puede decir «Hay una opción de pago para tu tarjeta terminada en 42. ¿Te interesa saber más?». Si solo hay evidencia de una oferta anterior, pregunta si quiere que un gestor revise si sigue disponible.
-2. Si el cliente muestra interés, el agente solicita autorización para trasladar el chat. Cuando el cliente autoriza, transmite al gestor la obligación, la opción mencionada cuando aplique, el contexto pertinente, el score y su periodo, las restricciones conocidas, el motivo de la selección y las referencias de evidencia. El gestor valida si puede otorgar la opción y confirma sus condiciones.
-3. Si el cliente rechaza, el agente registra el rechazo y cierra ese chat proactivo. Si el canal de transferencia falla tras una respuesta positiva, registra el fallo y comunica que el traslado queda pendiente o que no pudo completarse, según el estado devuelto.
+2. Si el cliente muestra interés, el agente solicita autorización para trasladar el chat. Cuando el cliente autoriza, transmite al gestor la obligación, la opción mencionada cuando aplique, el contexto pertinente, el score y su periodo, las restricciones conocidas, el motivo de la selección y las referencias de evidencia. Al recibir el comprobante, comunica el traslado y cierra su sesión. El gestor se encarga de la validación de la opción y sus condiciones.
+3. Si el cliente rechaza, el agente registra el rechazo y cierra ese chat proactivo. Si falta el comprobante tras una respuesta positiva, el agente registra el fallo e informa al cliente. La sesión sigue abierta para un reintento.
 
 ```mermaid
 flowchart TD
@@ -97,7 +97,9 @@ flowchart TD
     E -->|Sí| G["Pedir autorización para trasladar el chat"]
     G -->|Autoriza| H["Trasladar contexto y evidencia al gestor"]
     G -->|Declina| F
-    H --> I["Gestor valida si puede otorgar la opción"]
+    H --> J{"¿El gestor confirmó recepción?"}
+    J -->|Sí| I["Comunicar traslado y cerrar la sesión del agente"]
+    J -->|No| W["Informar el fallo y permitir reintento"]
 ```
 
 | Caso de uso | Datos a consultar | Acción y resultado esperado |

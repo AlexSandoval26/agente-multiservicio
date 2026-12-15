@@ -1,0 +1,41 @@
+"""Publica un lote sintético para probar el sondeo por MCP."""
+
+from carga.contexto import publicar_contexto
+from shared.base import conexion, preparar, ruta_base
+
+PERIODO = "2024-01"
+CLIENTE = "sintetico_sondeo"
+HUELLA = "008-proactivo-demo-v1"
+
+
+def seed(path):
+    preparar(path)
+    with conexion(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("INSERT OR IGNORE INTO lotes(periodo,version,huella,mes_producto) VALUES (?,?,?,?)",
+                   (PERIODO, "008-demo", HUELLA, "2023-12"))
+        lote = db.execute("SELECT id FROM lotes WHERE huella=?", (HUELLA,)).fetchone()[0]
+        db.executemany(
+            "INSERT OR IGNORE INTO scores(lote,cliente,original,actual,producto,score,clase) VALUES (?,?,?,?,?,?,?)",
+            [(lote, CLIENTE, "demo", number, "Tarjeta", score, 1) for number, score in
+             (("0042", 0.92), ("0081", 0.81), ("0003", 0.50))],
+        )
+    return publicar_contexto(path, {
+        "periodo": PERIODO, "lote_huella": HUELLA, "sintetico": True,
+        "filas": [
+            {"cliente": CLIENTE, "original": "demo", "actual": "0042",
+             "elegibilidad": [{"desde": "2024-01-01", "hasta": "2024-01-31", "estado": "restringida",
+                              "motivo": "opcion_reciente", "fuente": "simulacion_008"}]},
+            {"cliente": CLIENTE, "original": "demo", "actual": "0081",
+             "hechos": {"saldo_capital": {"valor": 120000, "corte": "2023-12-31", "fuente": "simulacion_008"}},
+             "antecedentes": [{"opcion": "op_demo", "fecha": "2023-12-20", "fuente": "simulacion_008",
+                               "exposicion": "confirmada"}],
+             "elegibilidad": [{"desde": "2024-01-01", "hasta": "2024-01-20", "estado": "vigente",
+                              "fuente": "simulacion_008", "opciones": [{"id": "op_demo", "cuota": 80000, "moneda": "COP"}]}]},
+            {"cliente": CLIENTE, "original": "demo", "actual": "0003"},
+        ],
+    })
+
+
+if __name__ == "__main__":
+    print(f"Contexto sintético disponible. Versión {seed(ruta_base())}.")

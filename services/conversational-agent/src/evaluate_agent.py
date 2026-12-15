@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from adapters.synthetic import DEFAULT_CASE_ID, SUPPORTED_CASES, evaluation_case
-from app import create_store
+from app import create_store, demo_interpret
 from evaluation.runner import evaluate
 from models.intent import openrouter
 
@@ -16,9 +16,12 @@ def main():
     parser.add_argument("--case", choices=SUPPORTED_CASES, default=DEFAULT_CASE_ID,
                         help="Caso del dataset. Por defecto: %(default)s.")
     parser.add_argument("--model", help="Modelo LiteLLM. Por defecto usa AGENT_LLM_MODEL.")
+    parser.add_argument("--simulated", action="store_true", help="Usa el clasificador local de la demostración.")
     args = parser.parse_args()
+    if args.simulated and args.model:
+        parser.error("Elige --simulated o --model.")
     try:
-        interpret = openrouter(args.model)
+        interpret = demo_interpret if args.simulated else openrouter(args.model)
     except ValueError as error:
         parser.error(str(error))
     with TemporaryDirectory() as temp:

@@ -91,7 +91,7 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 
 ## Tercer incremento · Siguiente mejor acción
 
-- Estado · Borrador para aprobación.
+- Estado · Aprobado e implementado con datos sintéticos. [Evidencia](tasks.md#decisión-de-cobranza-y-sondeo-proactivo)
 - Alcance · Corregir los controles de evaluación de E05 e implementar la decisión de cobranza con E02 y E03. [Flujo visual](flujo-agentico.md)
 
 ### Diseño propuesto
@@ -137,7 +137,7 @@ Los eventos de control verifican el evaluador. El cumplimiento del agente se med
 
 ## Incremento posterior · Priorización y sondeo proactivo
 
-- Estado · Borrador para aprobación.
+- Estado · Aprobado e implementado en la demostración local. [Evidencia](tasks.md#decisión-de-cobranza-y-sondeo-proactivo)
 - Alcance · Extender `collections-mcp` con contexto y elegibilidad para R15. Reusar las decisiones E02–E03 y los controles de evaluación del tercer incremento antes de conectar el sondeo proactivo.
 
 ### Diseño propuesto

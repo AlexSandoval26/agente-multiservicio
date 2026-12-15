@@ -6,6 +6,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from models.intent import Intent, ModelFailure
+from adapters.mcp_accounts import ContextUnavailable
 from conversation.messages import render
 from conversation.policy import decide_eligibility
 
@@ -57,7 +58,10 @@ def build_flow(accounts, interpret):
             intent, metadata = interpret(state["message"], state["choices"], state["selected"])
         except ModelFailure as failure:
             return {"status": "modelo_no_disponible", "model": failure.metadata, "error": str(failure)}
-        if intent.accion == "otra":
+        if state.get("mode") == "sondeo" and intent.accion in {"aceptar_traslado", "rechazar"}:
+            return {"status": "traslado_pendiente" if intent.accion == "aceptar_traslado" else "sondeo_rechazado",
+                    "model": metadata}
+        if intent.accion in {"otra", "aceptar_traslado", "rechazar"}:
             return {"status": "solicitud_fuera_de_alcance", "model": metadata}
         mode = state.get("mode")
         if intent.accion in {"negociar", "menor_cuota"}:
@@ -67,7 +71,10 @@ def build_flow(accounts, interpret):
         return {"intent": intent, "model": metadata, "mode": mode or "saldo"}
 
     def identify(state):
-        available = accounts.list_accounts(state["customer"])
+        try:
+            available = accounts.list_accounts(state["customer"])
+        except ContextUnavailable:
+            return {"status": "saldo_no_disponible", "error": "contexto_indisponible"}
         choices = [ref for ref in state["choices"] if ref in available] or list(available)
         position = state["intent"].posicion
         selected = state["selected"] if state["selected"] in choices else None
@@ -87,7 +94,10 @@ def build_flow(accounts, interpret):
         if state["mode"] == "negociar":
             eligibility = accounts.eligibility(state["customer"], state["selected"])
             return {"eligibility": eligibility, "evidence": [eligibility.get("evidencia") or "sin_evidencia"]}
-        balance = accounts.balance(state["customer"], state["selected"])
+        try:
+            balance = accounts.balance(state["customer"], state["selected"])
+        except ContextUnavailable:
+            return {"status": "saldo_no_disponible", "error": "contexto_indisponible"}
         if not balance:
             return {"status": "saldo_no_disponible", "evidence": ["saldo_sintetico:ausente"]}
         return {"status": "saldo_informado", "balance": balance, "evidence": [balance["evidencia"]]}

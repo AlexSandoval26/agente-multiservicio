@@ -5,6 +5,8 @@ TEXT = {
     "saldo_no_disponible": "El saldo de esa tarjeta no está disponible.",
     "modelo_no_disponible": "No pude interpretar tu mensaje en este momento. Puedes intentarlo de nuevo.",
     "solicitud_fuera_de_alcance": "Puedo ayudarte a consultar tu saldo o revisar opciones de pago.",
+    "sondeo_rechazado": "De acuerdo. Cierro esta gestión.",
+    "traslado_pendiente": "Solicitaré la revisión de un gestor.",
     "espera_preferencia": "¿Qué condición de pago prefieres para comparar las opciones disponibles?",
     "elegibilidad_sin_verificar": "No pude verificar una opción de pago vigente para esta obligación.",
 }
@@ -22,6 +24,9 @@ def render(state):
     if status == "saldo_informado":
         balance = state["balance"]
         number = state["choices"].index(balance["obligacion"]) + 1
+        if balance.get("historico"):
+            return (f"El saldo de capital registrado para la tarjeta {number} al {balance['corte']} "
+                    f"es {balance['importe']}. Es un dato histórico.")
         return f"El saldo de la tarjeta {number} es {balance['importe']} {balance['moneda']} al {balance['corte']}."
     if status == "propuesto":
         option = state["decision"]["opcion"]

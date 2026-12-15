@@ -5,6 +5,8 @@
 - Primer incremento · Dataset y validación inicial. [Plan](plan.md) · [Tareas y evidencia](tasks.md).
 - Segundo incremento · Flujo E05 implementado con saldos sintéticos. [Plan y estado de evaluación](plan.md#segundo-incremento--primer-flujo-del-agente).
 
+- Decisión y sondeo · E02–E03, contexto MCP y sondeo implementados en la demostración. [Evidencia](tasks.md#decisión-de-cobranza-y-sondeo-proactivo)
+
 ## Objetivo
 
 - Determinar la siguiente mejor acción para clientes en mora en gestiones proactivas y reactivas.
@@ -23,7 +25,7 @@
 - Usar Gradio como interfaz inicial del prototipo y una API para recibir mensajes.
 - En Gradio, la sesión proactiva evalúa el perfil sintético al abrirse. La sesión reactiva comienza con un mensaje del cliente. La revisión solicitada por el gestor produce una recomendación interna.
 - Aplicar la política de sondeo por obligación. Priorizar el mayor score comparable entre las obligaciones que permiten sondeo y registrar por qué se descartan las demás.
-- En el sondeo proactivo, el agente abre el chat y pregunta por interés. Ante interés y autorización, traslada al gestor el contexto y la evidencia para que valide si se puede otorgar la opción. Ante rechazo, registra la respuesta y cierra el chat proactivo.
+- En el sondeo proactivo, el agente abre el chat y pregunta por interés. Ante interés y autorización, traslada al gestor el contexto y la evidencia para que valide si se puede otorgar la opción. Al recibir el comprobante de traslado, cierra la sesión del agente. Ante rechazo, registra la respuesta y cierra el chat proactivo.
 - Preparar casos JSON con entradas y resultados esperados antes de implementar el agente.
 - Usar un archivo `.env` local para las credenciales del backend, excluido de Git.
 - Usar OpenRouter mediante LiteLLM para seleccionar distintos modelos por configuración, con prioridad de exploración para modelos gratuitos.
@@ -132,5 +134,5 @@ La [priorización proactiva](flujo-agentico.md#priorización-de-obligaciones-del
 
 ## Siguiente revisión
 
-- Revisar y aprobar el [plan del tercer incremento](plan.md#tercer-incremento--siguiente-mejor-acción) para los controles de evaluación y las decisiones E02–E03.
+- Revisar los resultados de las decisiones E02–E03 y del sondeo por MCP. La fuente operativa de elegibilidad, los criterios de negocio pendientes y la comparación de modelos requieren validación.
 - Completar la prueba de inferencia de E05 con el modelo seleccionado y comparar candidatos según R12. [Evidencia inicial](tasks.md#segundo-incremento--primer-flujo-del-agente)
