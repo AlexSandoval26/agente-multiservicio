@@ -35,11 +35,11 @@ async function verify() {
         block.parentElement.innerHTML = svg
       }
       for (const image of document.images) await image.decode()
-      if (document.body.scrollWidth > innerWidth || document.images.length !== 2) throw Error("Revisar maquetación")
-      return blocks.length
+      if (document.body.scrollWidth > innerWidth || document.images.length !== 4) throw Error("Revisar maquetación")
+      return { diagrams: blocks.length, figures: document.images.length }
     }, mermaid)
-    if (!count) throw Error("Faltan diagramas")
-    console.log(count, "diagramas renderizados y dos figuras cargadas")
+    if (!count.diagrams) throw Error("Faltan diagramas")
+    console.log(count.diagrams, "diagramas renderizados y", count.figures, "figuras cargadas")
     if (process.argv[2]) await page.screenshot({ fullPage: true, path: process.argv[2] })
   } finally {
     await browser.close()

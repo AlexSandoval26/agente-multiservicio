@@ -23,6 +23,13 @@
 - [x] T11 · R07–R09 · Conciliar resultados, regenerar figuras, probar y renderizar.
 - [x] T12 · R01, R09 · Recoger la segunda lectura independiente, incorporar ajustes y repetir verificaciones.
 
+### Tercer incremento
+
+- [x] T13 · R01–R03 · Presentar las dos soluciones y las decisiones de entrenamiento en viñetas breves.
+- [x] T14 · R03, R06 · Conciliar variables, muestras, experimentos, hiperparámetros y resultados con MLflow y las ejecuciones guardadas.
+- [x] T15 · R03, R04, R09 · Generar dos gráficos y documentar el despliegue por lote hasta MCP.
+- [x] T16 · R09 · Verificar enlaces, cifras, proporción editorial y representación del informe.
+
 ## Evidencia
 
 El [informe Markdown](../../docs/informe-tecnico.md) incluye las figuras y los diagramas. La primera tabla conserva las verificaciones de la edición original.
@@ -46,11 +53,21 @@ El [informe Markdown](../../docs/informe-tecnico.md) incluye las figuras y los d
 - T12 · Un agente sin historial recibió solo el Markdown y las figuras. Identificó el papel de la elegibilidad, el uso de la propensión para priorizar y el carácter simulado de ofertas y traslados. Se aclararon el horizonte del modelo, el proveedor externo y los denominadores de Nemotron.
 - T12 · La duda sobre la prioridad de una oferta vigente llevó a ejecutar un control sintético adicional con la política existente. La deuda con 0,92 y vigencia sin verificar ganó frente a la de 0,81 con oferta vigente. El resultado fue sondeo abierto sin opción. Se repitieron la conciliación y el renderizado tras los ajustes.
 
+### Tercer incremento · resultados
+
+- T13 · La introducción conecta el entrenamiento con la gestión de cobranza. El capítulo 4 explica en viñetas las decisiones y compara las 14 variables de la receta congelada con sus definiciones.
+- T14 · La consulta de MLflow confirmó 187 ejecuciones completadas en 20 grupos, 159 de ellas hasta la confirmación. Se excluyeron 30 originales de ejecuciones migradas y cinco intentos fallidos. Se contrastaron los 12 ajustes con los parámetros y la tabla de F1.
+- T15 · Se regeneraron los gráficos de [algoritmos](../../docs/figuras/algoritmos.png) y [variables](../../docs/figuras/variables.png) a partir de las comparaciones de noviembre. El verificador enlazó la ejecución seleccionada con la entrega y contrastó el score del CSV con la publicación y la sesión.
+- T16 · Se comprobaron 60 referencias del informe, 11 diagramas y cuatro gráficos. El capítulo analítico contiene 797 de 2.640 palabras de prosa (30,2 %), excluidos encabezados, enlaces, tablas, figuras y anexos. La distribución por página se verificará al exportar.
+
 ### Reproducción local
 
-Desde la raíz en Linux, usar el entorno sincronizado con el bloqueo del agente, las fuentes DejaVu y las ejecuciones originales en `reports/`. El [verificador](verificar.py) lee los archivos siguientes en modo de consulta y regenera los dos PNG.
+Desde la raíz en Linux, usar el entorno sincronizado con el bloqueo del agente, las fuentes DejaVu y las ejecuciones originales en `reports/`. El [verificador](verificar.py) lee los archivos siguientes en modo de consulta y regenera los cuatro PNG.
 
-- `005-optimizacion/` · Comparación de confirmación v1, receta congelada, evaluación, entrega y CSV final.
+- `001-eda/` · Resumen de la etiqueta en `04-hallazgos/findings.json`.
+- `003-experimentos/` · Base local de MLflow, población de la ronda inicial y comparaciones de algoritmos, pagos, variables restantes y segmento.
+- `006-mejora-predictiva/` · Comparación retrospectiva de diciembre.
+- `005-optimizacion/` · Resultados de la búsqueda de hiperparámetros, comparación de confirmación v1, receta congelada, evaluación, entrega y CSV final.
 - `008-agente-conversacional/` · Bases de sesiones y publicación histórica, preparación de contexto y recorridos histórico y sintético.
 - `009-cierre-evaluacion-agente/` · Integración, resumen de control local, consolidado de `reintentos-a97bf63b` y evidencias individuales referenciadas.
 - El catálogo v2, el código y Compose proceden del repositorio. El cálculo utiliza resultados guardados de los proveedores.

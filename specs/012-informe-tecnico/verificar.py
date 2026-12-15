@@ -1,4 +1,4 @@
-"""Concilia las ejecuciones locales de la 012 y genera las dos figuras cuantitativas."""
+"""Concilia las ejecuciones locales de la 012 y genera las figuras cuantitativas."""
 import csv
 import json
 import re
@@ -28,6 +28,159 @@ def read(path):
     return json.loads(path.read_text())
 
 
+def experiment_inventory():
+    database = REPORTS / "003-experimentos/mlflow.db"
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        entries = db.execute("""
+            SELECT e.name, r.status, count(*)
+            FROM runs r JOIN experiments e USING(experiment_id)
+            WHERE e.name GLOB '[0-9][0-9]-*' AND r.lifecycle_stage='active'
+            GROUP BY e.name, r.status ORDER BY e.name
+        """).fetchall()
+        finished = {int(name[:2]): count for name, status, count in entries if status == "FINISHED"}
+        assert list(finished) == list(range(1, 21))
+        assert sum(finished.values()) == 187
+        assert sum(count for group, count in finished.items() if group <= 11) == 159
+        assert [finished[i] for i in (9, 10, 11)] == [9, 12, 5]
+        failed = sum(count for _, status, count in entries if status == "FAILED")
+        copies = db.execute("""
+            SELECT count(DISTINCT r.run_uuid) FROM runs r JOIN experiments e USING(experiment_id)
+            JOIN tags t ON t.key='origin_run' AND t.value=r.run_uuid
+            WHERE e.name='propensity-003'
+        """).fetchone()[0]
+        assert (copies, failed) == (30, 5)
+        variants = db.execute("""
+            SELECT p.value, leaves.value, trees.value, rate.value
+            FROM runs r JOIN experiments e USING(experiment_id)
+            JOIN tags p ON p.run_uuid=r.run_uuid AND p.key='control'
+            JOIN params leaves ON leaves.run_uuid=r.run_uuid AND leaves.key='num_leaves'
+            JOIN params trees ON trees.run_uuid=r.run_uuid AND trees.key='n_estimators'
+            JOIN params rate ON rate.run_uuid=r.run_uuid AND rate.key='learning_rate'
+            WHERE e.name='10-hyperparameter-tuning' AND r.status='FINISHED'
+        """).fetchall()
+        expected = {(code, leaves, trees, rate) for code in ("124", "125")
+                    for leaves in ("15", "31")
+                    for trees, rate in [("100", "0.05"), ("200", "0.05"), ("300", "0.03")]}
+        assert set(variants) == expected
+        print("MLflow por grupo", finished, "copias", copies, "fallos", failed, "ajustes", len(variants))
+
+
+def comparisons():
+    artifacts = REPORTS / "003-experimentos/artifacts"
+    baseline = artifacts / "2805d261fac04836abae14bb2214f532/artifacts"
+    population = read(baseline / "population.json")
+    sample = population["train"]["after"]
+    full = population["train"]["before"]
+    validation = population["validation"]["after"]
+    assert [(s["clients"], s["rows"], s["ones"]) for s in (sample, full, validation)] == [
+        (38467, 70696, 34048), (192336, 350639, 168456), (82348, 117146, 57271)]
+    summary = read(REPORTS / "001-eda/04-hallazgos/findings.json")["summary"]
+    assert summary["interest_with_one"] == 19518 and summary["unknown_offer_with_zero"] == 278200
+    recipe = read(MODEL / "final/freeze.json")["recipe"]
+    report = DOC.read_text()
+    columns = [name for branch in recipe["branches"].values() for name in branch["columns"]]
+    assert len(columns) == 14 and all(f"`{name}`" in report for name in columns)
+    assert recipe["params"] == {"num_leaves": 31, "n_estimators": 300, "learning_rate": 0.03}
+    assert recipe["branches"]["woe"]["woe"]["folds"] == 5
+    tuning = MODEL / "tuning-v1-0255506b2bb54548a8550d30d516da06"
+    with (tuning / "comparison.csv").open() as source:
+        trials = {row["recipe"]: row for row in csv.DictReader(source)}
+    for control, title in [("124", "Primera alternativa"), ("125", "Segmento")]:
+        for leaves in (15, 31):
+            fields = [title, str(leaves)]
+            for pair in ("100-500", "200-500", "300-300"):
+                trial = trials[f"iv-{control}-{leaves}-{pair}:v1"]
+                fields.append(f"{float(trial['f1']):.6f}".replace(".", ","))
+            assert "| " + " | ".join(fields) + " |" in report
+    chosen = trials[recipe["recipe"]]
+    reference = trials[recipe["reference"]]
+    assert round(float(chosen["f1"]) - float(reference["f1"]), 6) == 0.000008
+    assert round(float(reference["f1_gap"]) - float(chosen["f1_gap"]), 6) == 0.005788
+    assert abs(round(float(trials["iv-124-15-100-500:v1"]["f1_gap"]), 6)) == 0.000460
+    with (REPORTS / "006-mejora-predictiva/a56e0e6d9758414e8a929f62524e4bda/comparison.csv").open() as source:
+        retrospective, = [r for r in csv.DictReader(source) if r["name"] == "combinada"
+                          and r["scale"] == "full" and r["month"] == "202312"]
+    assert round(float(retrospective["f1"]), 6) == 0.675597
+    print("Clientes y filas", [(s["clients"], s["rows"]) for s in (sample, full, validation)])
+    print("Predictores conciliados", len(columns))
+
+    def results(directory):
+        with (directory / "comparison.csv").open() as source:
+            rows = list(csv.DictReader(source))
+        for record in rows:
+            for prefix, size in [("train_", sample["rows"]), ("", validation["rows"])]:
+                assert sum(float(record[prefix + key]) for key in ("tn", "fp", "fn", "tp")) == size
+        return {r["code"]: r for r in rows}
+
+    initial = results(baseline)
+    assert len(initial) == 8
+    rounds = [
+        ("3fc037aae1104309af5684f18ee7121c", "EXP-011", "EXP-028", "Cobertura de otras deudas"),
+        ("620e78009e8945adb16d6b0c9576835b", "EXP-028", "EXP-111", "Producto, gestión y mora"),
+        ("9c1822180a4940b580ad00f286613364", "EXP-111", "EXP-125", "Segmento de la obligación"),
+    ]
+    gains = []
+    for run, control, candidate, title in rounds:
+        data = results(artifacts / run / "artifacts")
+        start = float(data[control]["f1"])
+        end = float(data[candidate]["f1"])
+        assert f"{end:.6f}".replace(".", ",") in report
+        gains.append((title, control, candidate, start, end))
+    print("Comparaciones por ronda", gains)
+    return initial, gains
+
+
+def analytical_charts(initial, gains):
+    image, draw, label = canvas(645, "Ocho configuraciones   /   F1 de noviembre de 2023")
+    names = ["Constante", "Logística", "Logística · WoE clásico", "Logística · WoE cruzado",
+             "XGBoost", "LightGBM", "CatBoost", "Random Forest"]
+    label(20, 85, "Entrenamiento con 70.696 filas   ·   Validación con 117.146 filas", 21)
+    for x, name in [(920, "Corte 0,5"), (1110, "Corte elegido")]:
+        label(x, 136, name, 20, True, anchor="mm")
+    for tick in range(55, 71, 5):
+        x = 350 + (tick - 55) * 30
+        draw.line((x, 157, x, 596), fill="#cdd6da")
+        label(x, 136, f"0,{tick}", 18, anchor="mm")
+    for index, name in enumerate(names):
+        row = initial[f"EXP-{index:03}"]
+        y = 182 + index * 56
+        label(20, y, name, 21, name == "LightGBM")
+        points = []
+        for key, x, color in [("f1_half", 920, "#536779"), ("f1", 1110, "#08756e")]:
+            value = float(row[key])
+            label(x, y, f"{value:.5f}".replace(".", ","), 22, True, color, "mm")
+            points.append((350 + (value - .55) * 3000, color))
+        draw.line((points[0][0], y, points[1][0], y), fill="#a6c5c4", width=5)
+        for pos, color in points:
+            draw.ellipse((pos-9, y-9, pos+9, y+9), fill=color)
+    label(20, 620, "Gris · corte fijo     Verde · corte que maximiza F1 para cada configuración en noviembre", 19)
+    image.save(FIGURES / "algoritmos.png")
+
+    image, draw, label = canvas(395, "Aporte de las variables   /   cambio en F1 de noviembre")
+    label(20, 84, "Cada barra compara la nueva combinación con su control en la misma muestra.", 21)
+    largest = max(end - start for _, _, _, start, end in gains)
+    for index, (name, control, candidate, start, end) in enumerate(gains):
+        y = 151 + index * 91
+        label(20, y-12, name, 22, True)
+        label(20, y+17, f"{control} → {candidate}", 19)
+        draw.rectangle((410, y-13, 410 + 480 * (end-start) / largest, y+13), fill="#08756e")
+        label(1190, y-12, f"+{end-start:.6f}".replace(".", ","), 23, True, anchor="rm")
+        label(1190, y+17, f"{start:.6f} → {end:.6f}".replace(".", ","), 19, anchor="rm")
+    image.save(FIGURES / "variables.png")
+
+
+def editorial_share():
+    body = DOC.read_text().split("## Anexo")[0]
+    chapters = re.split(r"^## \d+\. .*?$", body, flags=re.M)[1:]
+    counts = []
+    for chapter in chapters:
+        prose = re.sub(r"```.*?```", "", chapter, flags=re.S)
+        prose = re.sub(r"^[|!#].*$", "", prose, flags=re.M)
+        prose = re.sub(r"\[[^\]]+\]\([^)]+\)", "", prose)
+        counts.append(len(re.findall(r"\w+(?:[.,]\d+)*", prose)))
+    print("Palabras por capítulo", counts, f"Proporción analítica {counts[3]/sum(counts):.1%}")
+
+
 def model_results():
     delivery = read(MODEL / "final/delivery.json")
     evaluation = read(MODEL / "final/evaluation.json")
@@ -42,6 +195,7 @@ def model_results():
     assert [round(float(row["predict_seconds"]), 2) for row in (base, chosen)] == [0.49, 1.92]
     assert abs(float(chosen["f1_gap"])) < abs(float(base["f1_gap"]))
     metrics = evaluation["metrics"]
+    assert [metrics[key] for key in ("tp", "fp", "fn", "tn")] == [40151, 32082, 6890, 21343]
     assert abs(metrics["f1"] - 2 * metrics["tp"] / (2 * metrics["tp"] + metrics["fp"] + metrics["fn"])) < 1e-12
     print("Receta y corte", recipe["recipe"], delivery["threshold"])
     print("Precisión, sensibilidad y F1 a 0,5", metrics["precision"], metrics["recall"], metrics["f1_half"])
@@ -249,10 +403,14 @@ def charts(scores, cases, matrix):
 
 
 if __name__ == "__main__":
+    experiment_inventory()
+    initial, gains = comparisons()
+    editorial_share()
     scores, rows = model_results()
     print("F1", scores)
     trace(rows)
     verify_mixed_eligibility()
     cases, matrix = agent_results()
-    verify_document(scores, rows, matrix)
     charts(scores, cases, matrix)
+    analytical_charts(initial, gains)
+    verify_document(scores, rows, matrix)

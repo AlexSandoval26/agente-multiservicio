@@ -1,24 +1,24 @@
 # Feature 012 — Informe técnico de propensión y cobranza
 
-- Estado · Segundo incremento con [plan de reescritura aprobado](plan.md).
+- Estado · Tercer incremento con [plan de ampliación analítica aprobado](plan.md).
 - Componente · Compartido.
 
 ## Objetivo
 
-- Explicar al equipo técnico y a los supervisores de negocio cómo se desarrolló un agente que valida opciones de pago y qué puede comunicar bajo cada condición.
+- Explicar al equipo técnico y a los supervisores de negocio cómo se entrenó un modelo para identificar clientes con mayor propensión a aceptar opciones de pago y cómo el agente valida las alternativas que puede comunicar.
 - Permitir que una persona sin conocimiento del repositorio entienda el proceso de desarrollo, las decisiones de diseño y los resultados. Introducir el caso de una obligación al explicar la priorización proactiva.
 - Explicar en cada proceso qué problema se buscaba resolver, qué alternativas se evaluaron, por qué se eligió el diseño, cómo se implementó y qué resultado se verificó.
 
 ## Alcance
 
-La primera lectura independiente identificó la priorización como propósito principal. El segundo incremento abre con el objetivo de validar opciones de pago y explica de inmediato cómo se trabajó. Cada figura responderá una pregunta y llevará una interpretación respaldada por evidencia o una indicación de que representa una propuesta.
+La introducción presenta las dos soluciones, el método de trabajo por incrementos y la conexión mediante MCP. El responsable del proyecto estima que la creación del modelo representó el 30 % del trabajo. El tercer incremento refleja esa dedicación con una previsión de 4,5 de las 15 páginas de texto para el capítulo analítico.
 
 | Capítulo | Pregunta del lector | Recurso visual |
 | --- | --- | --- |
-| 1. Introducción | ¿Qué necesidad de cobranza originó el proyecto y cómo se abordó? | Objetivo y límites de la demo. |
+| 1. Introducción | ¿Cómo se complementan la predicción de aceptación y la validación de opciones de pago? | Diagrama de las dos soluciones y su integración. |
 | 2. Metodología de desarrollo | ¿Cómo se pasó de una necesidad a una funcionalidad verificada? | Ciclo de desarrollo guiado por especificaciones (SDD) con revisión humana. |
 | 3. Diseño general | ¿Qué responsabilidad tiene cada componente? | Arquitectura funcional. |
-| 4. Modelo de propensión | ¿Qué estima, qué se ajustó y por qué se eligió esa configuración? | Arquitectura analítica, cortes temporales y comparación de modelos. |
+| 4. Solución analítica | ¿Cómo se pasó de los datos históricos a un modelo publicado y qué decisiones cambiaron el resultado? | Arquitectura analítica, comparación de algoritmos, evolución de variables y evaluación temporal. |
 | 5. Arquitectura tecnológica | ¿Cómo circulan y se conservan los datos? | Vistas independientes de conversación y persistencia. |
 | 6. Agente de cobranza | ¿Cuándo puede presentar una opción, explicar una restricción o solicitar una revisión? | Flujos reactivo y proactivo de opciones de pago. |
 | 7. Evaluación y monitoreo | ¿Cómo se investiga una decisión y qué demostraron las pruebas? | Arquitectura de observabilidad y resultados por caso. |
@@ -47,6 +47,16 @@ El incremento cubre la documentación de la solución y sus propuestas de evoluc
 | R07 | La [evaluación del agente](../009-cierre-evaluacion-agente/tasks.md) | Se comparan resultados | Se muestran catálogo, casos ejecutados y éxitos por modelo. Se distinguen fallos de comportamiento y proveedor, criterios pendientes y casos sin ejecutar. Se documenta un fallo con su efecto y se identifica cada oferta indebida detectada. |
 | R08 | Las mejoras propuestas | Se revisa cada ficha | Se identifican el problema, el cambio esperado, las dependencias, las decisiones pendientes y una forma de comprobar el resultado. |
 | R09 | El Markdown y sus anexos | Se revisan cifras, figuras y enlaces | Cada resultado remite al código ejecutado y a su evidencia. Los diagramas se leen en el formato acordado y las referencias indican qué archivos requieren ejecución local. |
+
+### Criterios del tercer incremento
+
+- R01 y R03 · Explicar en viñetas breves el cómo y el porqué. Identificar las variables, la muestra, el entrenamiento, el número de experimentos y ejecuciones, la búsqueda de hiperparámetros, los resultados y el despliegue.
+
+- R01 y R04 · Presentar desde el inicio las dos preguntas de negocio. ¿Qué clientes podrían aceptar una opción de pago el mes siguiente? ¿Qué alternativas puede comunicar el agente? Explicar que cada cliente puede tener varias obligaciones y que el modelo puntúa cada una.
+- R02 · Mostrar cómo el equipo aplicó el desarrollo incremental a una decisión del modelo y a la integración del agente.
+- R03 · Cubrir definición del problema, exploración, ingeniería de variables, experimentación, optimización, selección, resultados y operación del modelo (MLOps). Relacionar cada etapa con la decisión que permitió tomar.
+- R03 y R06 · Explicar qué mide la etiqueta histórica, los límites para interpretar la puntuación como probabilidad de aceptación efectiva y cómo rastrear la versión que usa el agente desde MLflow hasta el lote publicado.
+- R09 · Acompañar los gráficos de experimentación con la población, el periodo, la métrica, el criterio de comparación y la fuente reproducible. Señalar los cambios de muestra y distinguir la selección de la prueba independiente.
 
 ### Criterios del segundo incremento
 

@@ -201,3 +201,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - La primera lectura independiente interpretó la priorización como propósito principal. La segunda edición presenta el método de desarrollo, explica el ajuste del modelo y distribuye la arquitectura en cinco vistas. Los flujos parten de la validación de opciones de pago.
 - Un segundo lector sin contexto identificó el propósito y planteó una duda sobre la prioridad entre vigencia y propensión. El control sintético confirmó que una deuda con vigencia sin verificar puede ganar por puntuación frente a otra con opción vigente. Corresponde a negocio revisar esa prioridad.
 - Se verificaron diez diagramas, dos gráficos y 45 referencias. Pasaron 31 pruebas. [Resultados de la segunda edición](../specs/012-informe-tecnico/tasks.md#segundo-incremento--resultados)
+
+### 012 · Tercera edición con desarrollo del modelo
+
+- Se reconstruyó el entrenamiento desde la muestra de 38.467 clientes hasta la confirmación con 192.336. La edición explica el propósito de las 14 variables y cómo se eligieron los hiperparámetros.
+- El inventario de MLflow permitió distinguir las ejecuciones de selección, evaluación y diagnóstico. La comparación de noviembre muestra por qué se eligió la variante con menor brecha pese a su mayor tiempo de inferencia.
+- Se verificaron las cifras originales, las figuras y el recorrido desde la entrega por lote hasta la consulta del agente. [Evidencia de la tercera edición](../specs/012-informe-tecnico/tasks.md#tercer-incremento--resultados)

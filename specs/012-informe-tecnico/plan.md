@@ -1,24 +1,25 @@
 # Plan — Feature 012 · Informe técnico de propensión y cobranza
 
 - Primer incremento · Aprobado y verificado técnicamente. La primera lectura independiente motivó la revisión.
-- Segundo incremento · Plan de reescritura aprobado.
+- Segundo incremento · Reescritura verificada y segunda lectura independiente registrada.
+- Tercer incremento · Plan de ampliación analítica aprobado. Usar viñetas breves para explicar cómo y por qué se tomó cada decisión.
 - Documentos · [Especificación](spec.md) y [tareas y evidencia](tasks.md).
 
 ## Diseño propuesto
 
-Abrir con el problema de validar opciones de pago y una descripción breve del trabajo por incrementos. Explicar el método antes del primer caso. Para cada proceso, relacionar la pregunta de negocio con las alternativas, la decisión, la implementación, los resultados y sus límites.
+Abrir con el objetivo de apoyar la cobranza mediante predicción y conversación. Presentar el entrenamiento del modelo de propensión, la validación de opciones por el agente y el método de trabajo incremental. Un diagrama introductorio mostrará cómo el servicio de consultas entrega al agente las puntuaciones del lote y la evidencia de elegibilidad por vías diferenciadas.
 
 | Capítulo | Contenido visual | Páginas de texto estimadas |
 | --- | --- | ---: |
-| 1. Introducción | Objetivo de negocio, método de trabajo y alcance de la demostración. | 1 |
+| 1. Introducción | Dos soluciones, integración y alcance de la demostración. | 0,5 |
 | 2. Metodología de desarrollo | Ciclo SDD compacto y ejemplo de integración con revisión humana. | 1 |
-| 3. Diseño general | Vista funcional de los tres servicios y responsabilidades. | 1 |
-| 4. Modelo de propensión | Vista analítica, preparación, entrenamiento, selección y publicación. | 2 |
-| 5. Arquitectura tecnológica | Vista conversacional, vista de datos y despliegue local. | 2 |
+| 3. Diseño general | Vista funcional de los tres servicios y responsabilidades. | 0,5 |
+| 4. Solución analítica | Ocho etapas desde el problema predictivo hasta la publicación del modelo. | 4,5 |
+| 5. Arquitectura tecnológica | Vista conversacional, vista de datos y despliegue local. | 1,5 |
 | 6. Agente de cobranza | Grafo de decisiones y dos secuencias de validación de opciones de pago. | 3 |
 | 7. Evaluación y monitoreo | Vista de observabilidad, investigación de un turno y resultados por escenario. | 2 |
-| 8. Evolución futura | Decisiones de negocio, arquitectura propuesta y ocho fichas de mejora. | 2 |
-| 9. Conclusiones | Logros demostrados, aprendizajes y pendientes. | 1 |
+| 8. Evolución futura | Decisiones de negocio, arquitectura propuesta y ocho fichas de mejora. | 1,5 |
+| 9. Conclusiones | Resultados y límites del modelo y del agente. | 0,5 |
 
 - Usar fondo blanco, texto negro y acentos amarillos inspirados en la demo. Identificar los componentes con nombres y colores consistentes.
 - Rotular los hechos históricos, los efectos simulados y las propuestas. Acompañar cada figura con su interpretación y referencia.
@@ -42,6 +43,26 @@ Abrir con el problema de validar opciones de pago y una descripción breve del t
 
 ## Ejecución local
 
+### Tercer incremento · ampliación del componente analítico
+
+1. Registrar las tareas y fuentes en [tareas](tasks.md). Vincular los resultados locales de las etapas 001–006 con cada decisión del capítulo 4.
+2. Actualizar la introducción, el diagrama de integración y la metodología. Usar la evaluación de una variable de pago como ejemplo del ciclo hipótesis, prueba, revisión y decisión.
+3. Desarrollar el capítulo analítico siguiendo la tabla. En las conclusiones, conectar la versión publicada con la priorización proactiva y la consulta de elegibilidad.
+4. Ampliar [el verificador](verificar.py) y [la comprobación visual](render.cjs) para los gráficos adicionales. Ejecutar la conciliación, renderizar y registrar resultados y limitaciones.
+
+| Etapa | Decisión que explicará el informe | Evidencia de referencia |
+| --- | --- | --- |
+| Problema | Definir población, unidad por obligación y mes, horizonte y etiqueta. | [Definición de la etiqueta](../001-datos-etiqueta/tasks.md) |
+| Exploración | Explicar la diferencia entre exposición, interés y aceptación y cómo tratar historias incompletas. | [Preparación y calidad](../002-preparacion-datos/tasks.md) |
+| Ingeniería de variables | Contrastar perfil, pagos de otras obligaciones, producto, gestión y mora. Incluir señales descartadas y sus motivos. | [Rondas de variables](../004-ingenieria-variables/tasks.md) |
+| Experimentación | Comparar las ocho configuraciones iniciales con el corte de 0,5 y con el umbral seleccionado para cada una. | [Ronda exploratoria](../003-componentes-experimentacion/tasks.md) |
+| Optimización | Distinguir los cambios de hiperparámetros del ajuste del umbral de clasificación. | [Búsqueda de configuraciones](../005-optimizacion-seleccion-modelo/tasks.md) |
+| Selección | Explicar el desempate entre las dos configuraciones de EXP-125 por brecha, incertidumbre y tiempo de inferencia. | [Confirmación de noviembre](../005-optimizacion-seleccion-modelo/tasks.md) |
+| Resultados | Separar evaluación de diciembre, análisis retrospectivo y calificación externa pendiente de enero. | [Contrastes posteriores](../006-mejora-predictiva/tasks.md) |
+| MLOps | Rastrear datos, receta, umbral, artefacto y ejecución hasta la publicación de v1. Explicar el reajuste de v2. | [Experimentación](../../docs/experimentacion.md) y [publicación](../007-consulta-obligaciones-propension/tasks.md) |
+
+### Segundo incremento · ejecución anterior
+
 1. Tras aprobar el plan, añadir las tareas del segundo incremento a [tareas](tasks.md) y conservar la evidencia de T01–T08. Revisar las ejecuciones originales en `reports/`.
 2. Reorganizar el Markdown. Definir al primer uso obligación, propensión, elegibilidad, modelo de lenguaje y protocolo MCP. Trasladar los identificadores de experimentos a las referencias cuando dificulten la lectura.
 3. Explicar el ajuste de LightGBM con las dos configuraciones de EXP-125. Contrastar parámetros y brechas con la ronda de confirmación. Mostrar qué se conocía al elegir el modelo y qué se midió después.
@@ -50,6 +71,11 @@ Abrir con el problema de validar opciones de pago y una descripción breve del t
 6. Solicitar una lectura independiente con un agente nuevo sin historial, limitado al Markdown y sus figuras. Pedir primero que describa lo que entendió sin anticiparle las observaciones previas. Registrar hallazgos, correcciones y verificaciones repetidas. Conservar la revisión humana de negocio como pendiente hasta recibirla.
 
 ## Validación
+
+- R01, R02 y R04 · Comprobar que los capítulos iniciales explican las dos soluciones y quién calcula, publica y consulta la puntuación.
+- R03 y R09 · Generar dos gráficos adicionales desde los resultados originales. El primero comparará las configuraciones de la ronda inicial. El segundo mostrará el aporte de los grupos de variables frente al control de cada ronda. Verificar población, periodo y corte antes de comparar resultados.
+- R03 y R06 · Conciliar la ejecución elegida con la evaluación independiente, el archivo de predicciones y el lote disponible en MCP. Mantener identificados los análisis retrospectivos.
+- R09 · Estimar la proporción de texto del capítulo 4 excluyendo tablas, figuras y anexos. Revisar legibilidad y enlaces en Markdown. La paginación definitiva se comprobará al exportar.
 
 | Requisito | Comprobación prevista |
 | --- | --- |
