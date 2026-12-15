@@ -1,0 +1,94 @@
+"""Comparación con corte fijo, predicciones pareadas y trazas por variante."""
+from hashlib import sha256
+from time import perf_counter
+
+import numpy as np
+import pandas as pd
+
+from evaluation.metrics import evaluate, metrics
+from evaluation.profile_round import paired_intervals
+from modeling.models import estimator
+from sampling.selection import clients
+from shared.schema import PERIOD, TARGET
+
+
+class Round:
+    def __init__(self, keys, base, reference, tracker, run, out):
+        self.keys, self.base = keys, base
+        self.tracker, self.run, self.out = tracker, run, out
+        self.train = keys[PERIOD].lt("202311").to_numpy(dtype=bool)
+        self.months = ["202311", "202312"]
+        self.y = keys[TARGET].to_numpy(dtype=int)
+        self.reference = reference
+        self.common = float(reference.loc[("combinada", 202311), "threshold"])
+        self.results = {}
+        self.records = []
+
+    def test(self, name, x, recipe, weighted=False, blend=None):
+        with self.tracker.start("pressure") as child:
+            client = self.tracker.client
+            for k, v in {"feature": "013", "round": self.run, "mlflow.runName": name}.items():
+                client.set_tag(child, k, v)
+            client.log_dict(child, dict(columns=list(x), recipe=recipe, weighted=weighted,
+                                        blend=blend), "design.json")
+            t = perf_counter()
+            if blend:
+                p = np.mean([self.results[n] for n in blend], axis=0)
+                fit = 0.
+            else:
+                model = estimator(recipe)
+                if name not in ("combinada", "compacta"):
+                    model.set_params(**({"thread_count": 4} if recipe["model"] == "catboost:v1" else {"n_jobs": 4}))
+                weights = self.keys.loc[self.train, PERIOD].map({"202308": 1, "202309": 2, "202310": 3})
+                model.fit(x.loc[self.train], self.y[self.train],
+                          **({"sample_weight": weights.to_numpy()/weights.mean()} if weighted else {}))
+                fit = perf_counter() - t
+                t = perf_counter()
+                p = model.predict_proba(x)[:, 1]
+            elapsed = perf_counter() - t
+            self.results[name] = p
+            cut = None
+            for month in self.months:
+                mask = self.keys[PERIOD].eq(month).to_numpy(dtype=bool)
+                values = p[mask]
+                report, _ = evaluate(self.y[mask], values, np.ones(mask.sum()), cut)
+                cut = report["threshold"]
+                if name in ("combinada", "compacta"):
+                    ref = self.reference.loc[(name, int(month))]
+                    if sha256(values.tobytes()).hexdigest() != ref.scores or any(
+                            ref[k] != report[k] for k in ("threshold", "tn", "fp", "fn", "tp", "f1")):
+                        raise ValueError("No se reproduce " + name + " " + month)
+                positive = self.keys.loc[mask & (p >= cut)]
+                row = dict(name=name, month=month, run=child, variables=len(x.columns),
+                           fit_seconds=fit, predict_seconds=elapsed,
+                           acceptance=positive.accepted.sum()/positive.known.sum(),
+                           known=positive.known.mean(),
+                           fixed_f1=metrics(self.y[mask], values, self.common)["f1"],
+                           gap=metrics(self.y[self.train], p[self.train], cut)["f1"]-report["f1"])
+                row.update({k: v for k, v in report.items() if not k.startswith(("observed_", "missing_"))})
+                self.records.append(row)
+                for k, v in row.items():
+                    if not isinstance(v, str):
+                        client.log_metric(child, k+"_"+month, float(v))
+            print(name, *(round(r["f1"], 6) for r in self.records[-2:]), flush=True)
+            pd.DataFrame(self.records).to_csv(self.out / "metrics.csv", index=False)
+
+    def best(self, options):
+        rows = [r for r in self.records if r["month"] == "202311" and r["name"] in options]
+        return max(rows, key=lambda r: (r["f1"], -r["variables"]))["name"]
+
+    def intervals(self, pairs):
+        names = list(self.results)
+        records = []
+        for month in self.months:
+            mask = self.keys[PERIOD].eq(month).to_numpy(dtype=bool)
+            rows = {r["name"]: r for r in self.records if r["month"] == month}
+            pred = [self.results[n][mask] >= rows[n]["threshold"] for n in names]
+            ci = paired_intervals(clients(self.keys.loc[mask]), self.y[mask], pred,
+                                  pairs=[(names.index(a), names.index(b)) for a, b in pairs])
+            for (a, b), (low, high) in zip(pairs, ci, strict=True):
+                records.append(dict(month=month, variant=a, control=b, lower=low, upper=high,
+                                    delta=rows[a]["f1"]-rows[b]["f1"]))
+        table = pd.DataFrame(records)
+        table.to_csv(self.out / "intervals.csv", index=False)
+        return table

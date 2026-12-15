@@ -207,3 +207,11 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - Se reconstruyó el entrenamiento desde la muestra de 38.467 clientes hasta la confirmación con 192.336. La edición explica el propósito de las 14 variables y cómo se eligieron los hiperparámetros.
 - El inventario de MLflow permitió distinguir las ejecuciones de selección, evaluación y diagnóstico. La comparación de noviembre muestra por qué se eligió la variante con menor brecha pese a su mayor tiempo de inferencia.
 - Se verificaron las cifras originales, las figuras y el recorrido desde la entrega por lote hasta la consulta del agente. [Evidencia de la tercera edición](../specs/012-informe-tecnico/tasks.md#tercer-incremento--resultados)
+
+## 013 · Optimización final y entrega v3 local
+
+- La ronda seleccionó la familia `aumento` con cuatro señales relativas: crecimiento de cuota, relación con la mediana, salto frente al promedio y capacidad de pago. `lightgbm47` ganó a la combinada en noviembre y diciembre con intervalos pareados positivos.
+- Se reconstruyó enero con las 31 variables 006 y las cuatro señales. El reajuste usó agosto–diciembre con 47 hojas, 200 árboles y tasa 0,05. El corte de noviembre quedó en 0,3386749881891881.
+- La entrega local v3 conserva 112.549 IDs en el orden de la plantilla y contiene 79.619 clases positivas. La versión 3 quedó registrada en MLflow y se conciliaron las diferencias frente a v1 y v2.
+- La disponibilidad efectiva de las entradas sigue pendiente de confirmación operativa. V3 no sustituye las entregas anteriores ni el lote publicado del agente.
+- Pasaron 203 pruebas de propensión. [Comando, evidencia y pendientes](../specs/013-optimizacion-final-propension/tasks.md).

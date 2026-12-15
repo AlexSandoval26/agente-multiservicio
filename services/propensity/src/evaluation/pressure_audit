@@ -1,0 +1,77 @@
+"""Estadísticas de entrenamiento y estabilidad mensual con cortes fijos."""
+import pandas as pd
+
+from evaluation.optimization import save
+from shared.schema import PERIOD, TARGET
+from validation.feature_stats import association, describe, divergence, intervals, redundancy
+
+
+def audit(keys, base, extra, out):
+    train = keys[PERIOD].lt("202311")
+    records, detail = [], {}
+    for name in extra:
+        values = extra.loc[train, name]
+        scheme = intervals(values)
+        ref = describe(values, scheme)
+        stats = association(values, keys.loc[train, TARGET], scheme, ref["counts"])
+        detail[name] = dict(scheme=scheme, reference=ref, statistics=stats)
+        for m, group in keys.groupby(PERIOD):
+            current = describe(extra.loc[group.index, name], scheme)
+            drift = divergence(ref["shares"], current["shares"])
+            records.append(dict(variable=name, month=m, rows=len(group), observed=current["observed"],
+                                median=current["median"], psi=drift["psi"], reason=drift["reason"],
+                                js=drift["js"], iv=stats["iv"], mi=stats["mi"], spearman=stats["spearman"]))
+    save(out / "association.json", detail)
+    pd.DataFrame(records).to_csv(out / "stability.csv", index=False)
+    anchors = ["cuota_1m", "pago_1m", "pago_relativo_1m", "cuota_media_6m", "cambio_cuota_1m",
+               "frecuencia_pago_positivo_6m", "development_dias_mora_fin"]
+    for label, group in [("history", extra.iloc[:, :14]), ("pressure", extra.iloc[:, 14:])]:
+        save(out / (label + ".json"), redundancy(base[anchors].join(group).loc[train]))
+
+
+def segments(keys, extra, selected, out):
+    groups = {
+        "cuota_ingreso": extra.carga.gt(.5).where(extra.carga.notna()),
+        "total_ingreso": extra.carga_total.gt(.5).where(extra.carga_total.notna()),
+        "aumenta_cuota": extra.crecimiento.gt(1).where(extra.crecimiento.notna()),
+        "paga_mas_cubre_menos": extra.paga_mas_cubre_menos,
+    }
+    records = []
+    for m, part in keys.groupby(PERIOD):
+        for name, flag in groups.items():
+            for label, mask in [("todos", extra.index.isin(part.index)),
+                                ("cobertura_previa_completa", extra.regularidad.eq(1))]:
+                subset = part.loc[mask[part.index]]
+                for value, block in subset.groupby(flag.loc[subset.index], dropna=False):
+                    y, pred = block[TARGET], selected.loc[block.index]
+                    records.append(dict(month=m, variable=name, cohort=label, flag=value, rows=len(block),
+                                        known=int(block.known.sum()), accepted=int(block.accepted.sum()),
+                                        interest=int(block.interest.sum()), positive=y.mean(),
+                                        acceptance=block.accepted.sum()/block.known.sum() if block.known.any() else None,
+                                        fp=int((pred & y.eq(0)).sum()), fn=int((~pred & y.eq(1)).sum())))
+    pd.DataFrame(records).to_csv(out / "segments.csv", index=False)
+
+
+def business(trial, extra):
+    base = trial.base
+    comparisons = {
+        "pago": (base.frecuencia_pago_positivo_6m.eq(1), base.frecuencia_pago_positivo_6m.eq(0)),
+        "mora": (base.development_dias_mora_fin.between(1, 14), base.development_dias_mora_fin.gt(79)),
+        "respuesta_m2": (base.accepted_2.eq(1), base.rejected_2.eq(1)),
+        "carga_disponible": (extra.carga.notna(), extra.carga.isna()),
+    }
+    rows = []
+    for r in trial.records:
+        scores = trial.results[r["name"]]
+        for field, groups in comparisons.items():
+            for side, group in enumerate(groups):
+                mask = (trial.keys[PERIOD].eq(r["month"]) & group).to_numpy(dtype=bool)
+                block = trial.keys.loc[mask]
+                positive = scores[mask] >= r["threshold"]
+                tp = block[TARGET].to_numpy(dtype=int) @ positive
+                rows.append(dict(name=r["name"], month=r["month"], field=field, side=side,
+                                 rows=len(block), known=block.known.sum(), rate=block[TARGET].mean(),
+                                 acceptance=block.accepted.sum()/block.known.sum() if block.known.any() else None,
+                                 score=scores[mask].mean() if len(block) else None,
+                                 f1=2*tp/max(positive.sum()+block[TARGET].sum(), 1)))
+    pd.DataFrame(rows).to_csv(trial.out / "business.csv", index=False)

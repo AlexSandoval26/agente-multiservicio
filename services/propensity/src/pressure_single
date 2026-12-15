@@ -1,0 +1,48 @@
+"""Contrastes individuales y sustitución de dos columnas, tras la auditoría."""
+from pathlib import Path
+from runpy import run_path
+import sys
+
+import pandas as pd
+
+from catalog.datasets import ROOT
+from evaluation.optimization import read, save
+from shared.provenance import SERVICE, fingerprint
+from tracking.local import EXPERIMENTS, Tracker
+
+SRC = SERVICE / "src"
+common = run_path(str(SRC / "pressure"))
+
+
+def main(work, parent):
+    manifest = read(parent / "manifest.json")
+    if (not (parent / "pressure.json").exists() or manifest["features"] != read(work / "features.json")
+            or manifest["keys"] != read(work / "inputs.json")["keys"]):
+        raise ValueError("Auditoría pendiente o incompatible.")
+    prior = ROOT / "reports/006-mejora-predictiva" / manifest["prior"]
+    ref = pd.read_csv(prior / "comparison.csv", dtype={"threshold": str, "f1": str})
+    ref[["threshold", "f1"]] = ref[["threshold", "f1"]].astype(float)
+    ref = ref.loc[ref.scale.eq("full")].set_index(["name", "month"])
+    base, keys, extra = [pd.read_parquet(work / (n + ".parquet")) for n in ("base", "keys", "pressure")]
+    tracker = Tracker(ROOT / "reports/003-experimentos", EXPERIMENTS["pressure013"])
+    with tracker.start("single") as run:
+        out = parent.parent / run
+        out.mkdir()
+        tracker.client.set_tag(run, "feature", "013")
+        print(out, flush=True)
+        save(out / "manifest.json", dict(parent=parent.name, run=run,
+             source=fingerprint(SRC / "pressure_single", SERVICE)))
+        trial = common["Round"](keys, base, ref, tracker, run, out)
+        recipe = manifest["recipe"]
+        trial.test("combinada", base, recipe)
+        for col in ["carga", "crecimiento", "capacidad", "carga_regular", "sobre_mediana", "presion_previa"]:
+            trial.test(col, base.join(extra[[col]]), recipe)
+        small = base.drop(columns=common["DROP"])
+        trial.test("compacta_relativa", small.join(extra[["crecimiento", "capacidad"]]), recipe)
+        trial.intervals([(n, "combinada") for n in trial.results if n != "combinada"])
+        common["audit"]["business"](trial, extra)
+        tracker.client.log_artifacts(run, str(out))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

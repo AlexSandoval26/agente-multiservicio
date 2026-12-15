@@ -1,0 +1,95 @@
+"""Ronda retrospectiva 013. Las decisiones de búsqueda usan solo noviembre."""
+from pathlib import Path
+from runpy import run_path
+import sys
+
+import pandas as pd
+
+from catalog.datasets import ROOT
+from evaluation.optimization import read, save
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import PERIOD
+from tracking.local import EXPERIMENTS, Tracker
+
+SRC = SERVICE / "src"
+Round = run_path(str(SRC / "evaluation/pressure_models"))["Round"]
+audit = run_path(str(SRC / "evaluation/pressure_audit"))
+DROP = ["pago_1m", "meses_pago_observado_6m"]
+
+
+def main(work):
+    inputs = read(work / "inputs.json")
+    features = read(work / "features.json")
+    prior = ROOT / "reports/006-mejora-predictiva" / inputs["prior"]
+    recipe = read(prior / "manifest.json")["recipe"]
+    reference = pd.read_csv(prior / "comparison.csv", float_precision="round_trip")
+    reference = reference.loc[reference.scale.eq("full")].set_index(["name", "month"])
+    base, keys, extra = [pd.read_parquet(work / (n + ".parquet")) for n in ("base", "keys", "pressure")]
+    tracker = Tracker(ROOT / "reports/003-experimentos", EXPERIMENTS["pressure013"])
+    with tracker.start("comparison") as run:
+        out = ROOT / "reports/013-presion" / run
+        out.mkdir(parents=True)
+        print(out, flush=True)
+        tracker.client.set_tag(run, "feature", "013")
+        files = ["pressure", "evaluation/pressure_models", "evaluation/pressure_audit"]
+        save(out / "manifest.json", dict(run=run, features=features, prior=inputs["prior"],
+             keys=inputs["keys"], base=inputs["base"], recipe=recipe,
+             source=[fingerprint(SRC / f, SERVICE) for f in files]))
+        trial = Round(keys, base, reference, tracker, run, out)
+        trial.test("combinada", base, recipe)
+        trial.test("compacta", base.drop(columns=DROP), recipe)
+        audit["segments"](keys, extra, pd.Series(trial.results["combinada"] >= trial.common), out)
+        audit["audit"](keys, base, extra, out)
+        print("Auditoría completa", flush=True)
+        experiment(trial, base, extra, recipe)
+        tracker.client.log_artifacts(run, str(out))
+
+
+def experiment(trial, base, extra, recipe):
+    families = {
+        "aumento": ["crecimiento", "sobre_mediana", "salto", "capacidad"],
+        "esfuerzo": list(extra)[4:9],
+        "cartera": list(extra)[9:14],
+        "mora": list(extra)[14:17],
+        "ingresos": list(extra)[17:23],
+        "egresos": list(extra)[23:],
+        "relativa": ["crecimiento", "capacidad", "caida"],
+        "conjunta": ["crecimiento", "capacidad", "caida", "fraccion_insuficiente",
+                     "vencido_cuotas", "carga", "carga_total", "carga_regular"],
+    }
+    for name, fields in families.items():
+        trial.test(name, base.join(extra[fields]), recipe)
+    winner = trial.best(["combinada", "compacta", *families])
+    fields = families.get(winner, [])
+    x = base.drop(columns=DROP) if winner == "compacta" else base.join(extra[fields])
+    simple = x.drop(columns=DROP + ["cuota_tendencia", "mora_frecuencia"], errors="ignore")
+    trial.test("reducida", simple, recipe)
+    trial.test("sustitucion", base.drop(columns=DROP + ["cambio_cuota_1m", "cuota_tendencia"])
+               .join(extra[["crecimiento", "capacidad"]]), recipe)
+    algos = []
+    for model, sizes in [("lightgbm", [15, 47]), ("catboost", [5, 7]), ("xgboost", [3, 5])]:
+        for depth in sizes:
+            params = dict(learning_rate=.05)
+            if model == "lightgbm":
+                params.update(num_leaves=depth, n_estimators=200)
+            elif model == "catboost":
+                params.update(depth=depth, iterations=300)
+            else:
+                params.update(max_depth=depth, n_estimators=200)
+            name = model + str(depth)
+            trial.test(name, x, dict(seed=42, model=model+":v1", params=params))
+        algos.append(trial.best([model+str(d) for d in sizes] + ([winner] if model == "lightgbm" else [])))
+    trial.test("reciente", x, recipe, weighted=True)
+    trial.test("promedio", x, {}, blend=algos)
+    pairs = [(n, "combinada") for n in trial.results if n != "combinada"]
+    pairs += [(n, winner) for n in ["reducida", "reciente", *algos] if n != winner]
+    pairs += [("promedio", n) for n in algos]
+    pairs += [(winner, "compacta")] if winner != "compacta" else []
+    trial.intervals(list(dict.fromkeys(pairs)))
+    audit["business"](trial, extra)
+    save(trial.out / "selection.json", dict(family=winner, ensemble=algos,
+         selected_november=trial.best(list(trial.results)), retrospective=True, availability_verified=False))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

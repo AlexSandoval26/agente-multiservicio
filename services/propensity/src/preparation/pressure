@@ -1,0 +1,117 @@
+"""Presión por obligación y cliente con ventanas calendario anteriores al objetivo."""
+from collections import Counter
+from pathlib import Path
+import sys
+
+import numpy as np
+import pandas as pd
+
+from catalog.datasets import ROOT
+from evaluation.optimization import read, save
+from preparation.features import HISTORY, CUTOFF, DUE, PAYMENT, clean_months, pair_keys
+from preparation.profiles import DATE, FIELDS, amounts, prepare_profiles
+from preparation.remaining import align, read_source, ids
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import PERIOD, CLIENT
+
+
+def history(path):
+    blocks = []
+    for raw in pd.read_csv(path, usecols=HISTORY, dtype="string", keep_default_na=False, chunksize=90000):
+        raw = raw.loc[raw[CUTOFF].str[:6].between("202302", "202311")].copy()
+        if raw.empty:
+            continue
+        raw["pair"] = pair_keys(raw)
+        blocks.append(clean_months(raw, Counter()).assign(client=raw[CLIENT]))
+    table = pd.concat(blocks, ignore_index=True).drop_duplicates(["pair", "month"], keep=False)
+    table = table.loc[table[DUE].gt(0)].copy()
+    table[PAYMENT] = table[PAYMENT].where(table[PAYMENT].ge(0))
+    table["short"] = table[PAYMENT].lt(table[DUE]).astype(float).where(table[PAYMENT].notna())
+    totals = table.groupby(["client", "month"]).agg(
+        total=(DUE, "sum"), count=(DUE, "size"), short=("short", "mean"))
+    return ({m: g.set_index("pair") for m, g in table.groupby("month")},
+            {m: g.droplevel("month") for m, g in totals.groupby(level="month")})
+
+
+def ratio(a, b):
+    return a / b.where(b.gt(0))
+
+
+def signals(q, p, total, count, short, income, expense, dev):
+    out = pd.DataFrame(index=q.index)
+    past = q.loc[:, 2:6]
+    paid = p.loc[:, 2:6]
+    habitual = past.mean(axis=1)
+    mean_pay = paid.mean(axis=1)
+    cover = paid / past
+    regular = cover.ge(1).astype(float).where(cover.notna()).mean(axis=1)
+    due, payment = q[1], p[1]
+    out["crecimiento"] = ratio(due, habitual)
+    out["sobre_mediana"] = ratio(due, past.median(axis=1))
+    out["salto"] = ratio(due - habitual, past.std(axis=1))
+    out["capacidad"] = ratio(mean_pay, due)
+    out["regularidad"] = regular
+    out["esfuerzo_extra"] = ratio(payment - mean_pay, due)
+    out["caida"] = cover.clip(upper=1).mean(axis=1) - (payment / due).clip(upper=1)
+    out["paga_mas_cubre_menos"] = ((payment > mean_pay) & (out.caida > 0)).astype(float).where(
+        payment.notna() & mean_pay.notna() & out.caida.notna())
+    out["presion_previa"] = regular * (out.crecimiento - 1)
+    out["crecimiento_total"] = ratio(total[1], total.loc[:, 2:6].mean(axis=1))
+    out["cambio_numero"] = count[1] - count[2]
+    out["fraccion_insuficiente"] = short[1]
+    out["deterioro_global"] = short[1] - short.loc[:, 2:6].mean(axis=1)
+    out["otras_sobre_pago"] = ratio(total[1] - due, mean_pay)
+    expired = dev.development_vlr_vencido
+    out["vencido_cuotas"] = ratio(expired, due)
+    out["vencido_pagos"] = ratio(expired, mean_pay)
+    out["mora_pagando"] = dev.development_dias_mora_fin_cambio3 * (payment / due).clip(upper=1)
+    out["carga"] = ratio(due, income)
+    out["carga_total"] = ratio(total[1], income)
+    out["carga_otras"] = ratio(total[1] - due, income)
+    out["carga_regular"] = out.carga * regular
+    out["vencido_ingreso"] = ratio(expired, income)
+    out["saldo_ingreso"] = ratio(dev.development_saldo_capital, income)
+    out["cuota_disponible"] = ratio(due, income - expense)
+    out["margen"] = income - expense - total[1]
+    return out.astype(float).replace([np.inf, -np.inf], np.nan)
+
+
+def month_frame(group, month, series, totals, profiles, dev):
+    pair, client = ids(group, "history"), ids(group, "profile")
+
+    def window(source, key, field):
+        return pd.DataFrame({i: key.map(source[month-i][field]) if month-i in source else np.nan
+                             for i in range(1, 7)}, index=group.index)
+
+    dates = profiles[DATE].dt.to_period("M")
+    last = profiles.loc[dates.between(month-6, month-1)].drop_duplicates(CLIENT, keep="last").set_index(CLIENT)
+    income = amounts(client.map(last.total_ing))
+    expense = amounts(client.map(last.egresos_mes))
+    return signals(window(series, pair, DUE), window(series, pair, PAYMENT),
+                   *(window(totals, client, col) for col in ("total", "count", "short")),
+                   income.where(income.gt(0)), expense, dev.loc[group.index])
+
+
+def main(work):
+    inputs = read(work / "inputs.json")
+    keys = pd.read_parquet(work / "keys.parquet")
+    profile = read(next((ROOT / "reports/004-perfiles").glob("7a535*/audit.json")))["provenance"]["source"]
+    path = ROOT / profile["file"]
+    if fingerprint(path, ROOT) != profile:
+        raise ValueError("Perfil distinto.")
+    raw = pd.read_csv(path, dtype="string", usecols=FIELDS, keep_default_na=False)
+    profiles, _ = prepare_profiles(raw.loc[(raw.year + raw.month.str.zfill(2)) < "202312"])
+    del raw
+    fields = ["vlr_vencido", "saldo_capital", "dias_mora_fin", "endeudamiento", "rpc", "cant_acuerdo", "promesas_cumplidas", "cant_gestiones"]
+    previous, _ = read_source(inputs["paths"]["development"], "development", keys.ID.unique(),
+                              ["202308", "202309", "202310", "202311"], fields, [])
+    dev = align(keys, "development", previous, fields, [])
+    series, totals = history(inputs["paths"]["history"])
+    data = pd.concat([month_frame(g, pd.Period(m, freq="M"), series, totals, profiles, dev)
+                      for m, g in keys.groupby(PERIOD)], verify_integrity=True).loc[keys.index]
+    data.to_parquet(work / "pressure.parquet")
+    save(work / "features.json", dict(profile=profile, source=fingerprint(Path(__file__).resolve(), SERVICE)))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

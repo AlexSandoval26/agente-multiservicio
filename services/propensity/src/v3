@@ -1,0 +1,313 @@
+"""Entrega local v3 con la receta de presión financiera seleccionada."""
+import argparse
+from collections import Counter
+from pathlib import Path
+from runpy import run_path
+
+import numpy as np
+import pandas as pd
+
+from catalog.datasets import ROOT, resolve
+from contracts.recipe import validate
+from evaluation.optimization import read, save
+from modeling.models import estimator
+from pipelines.cache import digest
+from preparation.datasets import SPLITS, read_targets
+from preparation.features import HISTORY, CUTOFF, DUE, PAYMENT, clean_months, pair_keys
+from preparation.profiles import FIELDS, prepare_profiles
+from preparation.remaining import align, read_source
+from sampling.population import key_digest
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import CLIENT, PERIOD, TARGET
+from tracking.local import EXPERIMENTS, REGISTRY, Tracker
+from validation.analysis import read_split
+
+SRC = SERVICE / "src"
+DB = ROOT / "reports/003-experimentos"
+CURRENT = ROOT / "reports/013-presion/e72983ad697d4df9913f8dbaedb5e65c"
+OUT = ROOT / "reports/013-presion/v3"
+CACHE = OUT / "temporary"
+FIELDS_PRESSURE = ["crecimiento", "sobre_mediana", "salto", "capacidad"]
+PARAMS = dict(learning_rate=.05, num_leaves=47, n_estimators=200)
+base = run_path(str(SRC / "pressure_base"))
+dynamics = run_path(str(SRC / "preparation/dynamics"))
+pressure = run_path(str(SRC / "preparation/pressure"))
+v1 = run_path(str(SRC / "finalize"))
+refit = run_path(str(SRC / "refit"))
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def candidate():
+    """Reproducir la selección actual sin ajustar otro hiperparámetro."""
+    report = read(CURRENT / "manifest.json")
+    selection = read(CURRENT / "selection.json")
+    metrics = pd.read_csv(CURRENT / "metrics.csv", float_precision="round_trip")
+    row = metrics.loc[(metrics.name == "lightgbm47") & (metrics.month == 202311)].iloc[0]
+    require(selection["family"] == "aumento"
+            and selection["selected_november"] == "lightgbm47"
+            and np.isclose(row.threshold, .3386749881891881),
+            "El candidato 013 cambió.")
+    config = dict(report["recipe"], model="lightgbm:v1", seed=42, params=PARAMS)
+    return config, float(row.threshold)
+
+
+def history(path):
+    """Leer cuotas y pagos hasta diciembre, conservando pares inequívocos."""
+    blocks = []
+    for raw in pd.read_csv(path, usecols=HISTORY, dtype="string", keep_default_na=False, chunksize=90000):
+        raw = raw.loc[raw[CUTOFF].str[:6].between("202302", "202312")].copy()
+        if raw.empty:
+            continue
+        raw["pair"] = pair_keys(raw)
+        blocks.append(clean_months(raw, Counter()).assign(client=raw[CLIENT]))
+    table = pd.concat(blocks, ignore_index=True).drop_duplicates(["pair", "month"], keep=False)
+    table = table.loc[table[DUE].gt(0)].copy()
+    table[PAYMENT] = table[PAYMENT].where(table[PAYMENT].ge(0))
+    table["short"] = table[PAYMENT].lt(table[DUE]).astype(float).where(table[PAYMENT].notna())
+    totals = table.groupby(["client", "month"]).agg(
+        total=(DUE, "sum"), count=(DUE, "size"), short=("short", "mean"))
+    return ({m: g.set_index("pair") for m, g in table.groupby("month")},
+            {m: g.droplevel("month") for m, g in totals.groupby(level="month")})
+
+
+def dynamics_history(path):
+    """Recrear la historia dinámica con diciembre disponible para enero."""
+    blocks = []
+    for raw in pd.read_csv(path, usecols=HISTORY, dtype="string", keep_default_na=False, chunksize=90000):
+        raw = raw.loc[raw[CUTOFF].str[:6].between("202302", "202312")].copy()
+        if raw.empty:
+            continue
+        raw["pair"] = pair_keys(raw)
+        blocks.append(clean_months(raw, Counter()).assign(client=raw[CLIENT]))
+    table = pd.concat(blocks, ignore_index=True).drop_duplicates(["pair", "month"], keep=False)
+    valid = table[DUE].gt(0) & table[PAYMENT].ge(0)
+    table = table.loc[valid].copy()
+    table["ratio"] = table[PAYMENT] / table[DUE]
+    totals = table.groupby(["client", "month"])[[DUE, PAYMENT]].transform("sum")
+    for field in (DUE, PAYMENT):
+        table["other_" + field] = totals[field] - table[field]
+    return {month: block.set_index("pair") for month, block in table.groupby("month")}
+
+
+def dynamics_signals(keys, x, events, path):
+    """Aplicar las 17 señales 006 a los cuatro roles."""
+    months = dynamics_history(path)
+    oot = keys[PERIOD].eq("202401")
+    past_keys = pd.concat([
+        keys[["ID", PERIOD]],
+        *[keys.loc[oot, ["ID"]].assign(**{PERIOD: month})
+          for month in ("202310", "202311", "202312")],
+    ], ignore_index=True)
+    past = past_keys.join(events[["known", "accepted", "interest", "rejected"]])
+    past = past.drop_duplicates(["ID", PERIOD], keep="first")
+    blocks = [
+        dynamics["at_month"](group, pd.Period(month, freq="M"), months,
+                             past.loc[past[PERIOD] < month])
+        for month, group in keys.groupby(PERIOD)
+    ]
+    result = pd.concat(blocks, verify_integrity=True).loc[keys.index]
+    result["mora_frecuencia"] = x.development_dias_mora_fin * x.frecuencia_pago_positivo_6m
+    result["cuota_tendencia"] = x.cambio_cuota_1m * result.tendencia
+    return result.astype(float).replace([np.inf, -np.inf], np.nan)
+
+
+def verify_current():
+    manifest = read(CURRENT / "manifest.json")
+    require(manifest["run"] == CURRENT.name
+            and manifest["base"] == fingerprint(SRC / "pressure_base", SERVICE),
+            "La reconstrucción 013 cambió.")
+    for item in manifest["source"]:
+        require(fingerprint(SERVICE / item["file"], SERVICE) == item,
+                "El código 013 cambió.")
+
+
+def prepare():
+    """Reconstruir la matriz 006 y las cuatro señales para todos los roles."""
+    verify_current()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    required = [CACHE / name for name in (
+        "base.parquet", "keys.parquet", "pressure.parquet", "inputs.json", "features.json")]
+    if (all(path.exists() for path in required)
+            and read(CACHE / "features.json")["source"] == fingerprint(SRC / "v3", SERVICE)):
+        print("Caché v3 reutilizada", flush=True)
+        return
+    tracker = base["ArchivedTracker"](DB, EXPERIMENTS["pressure013"])
+    data, paths, frozen, _ = base["diag"]["inputs"](tracker)
+    manifest = read(CURRENT / "manifest.json")
+    require(manifest["recipe"] == frozen["recipe"], "La receta 006 cambió.")
+    frames = [
+        read_split(data.directory, data.manifest, "train"),
+        read_split(data.directory, data.manifest, "validation"),
+        v1["test_frame"](data),
+        read_split(data.directory, data.manifest, "oot"),
+    ]
+    matrices = base["diag"]["v1"]["enrich"](frames, paths, data.columns)
+    keys = pd.concat([
+        frame[["ID", PERIOD]].assign(**({TARGET: frame[TARGET]} if TARGET in frame else {}))
+        for frame in frames
+    ], ignore_index=True)
+    x = pd.concat(matrices, ignore_index=True)
+    train = np.flatnonzero(keys[PERIOD] < "202311")
+    encoded = base["old"]["encode"](data, manifest["recipe"], x, keys, keys[TARGET],
+                                    train, manifest["run"])
+    require(len(encoded.columns) == 14, "La matriz 006 cambió.")
+    event_keys = keys.loc[keys[PERIOD] != "202401", ["ID", PERIOD, TARGET]]
+    event_target = base["diag"]["events"](paths["development"], event_keys)
+    oot = keys[PERIOD].eq("202401")
+    oot_past = pd.concat([
+        keys.loc[oot, ["ID"]].assign(**{PERIOD: month})
+        for month in ("202310", "202311", "202312")
+    ], ignore_index=True)
+    event_past = oot_past.assign(known=False, accepted=np.nan, interest=np.nan, rejected=np.nan)
+    events = pd.concat([event_target, event_past], ignore_index=True)
+    extra = dynamics_signals(keys, encoded, events, paths["history"])
+    matrix = encoded.join(extra.loc[:, extra.iloc[train].notna().any()].astype(float))
+    require(len(matrix.columns) == 31, "La matriz 006 cambió.")
+    expected = manifest["keys"]
+    observed = [
+        key_digest(keys.loc[keys[PERIOD].isin(["202308", "202309", "202310"])]),
+        key_digest(keys.loc[keys[PERIOD].eq("202311")]),
+        key_digest(keys.loc[keys[PERIOD].eq("202312")]),
+    ]
+    require(observed == expected, "La población 013 cambió.")
+    matrix.to_parquet(CACHE / "base.parquet")
+    keys.to_parquet(CACHE / "keys.parquet")
+    raw_paths = {k: str(paths[k]) for k in ("history", "development")}
+    raw_paths.update({
+        k: str(ROOT / "data/raw" / data.manifest["inputs"][k]["file"])
+        for k in ("oot", "template")
+    })
+    save(CACHE / "inputs.json", dict(paths=raw_paths,
+                                     base=fingerprint(SRC / "pressure_base", SERVICE),
+                                     prior=manifest["run"], keys=expected))
+
+    profile = read(next((ROOT / "reports/004-perfiles").glob("7a535*/audit.json")))
+    profile = profile["provenance"]["source"]
+    if fingerprint(ROOT / profile["file"], ROOT) != profile:
+        raise ValueError("Perfil distinto.")
+    raw = pd.read_csv(ROOT / profile["file"], dtype="string", usecols=FIELDS,
+                      keep_default_na=False)
+    profiles, _ = prepare_profiles(raw.loc[(raw.year + raw.month.str.zfill(2)) < "202312"])
+    del raw
+    fields = ["vlr_vencido", "saldo_capital", "dias_mora_fin", "endeudamiento", "rpc",
+              "cant_acuerdo", "promesas_cumplidas", "cant_gestiones"]
+    previous, _ = read_source(paths["development"], "development", keys.ID.unique(),
+                              ["202308", "202309", "202310", "202311", "202312"],
+                              fields, [])
+    dev = align(keys, "development", previous, fields, [])
+    series, totals = history(paths["history"])
+    extra = pd.concat([
+        pressure["month_frame"](group, pd.Period(month, freq="M"), series, totals,
+                                profiles, dev)
+        for month, group in keys.groupby(PERIOD)
+    ], verify_integrity=True).loc[keys.index]
+    extra.to_parquet(CACHE / "pressure.parquet")
+    save(CACHE / "features.json", dict(profile=profile,
+                                       source=fingerprint(SRC / "v3", SERVICE)))
+    print("Matriz y señales v3 preparadas", flush=True)
+
+
+def register(tracker, run):
+    record, folder = tracker.candidate(run)
+    versions = tracker.client.search_model_versions(f"name = '{REGISTRY}'")
+    existing = [item for item in versions if item.run_id == run]
+    if existing:
+        require(len(existing) == 1 and str(existing[0].version) == "3",
+                "La versión v3 ya existe con otro modelo.")
+        return
+    require(not any(str(item.version) == "3" for item in versions),
+            "Ya existe una versión 3 distinta.")
+    item = tracker.client.create_model_version(
+        REGISTRY, folder.as_uri(), run_id=run,
+        tags={"candidate": record.data.params["candidate"], "purpose": "pressure-v3"})
+    require(str(item.version) == "3", "Versión inesperada.")
+
+
+def fit():
+    """Ajustar agosto–diciembre y generar la entrega de enero."""
+    prepare()
+    config, threshold = candidate()
+    keys = pd.read_parquet(CACHE / "keys.parquet")
+    base_matrix = pd.read_parquet(CACHE / "base.parquet")
+    extra = pd.read_parquet(CACHE / "pressure.parquet")
+    x = base_matrix.join(extra[FIELDS_PRESSURE])
+    validate(config, list(x))
+    fit_mask = keys[PERIOD].between("202308", "202312")
+    require(fit_mask.sum() == 568251 and keys.loc[fit_mask, TARGET].notna().all(),
+            "Población de reajuste incompatible.")
+    model = estimator(config)
+    model.set_params(n_jobs=4)
+    model.fit(x.loc[fit_mask], keys.loc[fit_mask, TARGET].astype(int))
+    data = resolve(config["dataset"])
+    tracker = Tracker(DB, EXPERIMENTS["pressure013"])
+    state = OUT / "fit.json"
+    if not state.exists():
+        with tracker.start("v3") as run:
+            tracker.client.set_tag(run, "feature", "013")
+            tracker.client.set_tag(run, "mlflow.runName", "v3 · lightgbm47")
+            tracker.client.log_dict(run, config, "recipe.json")
+            tracker.client.log_dict(run, dict(columns=list(x), family=FIELDS_PRESSURE),
+                                    "design.json")
+            tracker.client.log_param(run, "threshold", threshold)
+            tracker.client.log_param(run, "fit_period", "202308–202312")
+            loaded = tracker.save(run, model, data, threshold)
+            oot = keys[PERIOD].eq("202401")
+            scores = loaded.predict_proba(x.loc[oot])[:, 1]
+            require(np.array_equal(scores, model.predict_proba(x.loc[oot])[:, 1]),
+                    "La recarga cambió las probabilidades.")
+            meta = read(tracker.candidate(run)[1] / "metadata.json")
+            save(state, dict(run=run, candidate=meta, script=fingerprint(SRC / "v3", SERVICE),
+                             threshold=threshold, source=CURRENT.name))
+    result = read(state)
+    require(result["script"] == fingerprint(SRC / "v3", SERVICE)
+            and result["source"] == CURRENT.name, "Cambió el comando v3.")
+    run = result["run"]
+    register(tracker, run)
+    model, meta = tracker.frozen(3)
+    require(meta == result["candidate"] and meta["threshold"] == threshold,
+            "El modelo v3 cambió.")
+    csv = OUT / "resultado_prueba.csv"
+    receipt = OUT / "delivery.json"
+    if not receipt.exists():
+        paths = read(CACHE / "inputs.json")["paths"]
+        template = read_targets(Path(paths["oot"]), SPLITS["oot"], Path(paths["template"]))
+        oot = keys[PERIOD].eq("202401")
+        require(template.ID.tolist() == keys.loc[oot, "ID"].tolist(),
+                "El orden de enero cambió.")
+        scores = model.predict_proba(x.loc[oot])[:, 1]
+        delivery = v1["submission"](template.ID, scores, threshold, csv)
+        delivery.update(model_version="3", source_run=run, threshold=threshold,
+                        candidate=digest(meta),
+                        comparison={
+                            "v1": refit["compare_delivery"](
+                                ROOT / "reports/005-optimizacion/final/resultado_prueba.csv", csv),
+                            "v2": refit["compare_delivery"](
+                                ROOT / "reports/005-optimizacion/refit-v2/resultado_prueba.csv", csv),
+                        })
+        save(receipt, delivery)
+    manifest = read(receipt)
+    require(manifest["source_run"] == run
+            and manifest["sha256"] == fingerprint(csv, OUT)["sha256"],
+            "La entrega v3 cambió.")
+    tracker.client.log_dict(run, manifest, "delivery.json")
+    print(manifest)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--prepare", action="store_true")
+    args = parser.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    with v1["exclusive"](OUT):
+        if args.prepare:
+            prepare()
+        else:
+            fit()
+
+
+if __name__ == "__main__":
+    main()

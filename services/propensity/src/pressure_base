@@ -1,0 +1,81 @@
+"""Reconstrucción de la 006 sin modificar sus artefactos."""
+from pathlib import Path
+from runpy import run_path
+import sys
+
+import numpy as np
+import pandas as pd
+
+from evaluation.optimization import read, save
+from shared.provenance import SERVICE, fingerprint
+from shared.schema import PERIOD, TARGET
+from tracking.local import EXPERIMENTS, Tracker
+from validation.analysis import read_split
+
+SRC = SERVICE / "src"
+diag = run_path(str(SRC / "error_analysis"))
+old = run_path(str(SRC / "evaluation/challengers"))
+prior = diag["OUT"] / "a56e0e6d9758414e8a929f62524e4bda"
+
+
+class ArchivedTracker(Tracker):
+    """Validar el inventario congelado antes de cargar el artefacto local de v1."""
+    def load(self, run):
+        from zipfile import ZipFile
+        import joblib
+        from pipelines.cache import digest
+        from shared.provenance import code_hashes
+
+        record, folder = self.candidate(run)
+        info = read(folder / "metadata.json")
+        frozen = read(diag["BASE"] / "freeze.json")
+        archive = diag["BASE"] / "source.zip"
+        model = folder / "pipeline.joblib"
+        if (fingerprint(archive, archive.parent) != frozen["archive"] or info != frozen["candidate"]
+                or record.data.params["candidate"] != digest(info)
+                or fingerprint(model, folder)["sha256"] != info["sha256"]):
+            raise ValueError("Artefacto incompatible.")
+        with ZipFile(archive) as z:
+            names = sorted(n for n in z.namelist() if n.startswith("src/") and n.endswith(".py"))
+            if (any((SERVICE / n).read_bytes() != z.read(n) for n in names)
+                    or digest(code_hashes(*(n[4:] for n in names))) != info["code"]):
+                raise ValueError("Inventario original incompatible.")
+        return joblib.load(model), info
+
+
+def main(work):
+    tracker = ArchivedTracker(diag["DB"], EXPERIMENTS["pressure013"])
+    data, paths, frozen, model = diag["inputs"](tracker)
+    manifest = read(prior / "manifest.json")
+    if manifest["recipe"] != frozen["recipe"] or any(
+            fingerprint(SERVICE / f["file"], SERVICE) != f for f in manifest["source"]):
+        raise ValueError("La receta o el código de 006 cambió.")
+    frames = [read_split(data.directory, data.manifest, role) for role in ("train", "validation")]
+    frames.append(diag["v1"]["test_frame"](data))
+    if [diag["key_digest"](f) for f in frames] != manifest["keys"][1:]:
+        raise ValueError("Población distinta.")
+    print("Fuentes y población verificadas", flush=True)
+    matrices = diag["v1"]["enrich"](frames, paths, data.columns)
+    for f, x in zip(frames[1:], matrices[1:], strict=True):
+        diag["verify"](f, diag["v1"]["predict"](model, x), frozen, f[PERIOD].iloc[0])
+    keys = pd.concat([f[["ID", PERIOD, TARGET]] for f in frames], ignore_index=True)
+    x = pd.concat(matrices, ignore_index=True)
+    del frames, matrices, model
+    events = diag["events"](paths["development"], keys)
+    train = np.flatnonzero(keys[PERIOD] < "202311")
+    print("V1 verificada", flush=True)
+    extra = run_path(str(SRC / "preparation/dynamics"))["signals"](keys, x, events, paths["history"])
+    recipe = manifest["recipe"]
+    base = old["encode"](data, recipe, x, keys, keys[TARGET], train, manifest["run"])
+    matrix = base.join(extra.loc[:, extra.iloc[train].notna().any()].astype(float))
+    if len(matrix.columns) != 31:
+        raise ValueError("Esquema distinto.")
+    keys.join(events[["accepted", "known", "interest"]]).to_parquet(work / "keys.parquet")
+    matrix.to_parquet(work / "base.parquet")
+    save(work / "inputs.json", dict(paths={k: str(paths[k]) for k in ("history", "development")},
+                                    base=fingerprint(SRC / "pressure_base", SERVICE),
+                                    prior=manifest["run"], keys=manifest["keys"][1:]))
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

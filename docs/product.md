@@ -88,3 +88,10 @@
 - La respuesta identifica el periodo servido. El operador puede reconstruir una consulta por su identificador. [Contrato y aceptación](../specs/007-consulta-obligaciones-propension/spec.md).
 
 - Si conoce un número actual u original, el agente puede pedir la propensión directamente. Ante varias coincidencias recibe referencias para aclarar cuál desea el cliente.
+
+## Presión financiera y aceptación · 013
+
+- [Alcance experimental](../specs/013-optimizacion-final-propension/spec.md) · Evaluar si un cambio de cuota frente a lo habitual o una carga alta respecto al ingreso estimado aporta información adicional al historial de pagos.
+- El 50 % delimita un contraste descriptivo. No determina elegibilidad ni capacidad de pago. La aceptación explícita entre ofertas conocidas y la etiqueta suministrada tienen denominadores distintos.
+- Mantener la referencia de la 006 si las mejoras no se sostienen en ambos meses. Cualquier entrega nueva exige acreditar disponibilidad y unidades de las fuentes.
+- La familia `aumento` añadió crecimiento de cuota, relación con la mediana, salto frente al promedio y capacidad de pago. `lightgbm47` ganó en noviembre y diciembre frente a la combinada. La entrega v3 local conserva esa selección, pero la disponibilidad efectiva de las entradas sigue pendiente.
