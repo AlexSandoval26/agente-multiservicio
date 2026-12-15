@@ -68,7 +68,9 @@ def check(agent, mcp, customer, cutoff):
     assert opening["modelo_score"] == "1" and opening["periodo"] == "2024-01"
     assert opening["opcion"] is None and opening["elegibilidad"] == "sin_verificar"
     sondeo = gradio(agent, "iniciar_sesion", ["Proactivo", customer], session)[1]
-    assert "revisar opciones de pago" in json.dumps(sondeo)
+    opening_text = json.dumps(sondeo, ensure_ascii=False)
+    assert "oportunidad para revisar opciones de pago" in opening_text and "Me autorizas" in opening_text
+    assert "preaprobada" not in opening_text and "cuota" not in opening_text
     declined = gradio(agent, "enviar", ["No gracias", sondeo, None], session)
     assert declined[0]["interactive"] is False
 

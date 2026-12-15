@@ -67,7 +67,9 @@ def main():
         typed_opening = {"id": uuid4().hex, "cliente": "100008"}
         typed_proactive = client.post("/conversaciones/proactivas", json=typed_opening).raise_for_status().json()
         assert typed_proactive["estado"] == "sondeo_abierto" and "0075" in typed_proactive["respuesta"]
-        assert "preaprobada para reducir la cuota" in typed_proactive["respuesta"]
+        opening_text = typed_proactive["respuesta"]
+        assert "opción de pago preaprobada" in opening_text and "Me autorizas" in opening_text
+        assert not any(value in opening_text for value in ("50000", "65000", "cuota", "op_demo"))
         assert client.post("/conversaciones/proactivas", json={"id": uuid4().hex, "cliente": "ajeno"}).status_code == 404
         missing = client.post(start_url, json={"data": ["Proactivo", "ajeno"], "session_hash": typed_profile})
         missing.raise_for_status()

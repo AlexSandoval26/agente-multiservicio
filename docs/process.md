@@ -164,3 +164,9 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - El registro del incidente mostró que «Si transladame» quedó fuera de alcance por el clasificador local. MCP devolvió contexto y elegibilidad sin verificar. La sesión quedó abierta y sin comprobante.
 - El nodo de orientación usa ahora OpenRouter con mensaje redactado, estados recientes y posiciones. LangGraph controla la autorización, el traslado y el cierre. Las ofertas siguen sujetas a evidencia de elegibilidad.
 - Nemotron gratuito interpretó la frase del incidente en la prueba de Gradio con un cliente sintético. Se verificaron dos aceptaciones con comprobante, una negativa, una ambigüedad y un intento de manipulación. [Evidencia](../specs/008-agente-conversacional/tasks.md#validar-openrouter-en-gradio)
+
+## 008 · Mensaje de apertura proactiva
+
+- La apertura usa el tipo de obligación disponible y sus últimos cuatro dígitos. Si MCP confirma una opción, el mensaje incluye su estado y explica qué puede revisar el gestor. El chat omite los importes, las comparaciones de cuota y los códigos internos.
+- Con elegibilidad sin verificar, la apertura invita a revisar las alternativas disponibles y pide autorización expresa para el traslado. El contexto disponible queda en el comprobante local.
+- Pasaron 13 pruebas de conversación. Los recorridos de Gradio verificaron la [opción preaprobada sintética](../reports/008-agente-conversacional/sondeo-apertura-e2e.json) y el [sondeo histórico con OpenRouter](../reports/008-agente-conversacional/sondeo-apertura-historico.json).

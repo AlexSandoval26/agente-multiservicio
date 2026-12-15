@@ -46,9 +46,9 @@ def assess_opening(accounts, customer, threshold):
         return dict(result, motivo="empate_sin_criterio")
     obligation, eligibility = preferred[0]
     selected = obligation["obligacion_id"]
-    label = f"la obligación terminada en {obligation['numero'][-4:]}"
-    if obligation.get("producto") == "ROTATIVOS":
-        label = f"la obligación de crédito rotativo terminada en {obligation['numero'][-4:]}"
+    product = (obligation.get("producto") or "").upper()
+    description = {"ROTATIVOS": "crédito rotativo terminado", "TARJETA": "tarjeta terminada"}
+    label = f"tu {description.get(product, 'obligación terminada')} en {obligation['numero'][-4:]}"
     options = eligibility.get("opciones", []) if eligibility["estado"] == "vigente" else []
     antecedents = [item for item in obligation.get("antecedentes", [])
                    if item["exposicion"] == "confirmada" and item.get("opcion")]
@@ -56,18 +56,17 @@ def assess_opening(accounts, customer, threshold):
     offer = options[0]["id"] if len(options) == 1 else None
     if offer:
         option = Option.model_validate(options[0])
-        reduces = option.cuota_referencia is not None and option.cuota < option.cuota_referencia
-        if option.preaprobada and reduces:
-            opening = (f"Tienes una opción preaprobada para reducir la cuota de {label}. "
-                       "¿Quieres que te transfiera a un gestor para saber más?")
-        else:
-            opening = f"Hay una opción de pago vigente para {label}. ¿Quieres que traslade el chat a un gestor para saber más?"
+        qualifier = "preaprobada" if option.preaprobada else "vigente"
+        opening = (f"Hola. Identificamos una opción de pago {qualifier} para {label}. "
+                   "Un gestor puede explicarte en qué consiste, sus condiciones y los pasos a seguir si decides continuar.")
     elif len(antecedents) == 1:
         offer = antecedents[0]["opcion"]
-        opening = (f"Antes hablamos de la opción {offer} para {label}. "
-                   "¿Quieres que traslade el chat a un gestor para revisar si sigue disponible?")
+        opening = (f"Hola. Podemos retomar una opción de pago que ya conversamos para {label}. "
+                   "Un gestor puede confirmar si sigue disponible y explicarte sus condiciones.")
     else:
-        opening = f"¿Quieres que traslade el chat a un gestor para revisar opciones de pago para {label}?"
+        opening = (f"Hola. Identificamos una oportunidad para revisar opciones de pago para {label}. "
+                   "Un gestor puede confirmar qué alternativas están disponibles para ti y explicarte sus condiciones.")
+    opening += " ¿Me autorizas a trasladar este chat a un gestor para que te ayude?"
     for item in result["obligaciones"]:
         if item["motivo"] == "candidata":
             item["motivo"] = "priorizada" if item["obligacion_id"] == selected else "menor_propension"

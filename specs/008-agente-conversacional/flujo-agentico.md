@@ -83,7 +83,7 @@ flowchart LR
 
 ### Apertura y traslado a un gestor
 
-1. El agente prioriza una obligación y abre el sondeo si corresponde. El mensaje identifica la obligación de forma enmascarada y pregunta si el cliente autoriza trasladar el chat. Las condiciones concretas requieren una opción vigente respaldada por MCP.
+1. El agente prioriza una obligación y abre el sondeo si corresponde. El saludo identifica la obligación de forma enmascarada, explica qué puede revisar el gestor y pide autorización para trasladar el chat. La apertura anuncia una opción vigente o preaprobada solo si MCP respalda ese estado. Omite importes, comparaciones de cuota y códigos internos.
 2. El nodo de orientación envía a OpenRouter el mensaje redactado y el estado de la solicitud. LangGraph valida la acción propuesta. Una aceptación clara permite registrar el traslado local del contexto. Un mensaje que solo muestra interés o resulta ambiguo recibe una pregunta de confirmación.
 3. Con comprobante, el agente confirma el traslado y bloquea la conversación. El rechazo cierra el sondeo. Un fallo del modelo o del traslado mantiene el chat abierto para reintentar.
 
