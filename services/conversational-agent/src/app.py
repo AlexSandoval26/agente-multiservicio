@@ -10,11 +10,11 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, StringConstraints
 from typing import Annotated
 
-from adapters.mcp_accounts import MCPAccounts
+from adapters.mcp_accounts import ContextUnavailable, MCPAccounts
 from adapters.synthetic import DEFAULT_CASE_ID, SERVICE, SUPPORTED_CASES, SyntheticAccounts, evaluation_case
 from conversation.flow import build_flow
 from conversation.store import Conversations, TurnConflict
-from models.intent import Intent, openrouter
+from models.intent import demo_interpret, openrouter
 
 DEFAULT_DB = SERVICE.parents[1] / "reports/008-agente-conversacional/conversaciones.sqlite"
 
@@ -24,19 +24,42 @@ class Message(BaseModel):
     mensaje: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-def create_store(path, interpret, *, case=None, accounts=None):
+def create_store(path, interpret, *, case=None, accounts=None, require_model=False):
     if accounts is None:
         accounts = SyntheticAccounts(case)
-    return Conversations(path, accounts, build_flow(accounts, interpret))
+    return Conversations(path, accounts, build_flow(accounts, interpret, require_model=require_model))
 
 
-class Opening(BaseModel):
+class ProfileSelection(BaseModel):
+    cliente: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] | None = None
+
+
+class Opening(ProfileSelection):
     id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
-def create_app(store, *, demo=False, scenarios=None, proactive=None, cutoff=0.7):
+def create_app(store, *, demo=False, scenarios=None, proactive=None, profiles=None, mcp_store=None, cutoff=0.7):
     api = FastAPI(title="Gestión de cobranza")
     scenarios = scenarios or {}
+    profiles = dict(profiles or {})
+    if proactive is not None:
+        profiles.setdefault(proactive.accounts.customer, proactive)
+
+    def choose_profile(customer):
+        if customer is None:
+            return proactive
+        selected = profiles.get(customer)
+        if selected is not None:
+            return selected
+        if mcp_store is None:
+            raise HTTPException(404, "Perfil sintético no disponible")
+        try:
+            snapshot = mcp_store.accounts.overview(customer)
+        except ContextUnavailable:
+            raise HTTPException(503, "MCP no devolvió un lote sintético disponible") from None
+        if not snapshot.get("obligaciones"):
+            raise HTTPException(404, "El ID no tiene obligaciones en el lote sintético de MCP")
+        return mcp_store
 
     @api.post("/escenarios/{case}/conversaciones", status_code=201)
     def start_case(case: str):
@@ -47,32 +70,39 @@ def create_app(store, *, demo=False, scenarios=None, proactive=None, cutoff=0.7)
 
     @api.post("/conversaciones/proactivas", status_code=201)
     def start_proactive(opening: Opening):
-        if proactive is None:
+        selected = choose_profile(opening.cliente)
+        if selected is None:
             raise HTTPException(503, "Demostración proactiva no configurada")
         try:
-            return proactive.open_proactive(opening.id, cutoff)
+            return selected.open_proactive(opening.id, cutoff, opening.cliente)
+        except TurnConflict as error:
+            raise HTTPException(409, str(error)) from None
         except sqlite3.OperationalError:
             raise HTTPException(503, "El servicio de conversación no está disponible") from None
 
     @api.post("/revisiones/proactivas", status_code=201)
     def review_proactive(review: Opening):
-        if proactive is None:
+        selected = choose_profile(review.cliente)
+        if selected is None:
             raise HTTPException(503, "Demostración proactiva no configurada")
         try:
-            return proactive.review_proactive(review.id, cutoff)
+            return selected.review_proactive(review.id, cutoff, review.cliente)
+        except TurnConflict as error:
+            raise HTTPException(409, str(error)) from None
         except sqlite3.OperationalError:
             raise HTTPException(503, "El servicio de conversación no está disponible") from None
 
     @api.post("/conversaciones", status_code=201)
-    def start():
-        return {"conversacion": store.start()}
+    def start(selection: ProfileSelection | None = None):
+        selected = choose_profile(selection.cliente) if selection and selection.cliente else store
+        return {"conversacion": selected.start(selection.cliente if selection else None)}
 
     @api.post("/conversaciones/{session}/turnos")
     def turn(session: str, message: Message):
         try:
-            candidates = [store, *scenarios.values()]
-            if proactive is not None:
-                candidates.append(proactive)
+            candidates = [store, *scenarios.values(), *profiles.values()]
+            if mcp_store is not None:
+                candidates.append(mcp_store)
             for candidate in candidates:
                 if candidate.owns(session):
                     return candidate.turn(session, message.id, message.mensaje)
@@ -96,78 +126,99 @@ def create_app(store, *, demo=False, scenarios=None, proactive=None, cutoff=0.7)
             response.raise_for_status()
             return response.json()
 
-    async def start_demo():
-        result = await call("/conversaciones")
-        return result["conversacion"], [], gr.update(value="", interactive=True), gr.update(interactive=True)
+    async def start_call(path, payload=None):
+        try:
+            return await call(path, payload)
+        except httpx.HTTPStatusError as error:
+            detail = error.response.json().get("detail")
+            raise gr.Error(detail if isinstance(detail, str) else "No se pudo iniciar la sesión.") from None
 
-    async def start_case_demo(case):
-        result = await call(f"/escenarios/{case}/conversaciones")
-        return result["conversacion"], [], gr.update(value="", interactive=True), gr.update(interactive=True)
+    labels = {
+        "sintetico_sondeo": "Cliente de prueba · varias obligaciones",
+        "sintetico_sin_sondeo": "Cliente de prueba · score bajo",
+    }
+    mcp_choices = [(labels.get(customer, customer), customer) for customer in profiles]
+    reactive = [("Consulta de saldo · dos tarjetas", DEFAULT_CASE_ID), *mcp_choices, *scenarios.keys()]
+    modes = ["Reactivo", "Proactivo"] if profiles or mcp_store is not None else ["Reactivo"]
 
-    async def start_proactive_demo():
-        result = await call("/conversaciones/proactivas", {"id": uuid4().hex})
-        history = [{"role": "assistant", "content": result["respuesta"]}] if result["respuesta"] else []
-        status = "El agente abrió el sondeo." if history else "El agente se abstuvo. Puedes iniciar una consulta."
-        return result["conversacion"], history, gr.update(value="", interactive=True), status, gr.update(interactive=True)
+    def chat_reset():
+        return None, [], gr.update(value="", interactive=False), gr.update(interactive=False), ""
+
+    def mode_changed(mode):
+        choices = mcp_choices if mode == "Proactivo" else reactive if mode == "Reactivo" else []
+        return (gr.update(choices=choices, value=None, interactive=mode in modes),
+                gr.update(interactive=False), *chat_reset())
+
+    def profile_changed(profile):
+        return gr.update(interactive=bool(profile)), *chat_reset()
+
+    async def start_demo(mode, profile):
+        profile = (profile or "").strip()
+        if not profile or mode not in modes:
+            raise gr.Error("Selecciona la modalidad y un perfil sintético.")
+        if mode == "Proactivo":
+            result = await start_call("/conversaciones/proactivas", {"id": uuid4().hex, "cliente": profile})
+            history = [{"role": "assistant", "content": result["respuesta"]}] if result["respuesta"] else []
+            descriptions = {
+                "contexto_indisponible": "MCP no devolvió contexto sintético disponible. Puedes iniciar una consulta.",
+                "elegibilidad_indisponible": "No se pudo verificar la elegibilidad. Puedes iniciar una consulta.",
+                "sin_candidatas": "Ninguna obligación pasó el filtro de sondeo. Puedes iniciar una consulta.",
+                "empate_sin_criterio": "La prioridad quedó pendiente de revisión. Puedes iniciar una consulta.",
+            }
+            status = "El agente abrió el sondeo." if history else descriptions.get(
+                result.get("motivo"), "El agente se abstuvo. Puedes iniciar una consulta.",
+            )
+        else:
+            if profile == DEFAULT_CASE_ID:
+                result = await start_call("/conversaciones")
+            elif profile in scenarios:
+                result = await start_call(f"/escenarios/{profile}/conversaciones")
+            else:
+                result = await start_call("/conversaciones", {"cliente": profile})
+            history, status = [], "Escribe una pregunta para iniciar la conversación."
+        return result["conversacion"], history, gr.update(value="", interactive=True), gr.update(interactive=True), status
 
     async def send_demo(message, history, session):
         if not message.strip():
-            return gr.update(value=""), history, session, gr.update()
+            return gr.update(value=""), history, session, gr.update(), gr.update()
         if session is None:
-            result = await call("/conversaciones")
-            session = result["conversacion"]
+            raise gr.Error("Primero inicia una sesión con la modalidad y el perfil elegidos.")
         try:
             result = await call(f"/conversaciones/{session}/turnos", {"id": uuid4().hex, "mensaje": message})
         except httpx.HTTPStatusError as error:
             if error.response.status_code == 409:
-                raise gr.Error("Esta gestión está cerrada. Puedes iniciar otra conversación.") from None
+                raise gr.Error("Esta gestión está cerrada. Puedes iniciar otra sesión.") from None
             raise gr.Error("No se pudo enviar el mensaje.") from None
         active = not result.get("sesion_cerrada", result["estado"] in {"transferencia_recibida", "sondeo_rechazado"})
+        status = "" if active else "Sesión del agente cerrada."
+        model = result.get("modelo", {})
+        if model.get("estado_http") == 429:
+            status = ("OpenRouter reportó un límite de uso. Se usó la interpretación local."
+                      if model.get("respaldo_local") else "OpenRouter reportó un límite de uso. Puedes reintentar.")
         return (gr.update(value="", interactive=active),
                 [*history, {"role": "user", "content": message}, {"role": "assistant", "content": result["respuesta"]}],
-                session, gr.update(interactive=active))
+                session, gr.update(interactive=active), status)
 
     with gr.Blocks(title="Gestión de cobranza", analytics_enabled=False) as interface:
-        gr.Markdown("# Gestión de cobranza\nDemostración con datos sintéticos.")
+        gr.Markdown("# Gestión de cobranza\nDemostración con perfiles sintéticos.")
         session = gr.State()
-        reset = gr.Button("Nueva conversación")
+        with gr.Row():
+            mode = gr.Radio(choices=modes, label="Modalidad")
+            profile = gr.Dropdown(choices=reactive, value=None, label="ID del cliente", interactive=False,
+                                  allow_custom_value=True)
+        start_button = gr.Button("Iniciar sesión", interactive=False)
+        status = gr.Markdown("")
         chat = gr.Chatbot(label="Conversación")
-        message = gr.Textbox(label="Mensaje", placeholder="¿Cuánto debo en mi tarjeta?")
-        send = gr.Button("Enviar", variant="primary")
-        reset.click(start_demo, outputs=[session, chat, message, send], api_name="nueva_conversacion")
-        if scenarios:
-            case = gr.Dropdown(choices=list(scenarios), value=next(iter(scenarios)), label="Caso reactivo")
-            gr.Button("Iniciar caso").click(start_case_demo, [case], [session, chat, message, send])
-        if proactive is not None:
-            status = gr.Markdown("")
-            gr.Button("Evaluar sondeo proactivo").click(
-                start_proactive_demo, outputs=[session, chat, message, status, send], api_name="sondeo_proactivo",
-            )
+        message = gr.Textbox(label="Mensaje", placeholder="¿Cuánto debo en mi tarjeta?", interactive=False)
+        send = gr.Button("Enviar", variant="primary", interactive=False)
+        outputs = [session, chat, message, send, status]
+        mode.input(mode_changed, mode, [profile, start_button, *outputs], concurrency_id="sesion")
+        profile.input(profile_changed, profile, [start_button, *outputs], concurrency_id="sesion")
+        start_button.click(start_demo, [mode, profile], outputs, api_name="iniciar_sesion", concurrency_id="sesion")
         for trigger, name in ((send.click, "enviar"), (message.submit, "enviar_mensaje")):
-            trigger(send_demo, [message, chat, session], [message, chat, session, send], api_name=name)
+            trigger(send_demo, [message, chat, session], [message, chat, session, send, status],
+                    api_name=name, concurrency_id="sesion")
     return gr.mount_gradio_app(api, interface, path="/demo", show_error=False)
-
-
-def demo_interpret(message, choices, selected):
-    """Clasificador local para demostrar las rutas sin depender de la cuota del proveedor."""
-    text = message.casefold().strip().strip("¿?¡!. ")
-    positions = {"primera": 1, "segunda": 2, "tercera": 3}
-    words = set(text.split())
-    position = next((value for word, value in positions.items() if word in words), None)
-    action = "otra"
-    if text in {"sí", "si", "acepto", "sí autorizo", "autorizo"}:
-        action = "aceptar_traslado"
-    elif text in {"no", "no gracias", "no me interesa"}:
-        action = "rechazar"
-    elif position:
-        action = "seleccionar"
-    elif "cuota más baja" in text or "menor cuota" in text:
-        action = "menor_cuota"
-    elif {"negociar", "opciones", "acuerdo", "opción", "alternativas"} & words:
-        action = "negociar"
-    elif {"saldo", "debo", "deuda"} & words:
-        action = "consultar_saldo"
-    return Intent(accion=action, posicion=position), {"modelo_solicitado": "simulado"}
 
 
 def app():
@@ -176,11 +227,17 @@ def app():
     scenarios = {case: create_store(path.with_name(f"{path.stem}-{case}.sqlite"), interpret, case=evaluation_case(case))
                  for case in SUPPORTED_CASES if case != DEFAULT_CASE_ID}
     url = os.environ.get("AGENT_DEMO_MCP")
-    proactive = None
+    profiles = {}
+    mcp_store = None
     if url:
-        accounts = MCPAccounts(url, "sintetico_sondeo", os.environ.get("AGENT_DEMO_DATE", "2024-01-15"))
-        proactive = create_store(path.with_name(f"{path.stem}-proactivo.sqlite"), interpret, accounts=accounts)
+        day = os.environ.get("AGENT_DEMO_DATE", "2024-01-15")
+        mcp_store = create_store(path.with_name(f"{path.stem}-mcp.sqlite"), interpret,
+                                 accounts=MCPAccounts(url, None, day))
+        for customer, suffix in (("sintetico_sondeo", "proactivo"), ("sintetico_sin_sondeo", "sin-sondeo")):
+            accounts = MCPAccounts(url, customer, day)
+            profiles[customer] = create_store(path.with_name(f"{path.stem}-{suffix}.sqlite"), interpret, accounts=accounts)
     cutoff = float(os.environ.get("AGENT_DEMO_CUTOFF", "0.7"))
     if not 0 <= cutoff <= 1:
         raise ValueError("El corte de sondeo sintético debe pertenecer a [0,1].")
-    return create_app(create_store(path, interpret), demo=True, scenarios=scenarios, proactive=proactive, cutoff=cutoff)
+    return create_app(create_store(path, interpret), demo=True, scenarios=scenarios, profiles=profiles,
+                      proactive=profiles.get("sintetico_sondeo"), mcp_store=mcp_store, cutoff=cutoff)

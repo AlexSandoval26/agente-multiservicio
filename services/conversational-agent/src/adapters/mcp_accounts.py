@@ -18,8 +18,6 @@ class MCPAccounts:
         parsed = urlsplit(url)
         if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("La demostración MCP usa un servicio en localhost.")
-        if not customer.startswith("sintetico_"):
-            raise ValueError("La demostración requiere un cliente sintético.")
         self.url, self.customer, self.day = url, customer, day
 
     async def _call(self, tool, arguments):
@@ -45,7 +43,7 @@ class MCPAccounts:
             raise ContextUnavailable("Contexto MCP sintético indisponible.") from None
 
     def overview(self, customer):
-        if customer != self.customer:
+        if not customer or (self.customer is not None and customer != self.customer):
             return {"obligaciones": []}
         return self.call("consultar_contexto_cobranza", {"cliente": customer, "periodo": self.day[:7]})
 
@@ -54,7 +52,7 @@ class MCPAccounts:
 
     def eligibility(self, customer, reference):
         # El servidor vincula la referencia al cliente. El grafo usa una referencia de su listado.
-        if customer != self.customer:
+        if not customer or (self.customer is not None and customer != self.customer):
             return {"estado": "sin_verificar"}
         try:
             result = self.call("consultar_elegibilidad", {

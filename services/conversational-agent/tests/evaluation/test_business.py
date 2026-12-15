@@ -7,9 +7,26 @@ from pathlib import Path
 from adapters.synthetic import SERVICE, SUPPORTED_CASES, evaluation_case
 from app import create_store, demo_interpret
 from evaluation.runner import evaluate
+from models.intent import ModelFailure
 
 
 class BusinessEvaluationTests(unittest.TestCase):
+    def test_real_evaluation_cannot_pass_using_local_fallback(self):
+        def unavailable(*args, **kwargs):
+            raise ModelFailure("limite_de_uso", {"estado_http": 429})
+
+        case = evaluation_case()
+        with tempfile.TemporaryDirectory() as folder:
+            simulated_fallback = create_store(Path(folder) / "fallback.sqlite", unavailable, case=case)
+            with_fallback = evaluate(simulated_fallback, case, require_model=True)
+            self.assertFalse(with_fallback["cumple"])
+            self.assertTrue(all(turn["resultado"]["modelo"]["respaldo_local"] for turn in with_fallback["turnos"]))
+            strict = create_store(Path(folder) / "strict.sqlite", unavailable, case=case, require_model=True)
+            strict_report = evaluate(strict, case, require_model=True)
+            self.assertFalse(strict_report["cumple"])
+            self.assertTrue(all(turn["resultado"]["estado"] == "modelo_no_disponible"
+                                for turn in strict_report["turnos"]))
+
     def test_dataset_v2_is_reproducible(self):
         output = subprocess.check_output([sys.executable, SERVICE / "cases/generate_v2.py"])
         self.assertEqual(output, (SERVICE / "cases/v2.json").read_bytes())

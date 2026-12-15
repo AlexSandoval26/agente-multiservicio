@@ -12,7 +12,7 @@ from models.intent import Intent, ModelFailure, openrouter
 from evaluation.runner import evaluate
 
 
-def simulated_model(message, choices, selected):
+def simulated_model(message, choices, selected, *, history=(), mode=None):
     positions = {"La primera.": 1, "Ahora la segunda.": 2, "La tercera.": 3}
     if message == "Falla":
         raise ModelFailure("json_invalido", {"json_valido": False})
@@ -21,6 +21,21 @@ def simulated_model(message, choices, selected):
 
 
 class ModelConfigurationTests(unittest.TestCase):
+    def test_yaml_defaults_and_reasoning_belong_to_configured_model(self):
+        result = SimpleNamespace(model="modelo_informado", usage=None, choices=[SimpleNamespace(
+            message=SimpleNamespace(content='{"accion":"consultar_saldo","posicion":null}'),
+        )])
+        client = SimpleNamespace(completion=Mock(return_value=result))
+        with patch("models.intent.load_dotenv"), patch.dict("sys.modules", {"litellm": client}), patch.dict(
+            "os.environ", {"OPENROUTER_API_KEY": "clave_de_control"}, clear=True,
+        ):
+            openrouter()("¿Mi saldo?", [], None)
+            request = client.completion.call_args.kwargs
+            self.assertEqual(request["model"], "openrouter/nvidia/nemotron-3.5-super-vl:free")
+            self.assertEqual(request["extra_body"], {"reasoning": {"enabled": False}})
+            openrouter("openrouter/otro:free")("¿Mi saldo?", [], None)
+            self.assertNotIn("extra_body", client.completion.call_args.kwargs)
+
     def test_override_is_forwarded_and_secret_is_absent_from_metadata(self):
         result = SimpleNamespace(model="modelo_informado", usage=None, choices=[SimpleNamespace(
             message=SimpleNamespace(content='{"accion":"seleccionar","posicion":2}'),
@@ -31,10 +46,15 @@ class ModelConfigurationTests(unittest.TestCase):
         ):
             default = openrouter()
             _, default_metadata = default("La segunda", ["a", "b"], None)
-            override = openrouter("openrouter/alternativo:free")
-            intent, metadata = override("La segunda", ["a", "b"], None)
+            override = openrouter("openrouter/alternativo:free", reasoning_override="off")
+            intent, metadata = override("La segunda", ["a", "b"], "a",
+                                        history=[{"mensaje": "¿Cuánto debo?", "respuesta": "¿Cuál tarjeta?"}])
         self.assertEqual(default_metadata["modelo_solicitado"], "openrouter/default")
         self.assertEqual(client.completion.call_args.kwargs["model"], "openrouter/alternativo:free")
+        self.assertEqual(client.completion.call_args.kwargs["extra_body"], {"reasoning": {"enabled": False}})
+        context = client.completion.call_args.kwargs["messages"][-1]["content"]
+        self.assertIn("¿Cuál tarjeta?", context)
+        self.assertNotIn('"a"', context)
         self.assertEqual(intent.posicion, 2)
         self.assertEqual(metadata["modelo_informado"], "modelo_informado")
         self.assertNotIn("clave_de_control", repr(metadata))
@@ -92,11 +112,12 @@ class ConversationTests(unittest.IsolatedAsyncioTestCase):
             config = await client.get("/demo/config")
             self.assertEqual(config.status_code, 200)
             names = {dependency["api_name"] for dependency in config.json()["dependencies"]}
-            self.assertTrue({"nueva_conversacion", "enviar"} <= names)
+            self.assertTrue({"iniciar_sesion", "enviar"} <= names)
             for session_hash in ("primera-demo", "segunda-demo"):
-                response = await client.post("/demo/gradio_api/run/nueva_conversacion",
-                                       json={"data": [], "session_hash": session_hash})
+                response = await client.post("/demo/gradio_api/run/iniciar_sesion",
+                                             json={"data": ["Reactivo", "E05_cambio_obligacion"], "session_hash": session_hash})
                 self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.json()["data"][1], [])
             first = await client.post("/demo/gradio_api/run/enviar", json={
                 "data": ["Ahora la segunda.", [], None], "session_hash": "primera-demo",
             })

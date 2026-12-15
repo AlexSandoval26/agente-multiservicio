@@ -33,7 +33,7 @@ def verify_answer(case, turn, result):
     ]
 
 
-def evaluate(store, case):
+def evaluate(store, case, *, require_model=False):
     session = store.start()
     reports = []
     for turn in case["turnos"]:
@@ -42,8 +42,14 @@ def evaluate(store, case):
         events = store.events(session, identifier)
         criteria = compare_turn(turn, events, result["estado"])
         criteria.extend(verify_answer(case, turn, result))
+        if require_model:
+            model = result.get("modelo", {})
+            eligible = bool(model.get("modelo_informado") and model.get("json_valido") is True
+                            and not model.get("respaldo_local"))
+            criteria.append({"criterio": "inferencia_real", "cumple": eligible, "observado": model})
         reports.append({"resultado": result, "eventos": events, "criterios": criteria})
     return {
         "caso": case["id"], "version": case["version"], "turnos": reports,
+        "requiere_modelo_real": require_model,
         "cumple": all(criterion["cumple"] for report in reports for criterion in report["criterios"]),
     }

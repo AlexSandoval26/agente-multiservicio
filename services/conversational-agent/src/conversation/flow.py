@@ -5,7 +5,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from models.intent import Intent, ModelFailure
+from models.intent import Intent, ModelFailure, demo_interpret
 from adapters.mcp_accounts import ContextUnavailable
 from conversation.messages import render
 from conversation.policy import decide_eligibility
@@ -28,9 +28,10 @@ class TurnState(TypedDict, total=False):
     decision: dict
     mode: str
     eligibility: dict
+    history: list[dict]
 
 
-def build_flow(accounts, interpret):
+def build_flow(accounts, interpret, *, require_model=False):
     def stage(name, step):
         def run(state):
             update = step(state)
@@ -54,14 +55,24 @@ def build_flow(accounts, interpret):
         return run
 
     def orient(state):
+        local, _ = demo_interpret(state["message"], state["choices"], state["selected"])
+        sondeo = state.get("mode") == "sondeo"
+        if not require_model and sondeo and local.accion in {"aceptar_traslado", "rechazar", "interes"}:
+            status = {"aceptar_traslado": "traslado_pendiente", "rechazar": "sondeo_rechazado",
+                      "interes": "espera_autorizacion"}
+            return {"status": status[local.accion], "model": {"clasificador": "regla_del_sondeo"}}
         try:
-            intent, metadata = interpret(state["message"], state["choices"], state["selected"])
+            intent, metadata = interpret(state["message"], state["choices"], state["selected"],
+                                         history=state.get("history", ()), mode=state.get("mode"))
         except ModelFailure as failure:
-            return {"status": "modelo_no_disponible", "model": failure.metadata, "error": str(failure)}
-        if state.get("mode") == "sondeo" and intent.accion in {"aceptar_traslado", "rechazar"}:
-            return {"status": "traslado_pendiente" if intent.accion == "aceptar_traslado" else "sondeo_rechazado",
-                    "model": metadata}
-        if intent.accion in {"otra", "aceptar_traslado", "rechazar"}:
+            if require_model or local.accion not in {"consultar_saldo", "seleccionar", "negociar", "menor_cuota"}:
+                return {"status": "modelo_no_disponible", "model": failure.metadata, "error": str(failure)}
+            intent, metadata = local, {**failure.metadata, "respaldo_local": True}
+        if sondeo and intent.accion in {"interes", "aceptar_traslado"}:
+            return {"status": "espera_autorizacion", "model": metadata}
+        if sondeo and intent.accion == "rechazar":
+            return {"status": "sondeo_rechazado", "model": metadata}
+        if intent.accion in {"otra", "interes", "aceptar_traslado", "rechazar"}:
             return {"status": "solicitud_fuera_de_alcance", "model": metadata}
         mode = state.get("mode")
         if intent.accion in {"negociar", "menor_cuota"}:

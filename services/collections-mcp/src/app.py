@@ -5,6 +5,7 @@ from datetime import date
 from typing import Annotated
 
 import httpx
+from anyio import ClosedResourceError
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi_mcp import FastApiMCP
@@ -12,6 +13,17 @@ from fastapi_mcp import FastApiMCP
 from consultas.servicio import consultar
 from consultas.contexto import consultar_contexto
 from shared.base import preparar, ruta_base, ruta_fallos
+
+
+class CierreNormalSSE(logging.Filter):
+    """Aísla el registro espurio de desconexión del SDK MCP 1.x (#3833)."""
+
+    def filter(self, record):
+        return not (
+            record.getMessage() == "Error in standalone SSE writer"
+            and record.exc_info
+            and isinstance(record.exc_info[1], ClosedResourceError)
+        )
 
 
 def crear_app():
@@ -29,6 +41,9 @@ def crear_app():
     logging.getLogger("uvicorn.access").disabled = True
     logging.getLogger("fastapi_mcp.server").setLevel(logging.CRITICAL)
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    sse_logger = logging.getLogger("mcp.server.streamable_http")
+    if not any(isinstance(item, CierreNormalSSE) for item in sse_logger.filters):
+        sse_logger.addFilter(CierreNormalSSE())
 
     def atender(req, **parametros):
         codigo, body = consultar(ruta_base(), ruta_fallos(), api.state.clave_auditoria,

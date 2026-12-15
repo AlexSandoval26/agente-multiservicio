@@ -54,40 +54,51 @@ class Conversations:
         db.execute("PRAGMA foreign_keys = ON")
         return db
 
-    def start(self):
+    def start(self, customer=None):
+        customer = customer or self.accounts.customer
         identifier = uuid4().hex
         with closing(self.connect()) as db, db:
-            db.execute("INSERT INTO sessions VALUES (?, ?, '[]', NULL)", (identifier, self.accounts.customer))
+            db.execute("INSERT INTO sessions VALUES (?, ?, '[]', NULL)", (identifier, customer))
         return identifier
 
     def owns(self, session):
         with closing(self.connect()) as db:
             return db.execute("SELECT 1 FROM sessions WHERE id=?", (session,)).fetchone() is not None
 
-    def open_proactive(self, opening_id, threshold):
+    def open_proactive(self, opening_id, threshold, customer=None):
+        customer = customer or self.accounts.customer
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            existing = db.execute("SELECT result FROM openings WHERE id=?", (opening_id,)).fetchone()
+            existing = db.execute(
+                "SELECT o.result, s.customer FROM openings o JOIN sessions s ON s.id=o.session_id WHERE o.id=?",
+                (opening_id,),
+            ).fetchone()
             if existing:
+                if existing[1] != customer:
+                    raise TurnConflict("La apertura corresponde a otro cliente.")
                 return self.public_opening(json.loads(existing[0]))
             session = uuid4().hex
-            result = assess_opening(self.accounts, self.accounts.customer, threshold)
+            result = assess_opening(self.accounts, customer, threshold)
             result.update(conversacion=session, apertura=opening_id)
             choices = [item["obligacion_id"] for item in result["obligaciones"]]
             db.execute("INSERT INTO sessions VALUES (?,?,?,?)",
-                       (session, self.accounts.customer, json.dumps(choices), result.get("seleccion")))
+                       (session, customer, json.dumps(choices), result.get("seleccion")))
             db.execute("INSERT INTO openings VALUES (?,?,?,?)",
                        (opening_id, session, json.dumps(result, ensure_ascii=False), result["estado"] == "sondeo_abierto"))
         return self.public_opening(result)
 
-    def review_proactive(self, review_id, threshold):
+    def review_proactive(self, review_id, threshold, customer=None):
+        customer = customer or self.accounts.customer
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute("SELECT result FROM reviews WHERE id=?", (review_id,)).fetchone()
             if previous:
-                return json.loads(previous[0])
-            candidate = self.public_opening(assess_opening(self.accounts, self.accounts.customer, threshold))
-            result = {**candidate, "revision": review_id}
+                saved = json.loads(previous[0])
+                if saved.get("cliente", self.accounts.customer) != customer:
+                    raise TurnConflict("La revisión corresponde a otro cliente.")
+                return saved
+            candidate = self.public_opening(assess_opening(self.accounts, customer, threshold))
+            result = {**candidate, "revision": review_id, "cliente": customer}
             if result["estado"] == "sondeo_abierto":
                 result.update(estado="sondeo_recomendado", mensaje_propuesto=result.pop("respuesta"))
             db.execute("INSERT INTO reviews VALUES (?,?)", (review_id, json.dumps(result, ensure_ascii=False)))
@@ -121,11 +132,18 @@ class Conversations:
                 raise TurnConflict("La gestión proactiva está cerrada.")
             position = db.execute("SELECT COUNT(*) FROM turns WHERE session_id=?", (session,)).fetchone()[0] + 1
             customer, choices, selected = current
+            recent = db.execute("SELECT message,result FROM turns WHERE session_id=? ORDER BY position DESC LIMIT 4",
+                                (session,)).fetchall()
+            history = [{"mensaje": row[0], "respuesta": json.loads(row[1])["respuesta"]} for row in reversed(recent)]
+            if opening and opening[1] and len(history) < 4:
+                initial = json.loads(opening[0])["respuesta"]
+                history.insert(0, {"respuesta": initial})
             state = self.flow.invoke({
                 "conversation": session, "execution": uuid4().hex, "turn": position,
                 "customer": customer, "message": message, "choices": json.loads(choices),
                 "selected": selected, "events": [],
                 "mode": "sondeo" if opening and opening[1] else "saldo",
+                "history": history,
             })
             result = {
                 "conversacion": session, "turno": position, "respuesta": state["response"],

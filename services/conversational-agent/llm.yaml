@@ -1,0 +1,3 @@
+# Configuración predeterminada de LiteLLM para el agente.
+model: openrouter/nvidia/nemotron-3.5-super-vl:free
+reasoning: "off"

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from app import create_store, demo_interpret
 from conversation.proactive import assess_opening
 from conversation.store import TurnConflict
+from models.intent import ModelFailure
 
 
 class Accounts:
@@ -31,6 +32,25 @@ class Accounts:
 
 
 class ProactiveTests(unittest.TestCase):
+    def test_interest_and_authorization_work_when_openrouter_is_rate_limited(self):
+        def rate_limited(*args, **kwargs):
+            raise ModelFailure("limite_de_uso", {"estado_http": 429})
+
+        with tempfile.TemporaryDirectory() as folder:
+            store = create_store(Path(folder) / "demo.sqlite", rate_limited, accounts=Accounts())
+            session = store.open_proactive("interes", 0.7)["conversacion"]
+            interested = store.turn(session, "interes", "Si quiero saber más")
+            self.assertEqual(interested["estado"], "espera_autorizacion")
+            self.assertNotIn("comprobante", interested)
+            accepted = store.turn(session, "autorizacion", "Sí autorizo")
+            self.assertEqual(accepted["estado"], "transferencia_recibida")
+            self.assertTrue(accepted["sesion_cerrada"])
+            reactive = store.start()
+            answered = store.turn(reactive, "consulta", "¿Cuánto debo?")
+            self.assertEqual(answered["estado"], "espera_obligacion")
+            self.assertEqual(answered["modelo"]["estado_http"], 429)
+            self.assertTrue(answered["modelo"]["respaldo_local"])
+
     def test_no_confirmation_when_simulated_handoff_has_no_receipt(self):
         with tempfile.TemporaryDirectory() as folder:
             store = create_store(Path(folder) / "demo.sqlite", demo_interpret, accounts=Accounts())
@@ -60,6 +80,13 @@ class ProactiveTests(unittest.TestCase):
     def test_tie_requests_review(self):
         accounts = Accounts((0.8, 0.8), ())
         self.assertEqual(assess_opening(accounts, accounts.customer, 0.7)["motivo"], "empate_sin_criterio")
+
+    def test_unavailable_eligibility_has_its_own_abstention_reason(self):
+        accounts = Accounts()
+        with patch.object(accounts, "eligibility", return_value={"estado": "indisponible"}):
+            result = assess_opening(accounts, accounts.customer, 0.7)
+        self.assertEqual(result["motivo"], "elegibilidad_indisponible")
+        self.assertEqual(result["respuesta"], "")
 
     def test_transfer_and_rejection_have_distinct_effects(self):
         with tempfile.TemporaryDirectory() as folder:

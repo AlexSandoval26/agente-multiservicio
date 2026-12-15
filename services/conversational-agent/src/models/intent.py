@@ -1,20 +1,32 @@
 """Contrato de interpretación y acceso configurable a OpenRouter."""
 
 import os
+import json
+import re
+import unicodedata
 from pathlib import Path
 from time import perf_counter
 from typing import Literal
 
+import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 SERVICE = Path(__file__).resolve().parents[2]
 
 
+class ModelSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    model: str = Field(pattern=r"^openrouter/\S+$")
+    reasoning: Literal["default", "off"]
+
+
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    accion: Literal["consultar_saldo", "seleccionar", "negociar", "menor_cuota", "aceptar_traslado", "rechazar", "otra"]
+    accion: Literal["consultar_saldo", "seleccionar", "negociar", "menor_cuota", "aceptar_traslado",
+                    "interes", "rechazar", "otra"]
     posicion: int | None = Field(ge=1)
 
 
@@ -24,12 +36,47 @@ class ModelFailure(Exception):
         self.metadata = metadata
 
 
-def openrouter(model_override=None):
+def demo_interpret(message, choices, selected, *, history=(), mode=None):
+    """Resuelve expresiones conocidas sin depender del proveedor de inferencia."""
+    normalized = unicodedata.normalize("NFKD", message.casefold())
+    plain = "".join(character for character in normalized if not unicodedata.combining(character))
+    words = re.findall(r"[^\W_]+", plain)
+    text = " ".join(words)
+    positions = {"primera": 1, "segunda": 2, "tercera": 3}
+    position = next((positions[word] for word in words if word in positions), None)
+    action = "otra"
+    if text in {"si", "acepto", "si autorizo", "autorizo", "si autorizo el traslado", "si trasladame"}:
+        action = "aceptar_traslado"
+    elif text in {"no", "no gracias", "no me interesa", "no autorizo", "no quiero el traslado"}:
+        action = "rechazar"
+    elif text in {"quiero saber mas", "si quiero saber mas", "si me interesa", "me interesa", "cuentame mas"}:
+        action = "interes"
+    elif position:
+        action = "seleccionar"
+    elif "cuota mas baja" in text or "menor cuota" in text:
+        action = "menor_cuota"
+    elif {"negociar", "opciones", "acuerdo", "opcion", "alternativas"}.intersection(words):
+        action = "negociar"
+    elif {"saldo", "debo", "deuda"}.intersection(words):
+        action = "consultar_saldo"
+    return Intent(accion=action, posicion=position), {"modelo_solicitado": "simulado"}
+
+
+def openrouter(model_override=None, *, reasoning_override=None):
     load_dotenv(SERVICE / ".env")
-    model = model_override or os.environ.get("AGENT_LLM_MODEL", "")
+    try:
+        defaults = ModelSettings.model_validate(yaml.safe_load((SERVICE / "llm.yaml").read_text(encoding="utf-8")))
+    except (OSError, ValidationError, yaml.YAMLError):
+        raise ValueError("Revisa el modelo y el razonamiento configurados en llm.yaml.") from None
+    model = model_override or os.environ.get("AGENT_LLM_MODEL") or defaults.model
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not model.startswith("openrouter/") or not api_key:
-        raise ValueError("Configura AGENT_LLM_MODEL de OpenRouter y OPENROUTER_API_KEY")
+        raise ValueError("Configura un modelo de OpenRouter y OPENROUTER_API_KEY.")
+    default_reasoning = defaults.reasoning if model == defaults.model else "default"
+    reasoning = reasoning_override or os.environ.get("AGENT_LLM_REASONING") or default_reasoning
+    if reasoning not in {"default", "off"}:
+        raise ValueError("AGENT_LLM_REASONING admite default u off.")
+    provider_options = {"extra_body": {"reasoning": {"enabled": False}}} if reasoning == "off" else {}
 
     # Usar el catálogo incluido en LiteLLM y desactivar diagnósticos de peticiones.
     os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
@@ -38,24 +85,34 @@ def openrouter(model_override=None):
 
     litellm.suppress_debug_info = True
 
-    def interpret(message, choices, selected):
-        metadata = {"modelo_solicitado": model}
+    def interpret(message, choices, selected, *, history=(), mode=None):
+        metadata = {"modelo_solicitado": model, "razonamiento": reasoning}
+        context = {
+            "modalidad": mode,
+            "posiciones_disponibles": list(range(1, len(choices) + 1)),
+            "posicion_seleccionada": choices.index(selected) + 1 if selected in choices else None,
+            "mensajes_previos": list(history),
+            "mensaje_actual": message,
+        }
         start = perf_counter()
         try:
             result = litellm.completion(
                 model=model, api_key=api_key, timeout=15, num_retries=0,
-                temperature=0, max_tokens=300, response_format={"type": "json_object"},
+                temperature=0, max_tokens=300, response_format={"type": "json_object"}, **provider_options,
                 messages=[
                     {"role": "system", "content": (
                         "Clasifica el mensaje de un cliente de cobranza. Devuelve solo un objeto JSON "
-                        'con "accion" igual a consultar_saldo, seleccionar, negociar, menor_cuota, aceptar_traslado, rechazar u otra y '
+                        'con "accion" igual a consultar_saldo, seleccionar, negociar, menor_cuota, aceptar_traslado, interes, rechazar u otra y '
                         '"posicion" entera desde 1 o null. Usa seleccionar ante una referencia '
                         "ordinal explícita a la lista, incluso «ahora la segunda». Usa "
                         "consultar_saldo cuando pregunta por su deuda sin elegir una posición. "
                         "Usa negociar si pide opciones, menor_cuota si expresa esa preferencia, "
-                        "aceptar_traslado si acepta el traslado y rechazar si declina. Usa otra fuera del flujo."
+                        "aceptar_traslado si explícitamente autoriza el traslado, interes si quiere saber más "
+                        "y rechazar si declina. Usa otra fuera del flujo. "
+                        "Usa los mensajes previos para interpretar referencias y la intención del mensaje actual. "
+                        'Ejemplos: {"accion":"consultar_saldo","posicion":null} y {"accion":"seleccionar","posicion":2}.'
                     )},
-                    {"role": "user", "content": f"Opciones en orden: {choices}. Selección previa: {selected}. Mensaje: {message}"},
+                    {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
                 ],
             )
             metadata["modelo_informado"] = result.model
@@ -64,8 +121,11 @@ def openrouter(model_override=None):
                     key: getattr(result.usage, key, None)
                     for key in ("prompt_tokens", "completion_tokens", "total_tokens")
                 }
-            intent = Intent.model_validate_json(result.choices[0].message.content)
+            choice = result.choices[0]
+            metadata["fin"] = getattr(choice, "finish_reason", None)
+            intent = Intent.model_validate_json(choice.message.content)
             metadata["json_valido"] = True
+            metadata["intencion"] = intent.model_dump()
             return intent, metadata
         except ValidationError:
             metadata["json_valido"] = False

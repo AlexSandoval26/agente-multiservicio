@@ -36,7 +36,8 @@ def assess_opening(accounts, customer, threshold):
                 item["motivo"] = "candidata"
                 candidates.append((obligation, eligibility))
     if not candidates:
-        return dict(result, motivo="sin_candidatas")
+        unavailable = any(item["motivo"] == "consulta_indisponible" for item in result["obligaciones"])
+        return dict(result, motivo="elegibilidad_indisponible" if unavailable else "sin_candidatas")
     highest = max(obligation["score"] for obligation, _ in candidates)
     preferred = [(item, eligibility) for item, eligibility in candidates if item["score"] == highest]
     if len(preferred) != 1:

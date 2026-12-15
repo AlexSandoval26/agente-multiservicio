@@ -6,6 +6,7 @@ TEXT = {
     "modelo_no_disponible": "No pude interpretar tu mensaje en este momento. Puedes intentarlo de nuevo.",
     "solicitud_fuera_de_alcance": "Puedo ayudarte a consultar tu saldo o revisar opciones de pago.",
     "sondeo_rechazado": "De acuerdo. Cierro esta gestión.",
+    "espera_autorizacion": "Un gestor puede revisar la opción y explicarte sus condiciones. ¿Autorizas que traslade esta conversación a un gestor? Responde «Sí autorizo» o «No gracias».",
     "traslado_pendiente": "Solicitaré la revisión de un gestor.",
     "espera_preferencia": "¿Qué condición de pago prefieres para comparar las opciones disponibles?",
     "elegibilidad_sin_verificar": "No pude verificar una opción de pago vigente para esta obligación.",
