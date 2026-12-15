@@ -189,3 +189,15 @@ Tras el rechazo por columnas se generaron [copias verificadas](../specs/005-opti
 - El [README](../README.md) prioriza el arranque y los servicios. Los comandos de propensión y MLflow quedaron en la [guía de experimentación](experimentacion.md), con sus referencias actualizadas.
 - La demo incorporó una paleta amarilla, negra y blanca, con controles de sesión y chat en su orden habitual. Se corrigió la activación del botón de inicio al cambiar el ID.
 - Las pruebas verificaron escritorio y móvil, además de los flujos reactivo y proactivo con datos sintéticos. [Resultados y reproducción](../specs/011-readme-y-demo/tasks.md).
+
+## 012 · Informe técnico de propensión y cobranza
+
+- El [informe](informe-tecnico.md) sigue una obligación desde el CSV de enero hasta el comprobante simulado. La conciliación enlazó el score publicado, la selección del agente, las consultas MCP y el evento de traslado.
+- Se reconstruyó el fallo de recuperación de E06 tras perder el contexto. La propuesta de evaluación distingue si el cliente ya había visto la lista de obligaciones.
+- Pasaron 14 pruebas de conversación y 17 de evaluación. Se renderizaron nueve diagramas y dos gráficos. Queda pendiente la revisión de los lectores técnicos y de negocio. [Fuentes, comandos y resultados](../specs/012-informe-tecnico/tasks.md).
+
+### 012 · Segunda edición centrada en opciones de pago
+
+- La primera lectura independiente interpretó la priorización como propósito principal. La segunda edición presenta el método de desarrollo, explica el ajuste del modelo y distribuye la arquitectura en cinco vistas. Los flujos parten de la validación de opciones de pago.
+- Un segundo lector sin contexto identificó el propósito y planteó una duda sobre la prioridad entre vigencia y propensión. El control sintético confirmó que una deuda con vigencia sin verificar puede ganar por puntuación frente a otra con opción vigente. Corresponde a negocio revisar esa prioridad.
+- Se verificaron diez diagramas, dos gráficos y 45 referencias. Pasaron 31 pruebas. [Resultados de la segunda edición](../specs/012-informe-tecnico/tasks.md#segundo-incremento--resultados)
